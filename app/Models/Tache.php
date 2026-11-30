@@ -212,7 +212,6 @@ class Tache extends Model
         return match ($this->statut) {
             'a_faire'    => 'À faire',
             'en_cours'   => 'En cours',
-            'a_valider'  => 'En cours de validation',
             'bloque'     => 'Bloqué',
             'termine'    => 'Terminé',
             'reporte'    => 'Reporté',

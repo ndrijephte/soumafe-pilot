@@ -84,39 +84,12 @@
 
 
 {{-- Indicateurs clés --}}
-<div class="kpis kpi-v2">
+<div class="kpis kpi-v2" style="grid-template-columns:repeat(4,minmax(0,1fr))">
     <div class="kpi {{ $enRetard ? 'signal-ko' : '' }}"><x-voyant :niveau="$enRetard ? 'retard' : 'ok'" :titre="$enRetard ? $enRetard . ' tâche(s) en retard' : 'Aucun retard'" :lien="route('taches.pilote')" lien-texte="Voir le détail" /><x-detail :href="route('taches.pilote', ['statut' => 'en_retard'])" titre="tâches en retard" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>En retard</div><div class="val">{{ $enRetard }}</div><div class="sub" title="Tâches de la période échues : {{ $nbEchuesRetard }} en retard (non finies, ou finies après l'échéance) sur {{ $nbEchues }}">Taux de retard <strong style="color:{{ $tauxRetard >= 30 ? '#b91c1c' : ($tauxRetard >= 15 ? '#b45309' : '#15803d') }}">{{ $tauxRetard }} %</strong></div></div>
     <div class="kpi {{ $bloquees ? 'signal-ko' : '' }}"><x-voyant :niveau="$bloquees ? 'bloque' : 'ok'" :titre="$bloquees ? $bloquees . ' tâche(s) bloquée(s)' : 'Aucun blocage'" :lien="route('taches.pilote', ['statut' => 'bloque'])" lien-texte="Voir le détail" /><x-detail :href="route('taches.pilote', ['statut' => 'bloque'])" titre="tâches bloquées" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>Bloquées</div><div class="val">{{ $bloquees }}</div></div>
-    <div class="kpi {{ $aValider->count() ? 'signal-info' : '' }}"><x-voyant :niveau="$aValider->count() ? 'semaine' : 'ok'" :titre="$aValider->count() ? $aValider->count() . ' tâche(s) à valider' : 'Rien à valider'" :lien="route('taches.pilote')" lien-texte="Voir le détail" /><x-detail :href="route('taches.pilote', ['statut' => 'a_valider'])" titre="tâches à valider" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>À valider</div><div class="val">{{ $aValider->count() }}</div></div>
     <div class="kpi {{ $sansSaisieHier ? 'signal-warn' : '' }}"><x-voyant :niveau="$sansSaisieHier ? 'proche' : 'ok'" :titre="$sansSaisieHier ? $sansSaisieHier . ' collaborateur(s) sans saisie hier' : 'Toutes les saisies sont faites'" :lien="route('saisie.index')" lien-texte="Voir le détail" /><x-detail :href="route('saisie.index')" titre="saisies des collaborateurs" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Sans saisie hier</div><div class="val">{{ $sansSaisieHier }}</div><div class="sub"><a href="{{ route('saisie.index') }}">Relancer</a></div></div>
     <div class="kpi signal-ok"><x-detail :href="route('reporting.index')" titre="reporting" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Complétion</div><div class="val">{{ $tauxGlobal }} %</div><div class="barre-k"><i style="width:{{ $tauxGlobal }}%"></i></div></div>
 </div>
-
-{{-- Tâches à valider --}}
-@if($aValider->count() > 0)
-<div class="panneau" style="margin-bottom:20px;border:1px solid #93c5fd;background:linear-gradient(135deg,#eff6ff,#fff)">
-    <h3 style="color:#1d4ed8">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        T&acirc;ches &agrave; valider ({{ $aValider->count() }})
-        <x-detail :href="route('taches.pilote', ['statut' => 'a_valider'])" titre="tâches à valider" />
-    </h3>
-    <table class="mini-table" data-collapse-table="5">
-        <thead><tr><th>T&acirc;che</th><th>Collaborateur</th><th>Sprint</th><th>Action</th></tr></thead>
-        <tbody>
-        @foreach($aValider as $t)
-        <tr>
-            <td><a href="{{ route('taches.show', $t) }}" style="color:var(--accent);text-decoration:none;font-weight:500">{{ \Illuminate\Support\Str::limit($t->intitule, 35) }}</a></td>
-            <td>{{ $t->user->nomComplet() }}</td>
-            <td style="font-size:11px;color:var(--gris)">{{ $t->sprint ? 'Sprint ' . $t->sprint->numero : '—' }}</td>
-            <td>
-                <a href="{{ route('taches.show', $t) }}" class="lien">Examiner &rarr;</a>
-            </td>
-        </tr>
-        @endforeach
-        </tbody>
-    </table>
-</div>
-@endif
 
 {{-- Tendance + Performance équipe --}}
 <div class="grille">

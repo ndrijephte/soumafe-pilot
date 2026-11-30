@@ -195,7 +195,7 @@ class ScrumService
     private static function actives($q, Carbon $date)
     {
         return $q->whereNotIn('statut', ['termine', 'reporte'])
-            ->where(fn($w) => $w->where('type', 'T3')->orWhereIn('statut', ['en_cours', 'a_valider', 'bloque'])
+            ->where(fn($w) => $w->where('type', 'T3')->orWhereIn('statut', ['en_cours', 'bloque'])
                 ->orWhere(fn($p) => $p->whereDate('date_debut', '<=', $date)
                     ->where(fn($e) => $e->whereNull('echeance')->orWhereDate('echeance', '>=', $date))))
             ->orderByRaw("type = 'T3' desc")->orderByRaw("statut = 'en_cours' desc")->orderBy('echeance')->orderBy('id');
@@ -231,8 +231,8 @@ class ScrumService
     public static function tachesHorsSprint(int $userId, Carbon $date): Collection
     {
         return Tache::where('user_id', $userId)->whereNull('sprint_id')
-            ->whereIn('statut', ['a_faire', 'en_cours', 'a_valider', 'bloque'])
-            ->where(fn($q) => $q->where('type', 'T3')->orWhereIn('statut', ['en_cours', 'a_valider', 'bloque'])
+            ->whereIn('statut', ['a_faire', 'en_cours', 'bloque'])
+            ->where(fn($q) => $q->where('type', 'T3')->orWhereIn('statut', ['en_cours', 'bloque'])
                 ->orWhere(fn($p) => $p->whereDate('date_debut', '<=', $date)
                     ->where(fn($e) => $e->whereNull('echeance')->orWhereDate('echeance', '>=', $date))))
             ->orderByRaw("type = 'T3' desc")->orderByRaw("FIELD(priorite,'haute','moyenne','basse')")->orderBy('echeance')->get();
@@ -302,13 +302,21 @@ class ScrumService
         $depuis = $precedent?->date_reunion ?? $date->copy()->subWeekday();
         $dansSprintOuHors = self::perimetre($daily);
 
-        // Hier = tâches terminées sur la période, sprint et hors sprint (dont les confirmations de la saisie quotidienne)
+        // Réalisés = tâches terminées le jour ouvré précédent (week-end compris le lundi), sprint et hors sprint
+        $veille = $date->copy()->subWeekday();
         $faites = Tache::where('user_id', $userId)->where('statut', 'termine')->where($dansSprintOuHors)
-            ->whereNotNull('date_fin_reelle')->whereDate('date_fin_reelle', '>=', $depuis)->whereDate('date_fin_reelle', '<', $date)
+            ->whereNotNull('date_fin_reelle')->whereDate('date_fin_reelle', '>=', $veille)->whereDate('date_fin_reelle', '<', $date)
             ->orderBy('date_fin_reelle')->get();
+        // Rien de terminé sur la période : les dernière(s) tâche(s) terminée(s) avant ce jour (même jour de clôture)
+        if ($faites->isEmpty()) {
+            $dernierJour = Tache::where('user_id', $userId)->where('statut', 'termine')->where($dansSprintOuHors)
+                ->whereNotNull('date_fin_reelle')->whereDate('date_fin_reelle', '<', $date)->max('date_fin_reelle');
+            if ($dernierJour) {
+                $faites = Tache::where('user_id', $userId)->where('statut', 'termine')->where($dansSprintOuHors)
+                    ->whereDate('date_fin_reelle', Carbon::parse($dernierJour)->toDateString())->orderBy('id')->get();
+            }
+        }
         $hier = self::puces($faites->map(fn($t) => self::libelleTache($t, $daily)));
-        // Rien de terminé : on reprend le « à faire » prévu au Daily précédent
-        if ($hier === '' && $precedent) $hier = DailyScrumEntree::where('daily_scrum_id', $precedent->id)->where('user_id', $userId)->value('taches_jour');
 
         // Ce jour : Daily de sprint = tâches du sprint puis hors sprint ; Daily hors sprint = tâches des sprints en cours et hors sprint
         $taches = $aDate
@@ -318,13 +326,23 @@ class ScrumService
                 : self::actives(Tache::with('sprint:id,numero,date_fin')->where('user_id', $userId)->where(self::perimetre($daily, true)), $date)->get());
         $retard = $aDate ? self::enRetardLe(self::perimetre($daily, true), $userId, $date) : self::tachesEnRetard(self::perimetre($daily, true), $userId, $date);
 
-        // Défis = blocages ouverts, saisies manuelles de la saisie quotidienne (tâches non réalisées, événements), retards
+        // Défis = tâches bloquées (avec le motif du blocage), saisies de la saisie quotidienne (non réalisé, événements), retards
         $ids = Tache::where('user_id', $userId)->where($dansSprintOuHors)->pluck('id');
         // Blocages ouverts ce jour-là : déclarés au plus tard ce jour et pas encore levés
-        $defis = Blocage::whereIn('tache_id', $ids)
+        $blocages = Blocage::with('tache:id,intitule,sprint_id,type')->whereIn('tache_id', $ids)
             ->whereRaw('DATE(COALESCE(date_blocage, created_at)) <= ?', [$date->toDateString()])
-            ->where(fn($q) => $q->whereNull('date_levee')->orWhereDate('date_levee', '>', $date))
-            ->pluck('motif')->map(fn($m) => 'Blocage : ' . $m);
+            ->where(fn($q) => $q->whereNull('date_levee')->orWhereDate('date_levee', '>', $date))->get();
+        $bloquees = $blocages->pluck('tache_id')->filter()->unique();
+        if (!$aDate) $bloquees = $bloquees->merge(Tache::where('user_id', $userId)->where($dansSprintOuHors)->where('statut', 'bloque')->pluck('id'))->unique();
+        // « À faire » : les tâches bloquées n'y figurent pas, elles sont dans les défis
+        $taches = $taches->reject(fn($t) => $bloquees->contains($t->id))->values();
+        $defis = collect();
+        foreach ($blocages->groupBy('tache_id') as $tid => $bs) {
+            $t = $bs->first()->tache;
+            $defis->push('Bloquée : ' . ($t ? self::libelleTache($t, $daily) : 'tâche') . ' - ' . $bs->pluck('motif')->filter()->implode(' ; '));
+        }
+        // Tâches au statut « Bloqué » sans blocage déclaré
+        foreach (Tache::whereIn('id', $bloquees->diff($blocages->pluck('tache_id')))->get() as $t) $defis->push('Bloquée : ' . self::libelleTache($t, $daily));
         foreach (ConfirmationTache::with('tache:id,intitule')->where('user_id', $userId)->where('statut', 'infirmee')
             ->whereDate('date', '>=', $depuis)->whereDate('date', '<=', $date)->orderBy('date')->get() as $c) {
             $defis->push('Non réalisé : ' . ($c->tache?->intitule ?? 'tâche') . ($c->motif ? ' - ' . $c->motif : '') . ($c->plan_action ? ' (plan : ' . $c->plan_action . ')' : ''));
@@ -357,8 +375,24 @@ class ScrumService
             if ($e->exists && !$ecraser) continue;
             $calc = self::calculerEntree($daily, $m->id);
             if ($e->exists && TexteRiche::texte($e->defis) !== '') unset($calc['defis']);
-            $e->fill($calc)->save();
+            $e->fill($calc + ['saisie_manuelle' => false])->save();
             $n++;
+        }
+        return $n;
+    }
+
+    /**
+     * Daily du jour, ni soumis ni publié : chaque ligne suit « Mes activités » (à faire / en cours → à faire,
+     * dernières tâches terminées → réalisés, tâches bloquées → défis), sauf celles retouchées à la main.
+     */
+    public static function synchroniser(DailyScrum $daily): int
+    {
+        if (!$daily->date_reunion->isToday() || $daily->estPublie() || $daily->estSoumis()) return 0;
+        $n = self::remplir($daily); // lignes des membres absents du Daily
+        foreach ($daily->entrees()->where('saisie_manuelle', false)->get() as $e) {
+            $calc = self::calculerEntree($daily, $e->user_id);
+            $e->fill($calc);
+            if ($e->isDirty()) { $e->save(); $n++; }
         }
         return $n;
     }

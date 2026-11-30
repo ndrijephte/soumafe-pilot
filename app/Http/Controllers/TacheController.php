@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\TacheRequest;
 use App\Models\{Projet, Sprint, Tache, TypeBlocage, User};
-use App\Services\{ClotureService, MailService};
+use App\Services\ClotureService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 
@@ -126,7 +126,7 @@ class TacheController extends Controller
             'collaborateur' => $query->orderBy(User::select('name')->whereColumn('users.id', 'taches.user_id'))->orderBy('echeance'),
             'projet'        => $query->orderBy(Projet::select('code')->whereColumn('projets.id', 'taches.projet_id'))->orderBy('echeance'),
             'recent'        => $query->orderByDesc('updated_at'),
-            default         => $query->orderByRaw("FIELD(statut,'a_valider','bloque','en_cours','a_faire','termine')")
+            default         => $query->orderByRaw("FIELD(statut,'bloque','en_cours','a_faire','termine')")
                 ->orderByRaw("FIELD(priorite,'haute','moyenne','basse')")->orderBy('echeance'),
         };
 
@@ -281,76 +281,6 @@ class TacheController extends Controller
             . ($v['action'] === 'commenter' && $faites ? ' Le commentaire figure dans le journal de chaque tâche (repris dans le rapport de review).' : '');
         return redirect()->route('taches.index', $r->only(['affichage', 'projet', 'type']))
             ->with($faites ? 'succes' : 'erreur', $msg)->with('ecartees', $ecartees);
-    }
-
-    /** Validation définitive par un pilote (tâche T1 en a_valider). */
-    public function valider(Request $r, Tache $tache)
-    {
-        abort_unless($r->user()->estPilote(), 403);
-        abort_unless($tache->statut === 'a_valider', 422, 'Cette tâche n\'est pas en attente de validation.');
-
-        $r->validate(['decision' => 'required|in:valider,rejeter', 'motif' => 'nullable|string|max:1000']);
-
-        if ($r->decision === 'valider') {
-            $this->cloture->cloturer($tache);
-
-            // Commentaire auto de validation
-            $tache->commentaires()->create([
-                'user_id'  => $r->user()->id,
-                'contenu'  => '✓ Tâche validée par ' . $r->user()->nomComplet()
-                    . ($r->motif ? ' - ' . $r->motif : ''),
-                'contexte' => 'validation',
-            ]);
-
-            // Notifier le collaborateur
-            \App\Models\NotificationApp::create([
-                'user_id' => $tache->user_id, 'type' => 'tache',
-                'contenu' => 'Votre tâche « ' . \Illuminate\Support\Str::limit($tache->intitule, 40) . ' » a été validée.',
-                'lien' => route('taches.show', $tache),
-                'lu' => false,
-            ]);
-            // E-mail
-            $owner = User::find($tache->user_id);
-            if ($owner) {
-                MailService::notifier($owner, 'Tâche validée',
-                    "Votre tâche « {$tache->intitule} » a été validée par " . $r->user()->nomComplet() . ".",
-                    route('taches.show', $tache));
-            }
-
-            $msg = match ($tache->qualification) {
-                'a_temps'   => 'Validée à temps.',
-                'anticipee' => 'Validée - terminée en avance.',
-                'en_retard' => 'Validée - terminée en retard.',
-                default     => 'Validée.',
-            };
-            return back()->with('succes', $msg);
-        }
-
-        // Rejet → retour en_cours
-        $tache->update(['statut' => 'en_cours']);
-        $motif = $r->motif ?? 'Aucun motif précisé';
-
-        $tache->commentaires()->create([
-            'user_id'  => $r->user()->id,
-            'contenu'  => '✗ Validation rejetée par ' . $r->user()->nomComplet() . ' - ' . $motif,
-            'contexte' => 'rejet',
-        ]);
-
-        \App\Models\NotificationApp::create([
-            'user_id' => $tache->user_id, 'type' => 'tache',
-            'contenu' => 'Votre tâche « ' . \Illuminate\Support\Str::limit($tache->intitule, 40) . ' » a été rejetée : ' . $motif,
-            'lien' => route('taches.show', $tache),
-            'lu' => false,
-        ]);
-        // E-mail
-        $owner = User::find($tache->user_id);
-        if ($owner) {
-            MailService::notifier($owner, 'Tâche rejetée',
-                "Votre tâche « {$tache->intitule} » a été rejetée par " . $r->user()->nomComplet() . ".\nMotif : {$motif}",
-                route('taches.show', $tache));
-        }
-
-        return back()->with('erreur', 'Tâche rejetée - renvoyée en cours.');
     }
 
     /** Suppression d'une tâche - pilotes ou propriétaire. */

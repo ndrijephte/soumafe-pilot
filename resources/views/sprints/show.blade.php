@@ -484,7 +484,6 @@ dialog input:focus,dialog select:focus{outline:none;border-color:var(--accent);b
         <option value="">Tous statuts</option>
         <option value="a_faire">&Agrave; faire</option>
         <option value="en_cours">En cours</option>
-        <option value="a_valider">En cours de validation</option>
         <option value="bloque">Bloqu&eacute;</option>
         <option value="termine">Termin&eacute;</option>
     </select>

@@ -114,7 +114,7 @@
 @section('contenu')
 @php
     $ic = fn(string $d, int $s=16) => '<svg viewBox="0 0 24 24" width="'.$s.'" height="'.$s.'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'.$d.'</svg>';
-    $badgeStatut = fn($s) => match($s) { 'a_faire' => 'b-info', 'en_cours', 'a_valider' => 'b-warn', 'termine' => 'b-ok', 'bloque' => 'b-ko', default => 'b-gris' };
+    $badgeStatut = fn($s) => match($s) { 'a_faire' => 'b-info', 'en_cours' => 'b-warn', 'termine' => 'b-ok', 'bloque' => 'b-ko', default => 'b-gris' };
     $DOM = \App\Services\JournalActivite::DOMAINES;
 @endphp
 

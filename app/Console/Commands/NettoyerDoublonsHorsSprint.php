@@ -26,7 +26,7 @@ class NettoyerDoublonsHorsSprint extends Command
         {--appliquer : Enregistre le nettoyage (sinon simulation, rien n\'est modifié)}';
     protected $description = 'Retire les tâches importées hors sprint qui doublonnent celles d\'un sprint (activité reportée sur le double)';
 
-    private const RANG = ['a_faire' => 0, 'reporte' => 0, 'en_cours' => 1, 'bloque' => 1, 'a_valider' => 2, 'termine' => 3];
+    private const RANG = ['a_faire' => 0, 'reporte' => 0, 'en_cours' => 1, 'bloque' => 1, 'termine' => 3];
 
     public function handle(): int
     {

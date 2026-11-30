@@ -44,30 +44,6 @@ dialog textarea{min-height:70px;resize:vertical}
 @if(session('succes'))<div class="alerte ok">{{ session('succes') }}</div>@endif
 @if(session('erreur'))<div class="alerte" style="background:#fef2f2;border:1px solid #fecaca;color:var(--ko)">{{ session('erreur') }}</div>@endif
 
-{{-- Bandeau validation pour pilotes --}}
-@if($tache->statut === 'a_valider' && auth()->user()->estPilote())
-<div style="background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #93c5fd;border-radius:12px;padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-    <div>
-        <div style="font-weight:700;color:#1d4ed8;font-size:14px">En attente de votre validation</div>
-        <div style="font-size:12px;color:#475569;margin-top:2px">{{ $tache->user?->nomComplet() }} a termin&eacute; cette t&acirc;che de sprint et demande votre validation.</div>
-    </div>
-    <div style="display:flex;gap:8px">
-        <form method="POST" action="{{ route('taches.valider', $tache) }}" style="margin:0">@csrf
-            <input type="hidden" name="decision" value="valider">
-            <button class="btn ok" style="background:var(--ok)">Valider</button>
-        </form>
-        <button class="btn danger" onclick="document.getElementById('dlg-rejet').showModal()">Rejeter</button>
-    </div>
-</div>
-@endif
-
-@if($tache->statut === 'a_valider' && $tache->user_id === auth()->id())
-<div style="background:#fefce8;border:1px solid #fde68a;border-radius:12px;padding:14px 18px;margin-bottom:16px;font-size:13px;color:#854d0e;display:flex;align-items:center;gap:10px">
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-    <span>En attente de validation par le pilote ou le DG.</span>
-</div>
-@endif
-
 <div class="detail-header">
     <div>
         <h2><span class="typ {{ strtolower($tache->type) }}">{{ $tache->type }}</span> {{ $tache->intitule }}</h2>
@@ -84,7 +60,7 @@ dialog textarea{min-height:70px;resize:vertical}
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>Termin&eacute;
             </button>
             @endif
-            @if($tache->statut !== 'bloque' && $tache->statut !== 'termine' && $tache->statut !== 'a_valider')
+            @if($tache->statut !== 'bloque' && $tache->statut !== 'termine')
             <button class="btn-ic" onclick="document.getElementById('dlg-blocage').showModal()" style="color:var(--ko);border-color:var(--ko);background:#fef2f2">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Blocage
             </button>
@@ -113,7 +89,7 @@ dialog textarea{min-height:70px;resize:vertical}
         <div class="item"><div class="lbl">Projet</div>{{ $tache->projet?->libelle ?? '—' }}</div>
         <div class="item"><div class="lbl">Sprint</div>{{ $tache->sprint ? 'Sprint ' . $tache->sprint->numero : '—' }}</div>
         <div class="item"><div class="lbl">Priorit&eacute;</div>{{ ucfirst($tache->priorite) }}</div>
-        @php $statutPill = match($tache->statut) { 'termine' => 'p-ok', 'bloque' => 'p-bloque', 'a_valider' => 'p-attente', default => 'p-cours' }; @endphp
+        @php $statutPill = match($tache->statut) { 'termine' => 'p-ok', 'bloque' => 'p-bloque', default => 'p-cours' }; @endphp
         <div class="item"><div class="lbl">Statut</div><span class="pill {{ $statutPill }}">{{ $tache->labelStatut() }}</span></div>
         <div class="item"><div class="lbl">Début</div>{{ $tache->date_debut?->format('d/m/Y') ?? '—' }}</div>
         <div class="item"><div class="lbl">Échéance</div><x-voyant :tache="$tache" :lien="false" texte /> {{ $tache->echeance?->format('d/m/Y') ?? 'Non définie' }}</div>
@@ -196,22 +172,6 @@ dialog textarea{min-height:70px;resize:vertical}
         </form>
     </div>
 </div>
-
-{{-- Dialog rejet validation --}}
-@if($tache->statut === 'a_valider' && auth()->user()->estPilote())
-<dialog id="dlg-rejet">
-    <h3 style="color:var(--ko);margin-bottom:4px">Rejeter la validation</h3>
-    <form method="POST" action="{{ route('taches.valider', $tache) }}">@csrf
-        <input type="hidden" name="decision" value="rejeter">
-        <label>Motif du rejet <span style="color:var(--ko)">*</span></label>
-        <textarea name="motif" required placeholder="Expliquez pourquoi la t&acirc;che n'est pas valid&eacute;e…"></textarea>
-        <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
-            <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
-            <button class="btn danger">Rejeter</button>
-        </div>
-    </form>
-</dialog>
-@endif
 
 {{-- Dialog blocage --}}
 <dialog id="dlg-blocage">

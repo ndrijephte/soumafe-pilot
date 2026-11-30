@@ -60,7 +60,11 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
 .section .contenu font[size="5"]{font-size:1.333em!important}
 .section .contenu font[size="6"]{font-size:1.667em!important}
 .section .contenu font[size="7"]{font-size:2em!important}
-.section .contenu ol.hier,.section .contenu ol.hier ol{list-style:none!important;counter-reset:hier;padding-left:0!important;margin-left:0!important}
+.section .contenu{counter-reset:hier}
+.section .contenu ol.hier,.section .contenu ol.hier ol{list-style:none!important;padding-left:0!important;margin-left:0!important}
+.section .contenu ol.hier ol{counter-reset:hier}
+.section h4.sp{font-size:10.5pt;color:#1F4E79;margin:8px 0 3px 12px}
+.section .contenu.sp{margin-left:12px}
 .section .contenu ol.hier ol{margin-left:28px!important}
 .section .contenu ol.hier li{counter-increment:hier;display:block}
 .section .contenu ol.hier li::before{content:var(--num-prefix,"") counters(hier,".") ". ";font-weight:700;margin-right:4px}
@@ -131,6 +135,7 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
 @if(!empty($mef['titre'])).header h1{font-size:{{ (float) $mef['titre'] }}pt}@endif
 @if(!empty($mef['section'])).section h2{font-size:{{ (float) $mef['section'] }}pt}@endif
 @if(!empty($mef['sous_titre'])).section h3{font-size:{{ (float) $mef['sous_titre'] }}pt}@endif
+@if(!empty($mef['sous_sous_titre'])).section h4.sp{font-size:{{ (float) $mef['sous_sous_titre'] }}pt}@endif
 @if(!empty($mef['couleur_section'])).section h2{color:#{{ $mef['couleur_section'] }};border-bottom-color:#{{ $mef['couleur_section'] }}}@endif
 @if(!empty($mef['couleur_sous_titre'])).section h3{color:#{{ $mef['couleur_sous_titre'] }}}@endif
 @if(!empty($mef['texte'])).section .contenu{font-size:{{ (float) $mef['texte'] }}pt}.tbl,.info-tbl{font-size:{{ round((float) $mef['texte'] * 0.95, 2) }}pt}.tbl th{font-size:{{ round((float) $mef['texte'] * 0.9, 2) }}pt}@endif
@@ -244,9 +249,15 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
         <div class="section">
             <h2>2. Déroulement de la réunion</h2>
             @foreach($d['ordre_du_jour'] as $k => $odj)
-            @if(!empty($odj['contenu']))
+            @if(!empty($odj['contenu']) || !empty($odj['sous_points']))
             <h3>2.{{ $k + 1 }}. {{ $odj['point'] }}</h3>
-            <div class="contenu" style="--num-prefix:'2.{{ $k + 1 }}.'">{!! $odj['contenu'] !!}</div>
+            @if(!empty($odj['contenu']))<div class="contenu" style="--num-prefix:'2.{{ $k + 1 }}.'">{!! $odj['contenu'] !!}</div>@endif
+            @php $decalage = \App\Http\Controllers\CompteRenduController::nbNumerosHier($odj['contenu'] ?? ''); @endphp
+            @foreach($odj['sous_points'] ?? [] as $j => $sp)
+            @php $n3 = '2.' . ($k + 1) . '.' . ($decalage + $j + 1) . '.'; @endphp
+            <h4 class="sp">{{ $n3 }} {{ $sp['titre'] ?? '' }}</h4>
+            @if(!empty($sp['contenu']))<div class="contenu sp" style="--num-prefix:'{{ $n3 }}'">{!! $sp['contenu'] !!}</div>@endif
+            @endforeach
             @endif
             @endforeach
         </div>

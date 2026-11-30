@@ -22,6 +22,7 @@
 
 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
     @if($verrou)<span class="pill p-attente">Rétrospective fermée</span><span style="font-size:12px;color:var(--gris)">{{ $verrou }}</span>
+    @elseif($avantReview ?? null)<span class="pill p-warn">Review pas encore validée</span><span style="font-size:12px;color:var(--gris)">Chacun peut déjà rédiger la rétrospective ; sa validation attendra celle de la Review.</span>
     @elseif(!$cr)<span class="pill p-attente">Rétrospective non commencée</span>
     @elseif($valide)<span class="pill p-ok">Rétrospective validée</span>
         <span style="font-size:12px;color:var(--gris)">Modifiable par un pilote uniquement.</span>

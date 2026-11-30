@@ -156,6 +156,8 @@ class SprintScrumController extends Controller
     /** Rapport d'un Daily (de sprint ou hors sprint). */
     public function afficher(Request $r, DailyScrum $daily)
     {
+        // Daily du jour non publié : les lignes reprennent l'état actuel de « Mes activités »
+        if ($daily->visiblePour($r->user())) ScrumService::synchroniser($daily);
         $daily->load(['entrees.user', 'createur', 'publiePar', 'soumisPar', 'sprint.projet', 'projet']);
         // Sauf aval d'un pilote (publication), le rapport n'est pas diffusé hors de l'équipe
         abort_unless($daily->visiblePour($r->user()), 403, "Ce rapport de Daily Scrum n'est pas encore publié.");
@@ -260,7 +262,13 @@ class SprintScrumController extends Controller
                 $e = $daily->entrees->firstWhere('id', (int) $id);
                 if (!$e || ($mode === 'ligne' && $e->user_id !== $r->user()->id)) continue;
                 $ancienJour = $e->taches_jour;
-                $e->update(array_intersect_key($champs, array_flip(['taches_hier', 'taches_jour', 'duree_restante', 'defis'])));
+                $e->fill(array_intersect_key($champs, array_flip(['taches_hier', 'taches_jour', 'duree_restante', 'defis'])));
+                // Ligne retouchée à la main : elle ne suit plus automatiquement « Mes activités » (« Recalculer » la rétablit)
+                // (comparaison sur le texte : une mise en forme identique renvoyée par le formulaire ne compte pas)
+                foreach (['taches_hier', 'taches_jour', 'defis'] as $k) {
+                    if ($e->isDirty($k) && TexteRiche::texte((string) $e->getOriginal($k)) !== TexteRiche::texte((string) $e->$k)) $e->saisie_manuelle = true;
+                }
+                $e->save();
                 // Le « hier » du Daily suivant suit le « à faire ce jour » tant qu'il n'a pas été retouché (jamais un Daily publié)
                 if ($suivant && !$suivant->estPublie() && !$suivant->estSoumis() && $ancienJour !== $e->taches_jour) {
                     DailyScrumEntree::where('daily_scrum_id', $suivant->id)->where('user_id', $e->user_id)
@@ -401,13 +409,12 @@ class SprintScrumController extends Controller
     }
 
     /**
-     * Verrou de la Review des développeurs pour l'utilisateur : le pilote garde toujours la main sur le sprint clôturé,
-     * même avant la validation du rapport de review (les développeurs, eux, attendent cette validation).
+     * Verrou de rédaction de la Review des développeurs : ouverte dès la clôture du sprint, même si le rapport de review
+     * n'est pas encore publié (chaque développeur consigne sa part). Seule la validation attend le rapport.
      */
     private function verrouReviewPour(Request $r, Sprint $sprint): ?string
     {
-        $verrou = CeremoniesScrum::verrouReview($sprint);
-        return $verrou && $sprint->statut === 'termine' && $r->user()->estPilote() ? null : $verrou;
+        return CeremoniesScrum::verrouRedaction($sprint);
     }
 
     public function review(Request $r, Sprint $sprint)
@@ -432,14 +439,14 @@ class SprintScrumController extends Controller
             'verrou' => $verrou, 'canEdit' => $canEdit,
             'editGeneral' => $canEdit && ($cr?->estConfirme() || $this->redigerRapport($r, $sprint, $cr)),
             'modifiables' => $canEdit ? $this->observationsModifiables($r, $sprint, $cr) : [],
-            'canGerer' => !$verrou && $this->gerer($r, $sprint),
+            'canGerer' => !$verrou && !CeremoniesScrum::verrouReview($sprint) && $this->gerer($r, $sprint),
             'peutAlimenter' => $sprint->projet->peutAlimenterBacklog($r->user()),
             'storiesCreees' => UserStory::whereIn('id', collect($donnees['backlog'] ?? [])->pluck('user_story_id')->filter())->get()->keyBy('id'),
             'modules' => $sprint->projet->userStories()->whereNotNull('module')->distinct()->orderBy('module')->pluck('module'),
             'crDemo' => $crDemo,
             // Ce que chaque développeur a consigné sur sa tâche (blocages, commentaires) : proposé dans les observations vides
             'suggestions' => \App\Services\RapportReview::observationsTaches($sprint),
-            'avantRapport' => CeremoniesScrum::verrouReview($sprint) !== null && $verrou === null,
+            'avantRapport' => $verrou === null ? CeremoniesScrum::verrouReview($sprint) : null,
         ]);
     }
 
@@ -580,9 +587,11 @@ class SprintScrumController extends Controller
         $lignes = $d['lignes'] ?? array_map(fn($t) => ['theme' => $t, 'bien' => '', 'pas_bien' => '', 'causes' => '', 'actions' => ''], self::THEMES);
         return view('scrum.retro', [
             'sprint' => $sprint, 'cr' => $cr, 'lignes' => $lignes, 'ind' => ScrumService::indicateurs($sprint),
-            'verrou' => $verrou = CeremoniesScrum::verrouRetro($sprint),
+            'verrou' => $verrou = CeremoniesScrum::verrouRedaction($sprint),
             'canEdit' => !$verrou && ($cr?->estConfirme() ? $r->user()->estPilote() : $this->redigerRetro($r, $sprint, $cr)),
-            'canGerer' => !$verrou && $this->gerer($r, $sprint),
+            // la validation attend la Review validée ; la rédaction, non
+            'canGerer' => !$verrou && !CeremoniesScrum::verrouRetro($sprint) && $this->gerer($r, $sprint),
+            'avantReview' => $verrou === null ? CeremoniesScrum::verrouRetro($sprint) : null,
             'redacteur' => User::find($this->redacteurId($sprint, $cr)),
         ]);
     }
@@ -591,7 +600,7 @@ class SprintScrumController extends Controller
     {
         $cr = $this->compteRendu($sprint, 'retrospective');
         abort_unless($cr?->estConfirme() ? $r->user()->estPilote() : $this->redigerRetro($r, $sprint, $cr), 403);
-        if ($motif = CeremoniesScrum::verrouRetro($sprint)) return back()->with('erreur', $motif);
+        if ($motif = CeremoniesScrum::verrouRedaction($sprint)) return back()->with('erreur', $motif);
         $v = $r->validate([
             'date_reunion' => 'nullable|date',
             'heure_debut' => 'nullable|date_format:H:i', 'heure_fin' => 'nullable|date_format:H:i',
@@ -617,7 +626,10 @@ class SprintScrumController extends Controller
         $this->reattribuer($cr, $sprint, $v['date_reunion'] ?? null);
         $cr->fill(array_filter(['date_reunion' => $v['date_reunion'] ?? null]) + ['heure_debut' => $v['heure_debut'] ?? null, 'heure_fin' => $v['heure_fin'] ?? null]);
         // Le rédacteur rédige ; la validation reste au gestionnaire du projet
-        if (($v['apres'] ?? null) === 'valider' && $this->gerer($r, $sprint)) { $cr->statut = 'confirme'; $message = 'Rétrospective enregistrée et validée.'; }
+        if (($v['apres'] ?? null) === 'valider' && $this->gerer($r, $sprint)) {
+            if ($motif = CeremoniesScrum::verrouRetro($sprint)) $message .= ' ' . $motif;
+            else { $cr->statut = 'confirme'; $message = 'Rétrospective enregistrée et validée.'; }
+        }
         $cr->save();
         return back()->with('succes', $message);
     }

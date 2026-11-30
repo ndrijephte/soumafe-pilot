@@ -345,6 +345,12 @@ class CompteRenduController extends Controller
             if (!empty($donnees['ordre_du_jour'])) {
                 foreach ($donnees['ordre_du_jour'] as &$odj) {
                     if (isset($odj['contenu'])) $odj['contenu'] = $this->sanitizeHtml($odj['contenu']);
+                    // Sous-points (2.x.1., 2.x.2.…) : dans l'ordre affiché, vides retirés
+                    $odj['sous_points'] = array_values(array_filter(array_map(fn($sp) => [
+                        'titre' => mb_substr(trim(strip_tags((string) ($sp['titre'] ?? ''))), 0, 255),
+                        'contenu' => $this->sanitizeHtml((string) ($sp['contenu'] ?? '')),
+                    ], is_array($odj['sous_points'] ?? null) ? $odj['sous_points'] : []), fn($sp) => $sp['titre'] !== '' || trim(strip_tags($sp['contenu'])) !== ''));
+                    if (!$odj['sous_points']) unset($odj['sous_points']);
                 }
                 unset($odj);
                 $donnees['ordre_du_jour'] = array_values(array_filter($donnees['ordre_du_jour'], fn($o) => trim($o['point'] ?? '') !== ''));
@@ -352,12 +358,22 @@ class CompteRenduController extends Controller
             if (!empty($donnees['annotations'])) {
                 $donnees['annotations'] = array_values(array_filter($donnees['annotations'], fn($a) => !empty($a['contenu']) && !empty($a['type'])));
             }
+            // Liste de présence : collaborateurs, puis participants ajoutés (nom obligatoire)
+            if (isset($donnees['presences']) && is_array($donnees['presences'])) {
+                $donnees['presences'] = array_values(array_filter(array_map(fn($p) => array_filter([
+                    'nom' => mb_substr(trim(strip_tags((string) ($p['nom'] ?? ''))), 0, 150),
+                    'fonction' => mb_substr(trim(strip_tags((string) ($p['fonction'] ?? ''))), 0, 150),
+                    'present' => !empty($p['present']),
+                    'externe' => !empty($p['externe']) ?: null,
+                ], fn($v) => $v !== null), $donnees['presences']), fn($p) => $p['nom'] !== ''));
+            }
         }
         $palette = implode(',', array_column(self::COULEURS, 1));
         $mef = $r->validate([
             'mise_en_forme' => 'nullable|array',
             'mise_en_forme.titre' => 'nullable|numeric|between:8,36', 'mise_en_forme.section' => 'nullable|numeric|between:8,36',
             'mise_en_forme.sous_titre' => 'nullable|numeric|between:8,36', 'mise_en_forme.texte' => 'nullable|numeric|between:8,36',
+            'mise_en_forme.sous_sous_titre' => 'nullable|numeric|between:8,36',
             'mise_en_forme.couleur_section' => "nullable|in:{$palette}", 'mise_en_forme.couleur_sous_titre' => "nullable|in:{$palette}",
             'mise_en_forme.police' => 'nullable|in:' . implode(',', array_keys(self::POLICES)),
             'mise_en_forme.entete' => 'nullable|string|max:150', 'mise_en_forme.pied' => 'nullable|string|max:150',
@@ -365,7 +381,7 @@ class CompteRenduController extends Controller
         ])['mise_en_forme'] ?? null;
         if (is_array($mef)) {
             $donnees['mise_en_forme'] = array_map(fn($v) => $v === null || $v === '' ? null : (float) $v,
-                array_intersect_key($mef, array_flip(['titre', 'section', 'sous_titre', 'texte'])))
+                array_intersect_key($mef, array_flip(['titre', 'section', 'sous_titre', 'sous_sous_titre', 'texte'])))
                 + array_map(fn($v) => $v ?: null, array_intersect_key($mef, array_flip(['couleur_section', 'couleur_sous_titre', 'police'])))
                 // En-tête et pied de page : textes libres (vides = textes par défaut), numéro de page et logo affichés par défaut
                 + array_map(fn($v) => trim((string) $v) ?: null, array_intersect_key($mef, array_flip(['entete', 'pied'])))
@@ -1116,7 +1132,14 @@ class CompteRenduController extends Controller
             foreach ($d['ordre_du_jour'] as $odj) {
                 if (!empty($odj['point'])) {
                     $xml .= $this->sousTitre("3.{$sub}", $odj['point']);
-                    $xml .= $this->htmlToOoxml(!empty($odj['contenu']) ? $odj['contenu'] : '(Non renseigné)', "3.{$sub}.");
+                    $sps = $odj['sous_points'] ?? [];
+                    if (!empty($odj['contenu']) || !$sps) $xml .= $this->htmlToOoxml(!empty($odj['contenu']) ? $odj['contenu'] : '(Non renseigné)', "3.{$sub}.");
+                    $decalage = self::nbNumerosHier($odj['contenu'] ?? '');
+                    foreach (array_values($sps) as $j => $sp) {
+                        $n3 = "3.{$sub}." . ($decalage + $j + 1);
+                        $xml .= $this->sousSousTitre($n3, $sp['titre'] ?? '');
+                        if (!empty($sp['contenu'])) $xml .= $this->htmlToOoxml($sp['contenu'], $n3 . '.');
+                    }
                     $xml .= $this->p('');
                     $sub++;
                 }
@@ -2046,6 +2069,17 @@ class CompteRenduController extends Controller
             . "<w:t xml:space=\"preserve\">{$escaped}</w:t></w:r></w:p>";
     }
 
+    /** Sous-point du déroulement (ex. 3.2.1 Point d'étape) : plus discret que le sous-titre */
+    private function sousSousTitre(string $num, string $text): string
+    {
+        $escaped = htmlspecialchars(trim("{$num}. {$text}"), ENT_XML1, 'UTF-8');
+        return '<w:p><w:pPr><w:spacing w:before="140" w:after="60" w:line="320" w:lineRule="auto"/><w:ind w:left="240"/></w:pPr>'
+            . '<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
+            . '<w:b/><w:color w:val="1F4E79"/>'
+            . '<w:sz w:val="' . $this->mefSz('sous_sous_titre', 22) . '"/><w:szCs w:val="' . $this->mefSz('sous_sous_titre', 22) . '"/>'
+            . '</w:rPr>' . "<w:t xml:space=\"preserve\">{$escaped}</w:t></w:r></w:p>";
+    }
+
     /** Encadré - bloc avec fond coloré et bordure gauche épaisse */
     private function encadre(string $text, string $bgColor = 'E8EEF4', string $borderColor = '1F4E79'): string
     {
@@ -2661,6 +2695,25 @@ class CompteRenduController extends Controller
 
     /** Convertir HTML (du contenteditable) en paragraphes OOXML Times New Roman 12pt */
     /** $prefixe : numéro de la section parente (ex. "3.2.") préfixant les listes hiérarchiques */
+    private int $hierSuite = 0;
+
+    /** Nombre d'éléments de 1er niveau des listes « 1.1 » d'un texte : les sous-points du point prennent la suite. */
+    public static function nbNumerosHier(?string $html): int
+    {
+        if (!$html || !str_contains($html, 'hier')) return 0;
+        $dom = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="utf-8"?><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        $n = 0;
+        foreach ($dom->getElementsByTagName('ol') as $ol) {
+            if (!str_contains(' ' . $ol->getAttribute('class') . ' ', ' hier ')) continue;
+            for ($p = $ol->parentNode; $p; $p = $p->parentNode) if ($p instanceof \DOMElement && strtolower($p->tagName) === 'ol') continue 2;
+            foreach ($ol->childNodes as $c) if ($c instanceof \DOMElement && strtolower($c->tagName) === 'li') $n++;
+        }
+        return $n;
+    }
+
     private function htmlToOoxml(string $html, string $prefixe = ''): string
     {
         if (!str_contains($html, '<')) {
@@ -2677,6 +2730,7 @@ class CompteRenduController extends Controller
         $xml = '';
         $segs = [];
         $this->ooxmlInterligne = 360;
+        $this->hierSuite = 0; // listes « 1.1 » : la numérotation continue d'une liste à l'autre dans un même texte
         $this->ooxmlBlocs($racine, 0, $prefixe, $segs, $xml);
         $xml .= $this->ooxmlPara($segs, 0);
 
@@ -2721,7 +2775,8 @@ class CompteRenduController extends Controller
         $ordonnee = strtolower($liste->tagName) === 'ol';
         $hier = $hier || ($ordonnee && str_contains(' ' . $liste->getAttribute('class') . ' ', ' hier '));
         $xml = '';
-        $n = 0;
+        $suite = $hier && $ordonnee && $chemin === '';
+        $n = $suite ? $this->hierSuite : 0;
         foreach ($liste->childNodes as $c) {
             if (!$c instanceof \DOMElement) continue;
             $tag = strtolower($c->tagName);
@@ -2745,6 +2800,7 @@ class CompteRenduController extends Controller
                 return $this->ooxmlPara($segs, $niveau, $label) . $sousListes;
             });
         }
+        if ($suite) $this->hierSuite = $n;
         return $xml;
     }
 

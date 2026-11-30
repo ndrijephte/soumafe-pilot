@@ -79,17 +79,30 @@ class CeremoniesScrum
     /** La Review des développeurs suit le rapport de review : elle s'ouvre une fois le rapport validé. */
     public static function verrouReview(Sprint $sprint): ?string
     {
-        if ($sprint->statut !== 'termine') return "La Review des développeurs s'ouvre après la clôture du sprint et la validation du rapport de review.";
-        // Sprints antérieurs au circuit actuel : une Review déjà entamée reste accessible
-        if (!self::demoConfirmee($sprint) && !self::compteRendu($sprint, 'review_sprint')) return "La Review des développeurs s'ouvre une fois le rapport de review validé.";
+        if ($sprint->statut !== 'termine') return "La Review se valide après la clôture du sprint et la publication du rapport de review.";
+        // Sprints antérieurs au circuit actuel (sans rapport de review) : une Review entamée avant le 30/11/2026 reste validable.
+        // Depuis, les développeurs rédigent leur Review avant le rapport : un brouillon ne suffit plus à lever le verrou.
+        $review = self::compteRendu($sprint, 'review_sprint');
+        $historique = $review && !self::crDemo($sprint) && $review->created_at && $review->created_at->lt('2026-11-30');
+        if (!self::demoConfirmee($sprint) && !$historique) return "La Review se valide une fois le rapport de review publié.";
         return null;
     }
 
-    /** La Rétrospective clôt le cycle : elle s'ouvre une fois la Review validée. */
+    /**
+     * Rédaction de la Review et de la Rétrospective par les développeurs : ouverte dès la clôture du sprint,
+     * sans attendre le rapport de review ni la validation de la Review (chacun consigne sa part au plus tôt).
+     * La validation, elle, garde ses conditions (verrouReview / verrouRetro).
+     */
+    public static function verrouRedaction(Sprint $sprint): ?string
+    {
+        return $sprint->statut !== 'termine' ? "La Review et la Rétrospective s'ouvrent à la clôture du sprint." : null;
+    }
+
+    /** La Rétrospective clôt le cycle : elle se valide une fois la Review validée. */
     public static function verrouRetro(Sprint $sprint): ?string
     {
-        if ($sprint->statut !== 'termine') return "La Rétrospective s'ouvre après la clôture du sprint et la validation de la Review.";
-        return self::reviewValidee($sprint) ? null : "La Rétrospective s'ouvre une fois la Review validée.";
+        if ($sprint->statut !== 'termine') return "La Rétrospective se valide après la clôture du sprint et la validation de la Review.";
+        return self::reviewValidee($sprint) ? null : "La Rétrospective se valide une fois la Review validée.";
     }
 
     /**
@@ -131,8 +144,8 @@ class CeremoniesScrum
             'daily' => match ($sprint->statut) { 'en_cours' => ['cours', 'En cours'], 'planifie' => ['', self::verrouDaily($sprint)], default => ['ok', 'Terminé'] },
             'demo' => $demo ? ($demo->estConfirme() ? ['ok', 'Rapport validé'] : ($demo->estEnRevision() ? ['brouillon', 'Rapport transmis au pilote'] : ['brouillon', 'Rapport en rédaction']))
                 : ($sprint->statut === 'termine' ? ['cours', 'À mener'] : ['', 'Le rapport de review suit la clôture du sprint.']),
-            'review' => $rapport('review_sprint', self::verrouReview($sprint)),
-            'retro' => $rapport('retrospective', self::verrouRetro($sprint)),
+            'review' => $rapport('review_sprint', self::verrouRedaction($sprint)),
+            'retro' => $rapport('retrospective', self::verrouRedaction($sprint)),
         ];
     }
 

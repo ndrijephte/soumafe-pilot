@@ -35,7 +35,8 @@
 .fg input,.fg select{width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:.9rem}
 .fg .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* Rich editor */
-.rich-toolbar{display:flex;gap:2px;padding:4px 6px;background:#f8fafc;border:1px solid #d1d5db;border-bottom:none;border-radius:8px 8px 0 0}
+.rich-toolbar{display:flex;gap:2px;padding:4px 6px;background:#f8fafc;border:1px solid #d1d5db;border-bottom:none;border-radius:8px 8px 0 0;position:sticky;top:58px;z-index:6}
+/* la barre reste visible tant qu'on écrit dans un long texte (sous le sommaire, lui aussi fixe) */
 .rich-toolbar button{background:none;border:1px solid transparent;border-radius:4px;padding:4px 8px;cursor:pointer;font-size:.8rem;color:#475569;font-weight:600;transition:all .1s}
 .rich-toolbar button:hover{background:#e2e8f0;border-color:#d1d5db}
 .lh-wrap{position:relative;display:inline-block}
@@ -43,7 +44,8 @@
 .lh-menu.open{display:flex}
 .lh-menu button{text-align:left}
 .rich-toolbar button.active{background:var(--accent,#2E74B5);color:#fff}
-.rich-editor{border:1px solid #d1d5db;border-radius:0 0 8px 8px;padding:10px 14px;min-height:80px;font-size:.9rem;color:var(--bleu,#1F4E79);line-height:1.6;outline:none;text-align:justify}
+.rich-editor{border:1px solid #d1d5db;border-radius:0 0 8px 8px;padding:10px 14px;min-height:80px;font-size:.9rem;color:#1e293b;line-height:1.6;outline:none;text-align:justify;counter-reset:hier}
+/* texte de la même couleur que dans le PDF et le Word : ce qu'on voit est ce qui sera imprimé */
 .rich-editor:focus{border-color:var(--bleu,#1F4E79);box-shadow:0 0 0 3px rgba(31,78,121,.1)}
 .rich-editor ul,.rich-editor ol{margin:4px 0 4px 20px}
 .rich-editor *{font-family:inherit!important;font-size:inherit!important;color:inherit!important;background:none!important;line-height:inherit!important}
@@ -68,7 +70,9 @@
 .rich-editor font[size="5"]{font-size:1.333em!important}
 .rich-editor font[size="6"]{font-size:1.667em!important}
 .rich-editor font[size="7"]{font-size:2em!important}
-.rich-editor ol.hier,.rich-editor ol.hier ol{list-style:none!important;counter-reset:hier;padding-left:0!important;margin-left:0!important}
+/* Numérotation 2.3.1., 2.3.2.… continue dans tout le texte, même si des puces ou des paragraphes s'intercalent */
+.rich-editor ol.hier,.rich-editor ol.hier ol{list-style:none!important;padding-left:0!important;margin-left:0!important}
+.rich-editor ol.hier ol{counter-reset:hier}
 .rich-editor ol.hier ol{margin-left:28px!important}
 .rich-editor ol.hier li{counter-increment:hier;display:block}
 .rich-editor ol.hier li::before{content:var(--num-prefix,"") counters(hier,".") ". ";font-weight:700;margin-right:4px}
@@ -88,6 +92,35 @@
 /* Bottom bar */
 .cr-bottom{position:sticky;bottom:0;z-index:20;display:flex;gap:12px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:24px;padding:12px 16px;background:rgba(255,255,255,.96);backdrop-filter:blur(4px);border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 -6px 18px rgba(15,23,42,.06)}
 /* Sommaire des sections */
+/* Sous-points du déroulement (2.3.1., 2.3.2.…) : un bloc par sous-titre */
+.derou-tete{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.derou-tete label{margin:0}
+.sp-ajout{border:1px dashed #b6c6d8;background:none;border-radius:8px;padding:4px 11px;font-size:.8rem;font-weight:600;color:var(--accent,#2E74B5);cursor:pointer;white-space:nowrap}
+.sp-ajout:hover{border-color:var(--accent,#2E74B5);background:#f3f8fd}
+.sp-list{margin:10px 0 0 22px;display:flex;flex-direction:column;gap:10px}
+.sp-item{background:#fbfcfe;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px}
+.sp-tete{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sp-num{flex:none;font-weight:700;color:var(--bleu,#1F4E79);font-size:.9rem;min-width:52px}
+.sp-titre{flex:1;min-width:0;border:1px solid transparent;border-radius:6px;padding:5px 8px;font-size:.9rem;font-weight:600;color:var(--bleu,#1F4E79);background:transparent;font-family:inherit}
+.sp-titre:hover{border-color:#d1d5db}
+.sp-titre:focus{outline:none;border-color:var(--accent,#2E74B5);background:#fff;box-shadow:0 0 0 3px rgba(46,116,181,.12)}
+.sp-act{border:none;background:none;width:28px;height:28px;border-radius:7px;cursor:pointer;color:#64748b;font-size:.95rem}
+.sp-act:hover{background:#eef2f7;color:var(--bleu,#1F4E79)}
+.sp-act.ko:hover{background:#fee2e2;color:#b91c1c}
+.sp-item .rich-editor{min-height:56px;background:#fff}
+.sp-bas{display:block;margin:8px 0 0 22px;border-style:dashed}
+.cr-edit.reu .syno-doc{font-size:var(--r-titre,1.35rem)}
+.cr-edit.reu .section-head h3{font-size:var(--r-sec,1.15rem)!important}
+.cr-edit.reu .derou-item > .derou-tete > label{font-size:var(--r-st,1rem)!important}
+.cr-edit.reu .sp-titre,.cr-edit.reu .sp-num{font-size:var(--r-sst,.9rem)}
+.cr-edit.reu .rich-editor{font-size:var(--r-txt,.9rem)}
+/* Participants extérieurs à la liste de présence */
+.pres-tete{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.pres-tete p{margin:0;font-size:.8rem;color:#64748b}
+.tbl tr.externe td input[type=text]{width:100%}
+.tbl .pres-rm{border:none;background:none;color:#94a3b8;cursor:pointer;font-size:1rem;width:26px;height:26px;border-radius:6px}
+.tbl .pres-rm:hover{background:#fee2e2;color:#b91c1c}
+.pres-ext{font-size:.68rem;font-weight:600;color:#7e22ce;background:#f3e8ff;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .cr-sommaire{position:sticky;top:0;z-index:15;display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px;padding:8px 10px;background:rgba(244,247,251,.96);backdrop-filter:blur(4px);border:1px solid #e2e8f0;border-radius:12px}
 .cr-sommaire a{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:.78rem;font-weight:600;color:#475569;text-decoration:none;background:#fff;border:1px solid #e2e8f0}
 .cr-sommaire a:hover{border-color:#93c5fd;color:#1f4e79}
@@ -135,6 +168,8 @@
 .cr-edit.reu .btn-validate.validated{background:var(--ok,#16a34a);border-color:var(--ok,#16a34a);color:#fff}
 .cr-edit.reu .btn-add{background:none;border:none;color:var(--accent,#2E74B5);font-weight:600;padding:6px 4px}
 .cr-edit.reu .btn-add:hover{text-decoration:underline;background:none}
+.cr-edit.reu .derou-item > .derou-tete{border-bottom:1px solid #9FBFE0;padding-bottom:5px;margin-bottom:8px}
+.cr-edit.reu .derou-item > .derou-tete > label{font-size:1rem;font-weight:700;color:#1e3a5f}
 .cr-edit.reu .derou-item > label,.cr-edit.reu .section-body > label,.cr-edit.reu .section-body > .fg > label{font-size:1rem;font-weight:700;color:#1e3a5f;padding-bottom:5px;margin-bottom:8px;border-bottom:1px solid #9FBFE0}
 .cr-edit.reu .tbl{border-collapse:separate;border-spacing:0;border:1px solid #d5e2f0;border-radius:10px;overflow:hidden}
 .cr-edit.reu .tbl th{background:linear-gradient(180deg,#EAF2FB,#DCE9F7);color:#1F4E79;font-weight:700;border-bottom:2px solid #9FBFE0;letter-spacing:.4px}
@@ -465,7 +500,7 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                 . collect($taillesMef)->map(fn($pt) => '<option value="' . $pt . '"' . ((string) ($mef[$cle] ?? '') === (string) $pt ? ' selected' : '') . '>' . str_replace('.', ',', $pt) . ' pt</option>')->join('') . '</select>';
         @endphp
         <section class="syno" data-sect="entete">
-            @foreach(['titre', 'section', 'sous_titre', 'texte', 'couleur_section', 'couleur_sous_titre', 'police'] as $cle)<input type="hidden" name="mise_en_forme[{{ $cle }}]" id="mef-{{ $cle }}" value="{{ $mef[$cle] ?? '' }}">@endforeach
+            @foreach(['titre', 'section', 'sous_titre', 'sous_sous_titre', 'texte', 'couleur_section', 'couleur_sous_titre', 'police'] as $cle)<input type="hidden" name="mise_en_forme[{{ $cle }}]" id="mef-{{ $cle }}" value="{{ $mef[$cle] ?? '' }}">@endforeach
             <div class="syno-tete">
                 <span class="syno-lib">Rapport de Review Sprint</span>
                 <div class="syno-titre">
@@ -499,7 +534,7 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                 . collect($taillesMef)->map(fn($pt) => '<option value="' . $pt . '"' . ((string) ($mef[$cle] ?? '') === (string) $pt ? ' selected' : '') . '>' . str_replace('.', ',', $pt) . ' pt</option>')->join('') . '</select>';
         @endphp
         <section class="syno" data-sect="entete">
-            @foreach(['titre', 'section', 'sous_titre', 'texte', 'couleur_section', 'couleur_sous_titre', 'police'] as $cle)<input type="hidden" name="mise_en_forme[{{ $cle }}]" id="mef-{{ $cle }}" value="{{ $mef[$cle] ?? '' }}">@endforeach
+            @foreach(['titre', 'section', 'sous_titre', 'sous_sous_titre', 'texte', 'couleur_section', 'couleur_sous_titre', 'police'] as $cle)<input type="hidden" name="mise_en_forme[{{ $cle }}]" id="mef-{{ $cle }}" value="{{ $mef[$cle] ?? '' }}">@endforeach
             <div class="syno-tete">
                 <span class="syno-lib">Compte rendu de réunion</span>
                 <div class="syno-titre"><input name="titre" value="{{ $cr->titre }}" class="syno-doc" placeholder="Titre du document">{!! $taille('titre', 'Taille du titre du document (PDF et Word)') !!}</div>
@@ -517,8 +552,9 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
             </table>
             <div class="syno-pied"><span>Police {!! $choixPolice !!}</span> Tailles :
                 <span>titres de section {!! $taille('section', 'Taille des titres de section (PDF et Word)') !!}</span>
-                <span>sous-titres {!! $taille('sous_titre', 'Taille des sous-titres (PDF et Word)') !!}</span>
-                <span>texte {!! $taille('texte', 'Taille du texte (PDF et Word)') !!}</span>
+                <span>sous-titres {!! $taille('sous_titre', 'Taille des sous-titres 2.1., 2.2.… (écran, PDF et Word)') !!}</span>
+                <span>sous-sous-titres {!! $taille('sous_sous_titre', 'Taille des sous-points 2.1.1., 2.1.2.… (écran, PDF et Word)') !!}</span>
+                <span>texte {!! $taille('texte', 'Taille du texte (écran, PDF et Word)') !!}</span>
             </div>
             {!! $entetePied !!}
         </section>
@@ -623,15 +659,25 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                     </div>
                 </div>
                 <div class="section-body">
-                    <table class="tbl">
-                        <thead><tr><th class="num-col">N°</th><th>Collaborateur</th><th>Fonction</th><th style="width:80px;text-align:center">Présent</th></tr></thead>
+                    <div class="pres-tete">
+                        <p>Collaborateurs de l'équipe, et toute autre personne présente (client, partenaire, invité…).</p>
+                        <button type="button" class="sp-ajout" data-sans-icone onclick="ajouterParticipant()">+ Ajouter un participant</button>
+                    </div>
+                    <table class="tbl" id="pres-table">
+                        <thead><tr><th class="num-col">N°</th><th>Participant</th><th>Fonction / organisme</th><th style="width:80px;text-align:center">Présent</th><th style="width:34px"></th></tr></thead>
                         <tbody>
                         @foreach($donnees['presences'] ?? [] as $i => $p)
-                        <tr>
+                        @php $externe = !empty($p['externe']); @endphp
+                        <tr class="{{ $externe ? 'externe' : '' }}">
                             <td class="num-col">{{ $i + 1 }}</td>
+                            @if($externe)
+                            <td><input type="text" name="donnees[presences][{{ $i }}][nom]" value="{{ $p['nom'] }}" placeholder="Nom et prénom" maxlength="150" required><input type="hidden" name="donnees[presences][{{ $i }}][externe]" value="1"></td>
+                            @else
                             <td>{{ $p['nom'] }}<input type="hidden" name="donnees[presences][{{ $i }}][nom]" value="{{ $p['nom'] }}"></td>
-                            <td><input type="text" name="donnees[presences][{{ $i }}][fonction]" value="{{ $p['fonction'] ?? '' }}" placeholder="Fonction"></td>
+                            @endif
+                            <td><input type="text" name="donnees[presences][{{ $i }}][fonction]" value="{{ $p['fonction'] ?? '' }}" placeholder="{{ $externe ? 'Fonction, organisme' : 'Fonction' }}"></td>
                             <td style="text-align:center"><input type="checkbox" class="chk" name="donnees[presences][{{ $i }}][present]" value="1" @checked($p['present'] ?? false)></td>
+                            <td>@if($externe)<button type="button" class="pres-rm" data-sans-icone title="Retirer ce participant" onclick="this.closest('tr').remove();renumPresences()">&#10005;</button>@endif</td>
                         </tr>
                         @endforeach
                         </tbody>
@@ -699,7 +745,8 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                     @foreach($donnees['ordre_du_jour'] ?? [] as $k => $odj)
                         @if(!empty($odj['point']))
                         <div class="fg derou-item" data-idx="{{ $k }}">
-                            <label>2.{{ $k + 1 }}. {{ $odj['point'] }}</label>
+                            <div class="derou-tete"><label>2.{{ $k + 1 }}. {{ $odj['point'] }}</label>
+                                <button type="button" class="sp-ajout" data-sans-icone onclick="ajouterSousPoint(this)" title="Ajouter un sous-point numéroté (2.{{ $k + 1 }}.1., 2.{{ $k + 1 }}.2.…) avec son propre texte">+ Sous-point</button></div>
                             <div class="rich-toolbar" data-target="derou-{{ $k }}">
                                 <button type="button" onclick="execRich('bold',this)" title="Gras"><b>G</b></button>
                                 <button type="button" onclick="execRich('italic',this)" title="Italique"><i>I</i></button>
@@ -712,6 +759,19 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                             </div>
                             <div class="rich-editor" contenteditable="true" id="derou-{{ $k }}" style="--num-prefix:'2.{{ $k + 1 }}.'" data-name="donnees[ordre_du_jour][{{ $k }}][contenu]">{!! $odj['contenu'] ?? '' !!}</div>
                             <input type="hidden" name="donnees[ordre_du_jour][{{ $k }}][contenu]" id="derou-{{ $k }}-hidden">
+                            <div class="sp-list">
+                            @foreach($odj['sous_points'] ?? [] as $j => $sp)
+                                <div class="sp-item">
+                                    <div class="sp-tete"><span class="sp-num">2.{{ $k + 1 }}.{{ $j + 1 }}.</span>
+                                        <input class="sp-titre" name="donnees[ordre_du_jour][{{ $k }}][sous_points][{{ $j }}][titre]" value="{{ $sp['titre'] ?? '' }}" placeholder="Intitulé du sous-point" maxlength="255" data-sans-controle>
+                                        <button type="button" class="sp-act" data-sans-icone title="Monter" onclick="deplacerSousPoint(this,-1)">&#8593;</button>
+                                        <button type="button" class="sp-act" data-sans-icone title="Descendre" onclick="deplacerSousPoint(this,1)">&#8595;</button>
+                                        <button type="button" class="sp-act ko" data-sans-icone title="Supprimer ce sous-point" onclick="supprimerSousPoint(this)">&#10005;</button></div>
+                                    <div class="rich-editor" contenteditable="true" id="derou-{{ $k }}-sp-{{ $j }}" data-name="donnees[ordre_du_jour][{{ $k }}][sous_points][{{ $j }}][contenu]">{!! $sp['contenu'] ?? '' !!}</div>
+                                    <input type="hidden" name="donnees[ordre_du_jour][{{ $k }}][sous_points][{{ $j }}][contenu]" id="derou-{{ $k }}-sp-{{ $j }}-hidden">
+                                </div>
+                            @endforeach
+                            </div>
                         </div>
                         @endif
                     @endforeach
@@ -974,7 +1034,9 @@ function appliquerCouleur(n, btn){
         f.removeAttribute('color');
         f.querySelectorAll('font[class*="tc-"]').forEach(x => { x.classList.forEach(k => { if(k.startsWith('tc-')) x.classList.remove(k); }); if(!x.attributes.length || (x.attributes.length === 1 && x.getAttribute('class') === '')) x.replaceWith(...x.childNodes); });
         f.classList.forEach(k => { if(k.startsWith('tc-')) f.classList.remove(k); });
+        const parentColore = f.parentElement && f.parentElement.closest('font[class*="tc-"]');
         if(n) f.classList.add('tc-' + n);
+        else if(parentColore && ed.contains(parentColore)) f.classList.add('tc-1'); // retour à la couleur normale du texte
         if(!f.classList.length) f.removeAttribute('class');
         if(!f.attributes.length) f.replaceWith(...f.childNodes);
     });
@@ -1121,17 +1183,19 @@ function ajouterOdj(){
 function genererDeroulement(){
     const liste = document.getElementById('deroulement-list');
     if(!liste) return;
-    const contenus = {};
+    const contenus = {}, sousPoints = {};
     liste.querySelectorAll('.derou-item').forEach(it => {
-        const ed = it.querySelector('.rich-editor');
+        const ed = it.querySelector(':scope > .rich-editor');
         contenus[it.dataset.idx] = ed ? ed.innerHTML.trim() : '';
+        const sp = it.querySelector(':scope > .sp-list');
+        if(sp && sp.children.length) sousPoints[it.dataset.idx] = sp;
     });
     const points = [];
     document.querySelectorAll('#odj-list .odj-item').forEach(it => {
         const txt = (it.querySelector('textarea')?.value || '').trim();
         if(txt) points.push({idx: it.dataset.idx, point: txt});
     });
-    const perdus = Object.keys(contenus).filter(idx => contenus[idx] && !points.some(p => p.idx === idx));
+    const perdus = Object.keys(contenus).filter(idx => (contenus[idx] || sousPoints[idx]) && !points.some(p => p.idx === idx));
     if(perdus.length && !confirm(`${perdus.length} point(s) retiré(s) de l'ordre du jour contiennent du texte dans le déroulement. Ce texte sera supprimé. Continuer ?`)) return;
     if(!points.length){ alert("Renseignez au moins un point de l'ordre du jour."); return; }
 
@@ -1140,30 +1204,136 @@ function genererDeroulement(){
         const edId = 'derou-' + p.idx, num = `2.${i+1}.`;
         const div = document.createElement('div');
         div.className = 'fg derou-item'; div.dataset.idx = p.idx;
-        div.innerHTML = `<label></label>
-            <div class="rich-toolbar" data-target="${edId}">
-                <button type="button" onclick="execRich('bold',this)" title="Gras"><b>G</b></button>
-                <button type="button" onclick="execRich('italic',this)" title="Italique"><i>I</i></button>
-                <button type="button" onclick="execRich('underline',this)" title="Souligné"><u>S</u></button>
-                <button type="button" onclick="execRich('insertUnorderedList',this)" title="Liste à puces">&#8226; Liste</button>
-                <button type="button" onclick="execRich('insertOrderedList',this)" title="Liste numérotée">1. Liste</button>
-                <button type="button" onmousedown="event.preventDefault();listeHier(this)" title="Liste numérotée hiérarchique (ex. 2.2.1.)">1.1 Liste</button>
-                <button type="button" onmousedown="event.preventDefault();indenterRich('indent',this)" title="Décaler à droite (Tab)">&#8677;</button>
-                <button type="button" onmousedown="event.preventDefault();indenterRich('outdent',this)" title="Décaler à gauche (Maj+Tab)">&#8676;</button><span class="lh-wrap"><button type="button" onmousedown="event.preventDefault();ouvrirMenuOutil(this)" title="Taille du texte sélectionné (pt)">Taille : <span class="taille-val">12</span> &#9662;</button><span class="lh-menu"><button type="button" onmousedown="event.preventDefault();appliquerTaille(1,this)">9</button><button type="button" onmousedown="event.preventDefault();appliquerTaille(2,this)">10</button><button type="button" onmousedown="event.preventDefault();appliquerTaille(3,this)">12 (normal)</button><button type="button" onmousedown="event.preventDefault();appliquerTaille(4,this)">14</button><button type="button" onmousedown="event.preventDefault();appliquerTaille(5,this)">16</button><button type="button" onmousedown="event.preventDefault();appliquerTaille(6,this)">20</button><button type="button" onmousedown="event.preventDefault();appliquerTaille(7,this)">24</button></span></span><span class="lh-wrap"><button type="button" onmousedown="event.preventDefault();ouvrirMenuOutil(this)" title="Interligne des paragraphes sélectionnés">&#8597; Interligne</button><span class="lh-menu"><button type="button" onmousedown="event.preventDefault();appliquerInterligne('',this)">Normal</button><button type="button" onmousedown="event.preventDefault();appliquerInterligne('lh-10',this)">1,0</button><button type="button" onmousedown="event.preventDefault();appliquerInterligne('lh-115',this)">1,15</button><button type="button" onmousedown="event.preventDefault();appliquerInterligne('lh-15',this)">1,5</button><button type="button" onmousedown="event.preventDefault();appliquerInterligne('lh-20',this)">2,0</button><button type="button" onmousedown="event.preventDefault();appliquerInterligne('lh-25',this)">2,5</button></span></span><span class="lh-wrap"><button type="button" onmousedown="event.preventDefault();ouvrirMenuOutil(this)" title="Couleur du texte sélectionné"><span class="coul-a">A</span> &#9662;</button><span class="lh-menu coul-menu">${COULEURS_TEXTE.map(([n, lib, hex]) => `<button type="button" class="coul-pastille" style="--c:#${hex}" title="${lib}" onmousedown="event.preventDefault();appliquerCouleur(${n},this)"></button>`).join('')}<button type="button" class="coul-auto" onmousedown="event.preventDefault();appliquerCouleur(0,this)" title="Retirer la couleur">Automatique</button></span></span>
-            </div>
-            <div class="rich-editor" contenteditable="true" id="${edId}" data-name="donnees[ordre_du_jour][${p.idx}][contenu]"></div>
+        div.innerHTML = `<div class="derou-tete"><label></label><button type="button" class="sp-ajout" data-sans-icone onclick="ajouterSousPoint(this)" title="Ajouter un sous-point numéroté avec son propre texte">+ Sous-point</button></div>
+            ${barreOutils(edId)}            <div class="rich-editor" contenteditable="true" id="${edId}" data-name="donnees[ordre_du_jour][${p.idx}][contenu]"></div>
             <input type="hidden" name="donnees[ordre_du_jour][${p.idx}][contenu]" id="${edId}-hidden">`;
         div.querySelector('label').textContent = `${num} ${p.point}`;
         const ed = div.querySelector('.rich-editor');
         ed.style.setProperty('--num-prefix', `'${num}'`);
         ed.innerHTML = contenus[p.idx] || '';
+        // les sous-points déjà rédigés suivent leur point
+        div.appendChild(sousPoints[p.idx] || Object.assign(document.createElement('div'), {className: 'sp-list'}));
         liste.appendChild(div);
     });
+    raccourcisBas();
+    renumSousPoints();
 
     const sect = liste.closest('.section');
     if(sect){ sect.classList.remove('collapsed'); sect.scrollIntoView({behavior:'smooth', block:'start'}); }
 }
 function renum(){ document.querySelectorAll('#odj-list .odj-item .num').forEach((el,i) => el.textContent = i+1); }
+
+/* === Barre d'outils de mise en forme (une par zone de texte) === */
+function barreOutils(id){
+    const modele = document.querySelector('.rich-toolbar[data-target]');
+    if(!modele) return '';
+    return '<div class="rich-toolbar" data-target="' + id + '">' + modele.innerHTML + '</div>';
+}
+
+/* === Sous-points du déroulement : un bloc par sous-titre, numérotés 2.x.1., 2.x.2.… === */
+let spCompteur = 0;
+function ajouterSousPoint(btn){
+    const item = btn.closest('.derou-item');
+    let liste = item.querySelector(':scope > .sp-list');
+    if(!liste){ liste = Object.assign(document.createElement('div'), {className: 'sp-list'}); const bas = item.querySelector(':scope > .sp-bas'); bas ? bas.before(liste) : item.appendChild(liste); }
+    const id = 'sp-nouveau-' + (++spCompteur);
+    const bloc = document.createElement('div');
+    bloc.className = 'sp-item';
+    bloc.innerHTML = `<div class="sp-tete"><span class="sp-num"></span>
+            <input class="sp-titre" placeholder="Intitulé du sous-point" maxlength="255" data-sans-controle>
+            <button type="button" class="sp-act" data-sans-icone title="Monter" onclick="deplacerSousPoint(this,-1)">&#8593;</button>
+            <button type="button" class="sp-act" data-sans-icone title="Descendre" onclick="deplacerSousPoint(this,1)">&#8595;</button>
+            <button type="button" class="sp-act ko" data-sans-icone title="Supprimer ce sous-point" onclick="supprimerSousPoint(this)">&#10005;</button></div>
+        ${barreOutils(id)}
+        <div class="rich-editor" contenteditable="true" id="${id}"></div>
+        <input type="hidden" id="${id}-hidden">`;
+    liste.appendChild(bloc);
+    renumSousPoints();
+    bloc.querySelector('.sp-titre').focus();
+}
+function deplacerSousPoint(btn, sens){
+    const bloc = btn.closest('.sp-item'), voisin = sens < 0 ? bloc.previousElementSibling : bloc.nextElementSibling;
+    if(!voisin) return;
+    sens < 0 ? voisin.before(bloc) : voisin.after(bloc);
+    renumSousPoints();
+}
+function supprimerSousPoint(btn){
+    const bloc = btn.closest('.sp-item'), ed = bloc.querySelector('.rich-editor');
+    const plein = bloc.querySelector('.sp-titre').value.trim() || (ed && ed.textContent.trim());
+    if(plein && !confirm('Supprimer ce sous-point et son texte ?')) return;
+    bloc.remove(); renumSousPoints();
+}
+/* Réunion : les tailles choisies (titre, sections, sous-titres, sous-points, texte) s'appliquent aussi à l'écran */
+function reuAppliquerTailles(){
+    const reu = document.querySelector('.cr-edit.reu'); if(!reu) return;
+    [['titre', '--r-titre'], ['section', '--r-sec'], ['sous_titre', '--r-st'], ['sous_sous_titre', '--r-sst'], ['texte', '--r-txt']].forEach(([cle, v]) => {
+        const pt = parseFloat(document.getElementById('mef-' + cle)?.value || '');
+        reu.style[pt ? 'setProperty' : 'removeProperty'](v, pt ? (pt * 1.333).toFixed(1) + 'px' : '');
+    });
+}
+if(estReunion){
+    document.addEventListener('change', e => {
+        if(!e.target.matches('select.taille')) return;
+        const champ = document.getElementById('mef-' + e.target.dataset.cle);
+        if(champ) champ.value = e.target.value;
+        reuAppliquerTailles();
+    });
+    document.addEventListener('DOMContentLoaded', reuAppliquerTailles);
+}
+/* Raccourci au bas de chaque point : ajouter un sous-point sans remonter jusqu'au titre */
+function raccourcisBas(){
+    document.querySelectorAll('#deroulement-list .derou-item').forEach(item => {
+        if(item.querySelector(':scope > .sp-bas')) return;
+        item.insertAdjacentHTML('beforeend', '<button type="button" class="sp-ajout sp-bas" data-sans-icone onclick="ajouterSousPoint(this)" title="Ajouter un sous-point à la suite">+ Ajouter un sous-point</button>');
+    });
+}
+/* Numéros, préfixes des listes 1.1 et noms des champs suivent l'ordre affiché */
+function nbNumerosTexte(ed){
+    // éléments de 1er niveau des listes « 1.1 » du texte (2.3.1., 2.3.2.…)
+    return ed ? [...ed.querySelectorAll('ol.hier')].filter(ol => !ol.parentElement.closest('ol')).reduce((n, ol) => n + ol.querySelectorAll(':scope > li').length, 0) : 0;
+}
+function renumSousPoints(){
+    document.querySelectorAll('#deroulement-list .derou-item').forEach((item, i) => {
+        const k = item.dataset.idx, decalage = nbNumerosTexte(item.querySelector(':scope > .rich-editor'));
+        item.querySelectorAll(':scope > .sp-list > .sp-item').forEach((bloc, j) => {
+            const num = `2.${i + 1}.${decalage + j + 1}.`, base = `donnees[ordre_du_jour][${k}][sous_points][${j}]`;
+            bloc.querySelector('.sp-num').textContent = num;
+            bloc.querySelector('.sp-titre').name = base + '[titre]';
+            const ed = bloc.querySelector('.rich-editor');
+            ed.dataset.name = base + '[contenu]';
+            ed.style.setProperty('--num-prefix', `'${num}'`);
+            const h = document.getElementById(ed.id + '-hidden');
+            if(h) h.name = base + '[contenu]';
+        });
+    });
+}
+
+/* === Liste de présence : participants qui ne sont pas des collaborateurs === */
+function ajouterParticipant(){
+    const tb = document.querySelector('#pres-table tbody'), i = Date.now();
+    const tr = document.createElement('tr');
+    tr.className = 'externe';
+    tr.innerHTML = `<td class="num-col"></td>
+        <td><input type="text" name="donnees[presences][${i}][nom]" placeholder="Nom et prénom" maxlength="150" required><input type="hidden" name="donnees[presences][${i}][externe]" value="1"></td>
+        <td><input type="text" name="donnees[presences][${i}][fonction]" placeholder="Fonction, organisme"></td>
+        <td style="text-align:center"><input type="checkbox" class="chk" name="donnees[presences][${i}][present]" value="1" checked></td>
+        <td><button type="button" class="pres-rm" data-sans-icone title="Retirer ce participant" onclick="this.closest('tr').remove();renumPresences()">&#10005;</button></td>`;
+    tb.appendChild(tr);
+    renumPresences();
+    tr.querySelector('input[type=text]').focus();
+}
+function renumPresences(){ document.querySelectorAll('#pres-table tbody tr').forEach((tr, i) => { tr.querySelector('.num-col').textContent = i + 1; }); }
+
+/* Barres d'outils des sous-points déjà enregistrés ; numéros recalculés quand le texte du point change */
+let spMinuteur = null;
+document.addEventListener('input', e => { if(e.target.closest && e.target.closest('#deroulement-list')){ clearTimeout(spMinuteur); spMinuteur = setTimeout(renumSousPoints, 250); } });
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.sp-item > .rich-editor').forEach(ed => {
+        if(!ed.previousElementSibling || !ed.previousElementSibling.classList.contains('rich-toolbar')) ed.insertAdjacentHTML('beforebegin', barreOutils(ed.id));
+    });
+    raccourcisBas();
+    renumSousPoints();
+});
 
 /* === Multi-select responsables === */
 function msCheckboxes(namePrefix){

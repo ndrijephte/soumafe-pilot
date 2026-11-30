@@ -32,7 +32,7 @@
 
 <div class="statut-cr">
     @if($verrou)<span class="pill p-attente">Review fermée</span><span style="font-size:12px;color:var(--gris)">{{ $verrou }}</span>
-    @elseif($avantRapport)<span class="pill p-warn">Avant validation du rapport</span><span style="font-size:12px;color:var(--gris)">Vous gardez la main en tant que pilote ; les développeurs y accéderont une fois le rapport de review validé.</span>
+    @elseif($avantRapport)<span class="pill p-warn">Rapport de review pas encore publié</span><span style="font-size:12px;color:var(--gris)">Chacun peut déjà rédiger sa review ; la validation attendra la publication du rapport.</span>
     @elseif(!$cr)<span class="pill p-attente">Review non commencée</span><span style="font-size:12px;color:var(--gris)">Ajoutez vos observations puis enregistrez.</span>
     @elseif($valide)<span class="pill p-ok">Review validée</span><span style="font-size:12px;color:var(--gris)">Enregistrée dans les comptes rendus le {{ $cr->updated_at->format('d/m/Y') }}.</span>
         <span style="font-size:12px;color:var(--gris)">Modifiable par un pilote uniquement.</span>

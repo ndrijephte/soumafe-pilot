@@ -21,7 +21,6 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/taches/{tache}', [TacheController::class, 'update'])->name('taches.update');
     Route::patch('/taches/{tache}/statut', [TacheController::class, 'statut'])->name('taches.statut');
     Route::delete('/taches/{tache}', [TacheController::class, 'destroy'])->name('taches.destroy');
-    Route::post('/taches/{tache}/valider', [TacheController::class, 'valider'])->name('taches.valider');
     Route::post('/taches/dupliquer-veille', [TacheController::class, 'dupliquerVeille'])->name('taches.dupliquer-veille');
 
     // US-09 : Blocages

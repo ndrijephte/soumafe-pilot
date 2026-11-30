@@ -58,8 +58,8 @@
 @endpush
 @section('contenu')
 @php
-    $libStatut = ['a_faire' => 'À faire', 'en_cours' => 'En cours', 'a_valider' => 'À valider', 'bloque' => 'Bloqué', 'termine' => 'Terminé', 'en_retard' => 'En retard'];
-    $couleurStatut = ['a_faire' => '#94a3b8', 'en_cours' => '#2e74b5', 'a_valider' => '#7c3aed', 'bloque' => '#dc2626', 'termine' => '#16a34a', 'en_retard' => '#b45309'];
+    $libStatut = ['a_faire' => 'À faire', 'en_cours' => 'En cours', 'bloque' => 'Bloqué', 'termine' => 'Terminé', 'en_retard' => 'En retard'];
+    $couleurStatut = ['a_faire' => '#94a3b8', 'en_cours' => '#2e74b5', 'bloque' => '#dc2626', 'termine' => '#16a34a', 'en_retard' => '#b45309'];
     $courant = request()->except('page');
     $url = fn(array $modif) => route('taches.pilote', array_filter(array_merge($courant, $modif), fn($v) => $v !== null && $v !== ''));
     $enTete = function (string $cle, string $libelle) use ($tri, $url) {
@@ -197,7 +197,7 @@
     <tbody>
     @forelse($taches as $t)
     @php
-        $statutCls = match($t->statut) { 'termine' => 'b-ok', 'en_cours' => 'b-cours', 'bloque' => 'b-ko', 'a_valider' => 'b-blue', 'reporte' => 'b-gris', default => 'b-warn' };
+        $statutCls = match($t->statut) { 'termine' => 'b-ok', 'en_cours' => 'b-cours', 'bloque' => 'b-ko', 'reporte' => 'b-gris', default => 'b-warn' };
         $prio = match($t->priorite) { 'haute' => ['#dc2626', 'Haute'], 'basse' => ['#94a3b8', 'Basse'], default => ['#f59e0b', 'Moyenne'] };
         $enRetard = $t->estEnRetard();
         $finTardive = $t->date_fin_reelle && $t->echeance && $t->date_fin_reelle->gt($t->echeance);

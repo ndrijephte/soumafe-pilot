@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
  */
 final class AvancementScrum
 {
-    private const DEMARREES = ['en_cours', 'bloque', 'a_valider', 'termine'];
+    private const DEMARREES = ['en_cours', 'bloque', 'termine'];
 
     /** « termine », « en_cours », « a_faire » ; null sans tâche (statut laissé à la main). */
     public static function statutDepuisTaches(Collection $taches): ?string

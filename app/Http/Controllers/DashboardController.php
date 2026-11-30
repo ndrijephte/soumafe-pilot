@@ -213,9 +213,9 @@ class DashboardController extends Controller
         // Toutes mes tâches actives
         $mesTachesActives = Tache::with(['projet', 'sprint'])
             ->where('user_id', $userId)
-            ->whereIn('statut', ['a_valider', 'a_faire', 'en_cours', 'bloque'])
+            ->whereIn('statut', ['a_faire', 'en_cours', 'bloque'])
             ->nonArchivees()
-            ->orderByRaw("FIELD(statut,'a_valider','bloque','en_cours','a_faire')")
+            ->orderByRaw("FIELD(statut,'bloque','en_cours','a_faire')")
             ->orderByRaw("FIELD(priorite,'haute','moyenne','basse')")
             ->orderBy('echeance')
             ->get()
@@ -466,18 +466,12 @@ class DashboardController extends Controller
         $collaborateurs = User::where('actif', true)->whereNotIn('role', ['invite', 'direction', 'administrateur'])->orderBy('name')->get();
         $performance = PerformanceEquipe::calculer($du->toDateString(), $au->toDateString());
 
-        // Tâches en attente de validation (par tous les collaborateurs)
-        $aValider = Tache::with(['user', 'projet', 'sprint'])
-            ->where('statut', 'a_valider')
-            ->orderBy('updated_at', 'desc')
-            ->get();
-
         // Mes tâches actives (personnel du pilote)
         $mesTachesActives = Tache::with(['projet', 'sprint'])
             ->where('user_id', $user->id)
-            ->whereIn('statut', ['a_valider', 'a_faire', 'en_cours', 'bloque'])
+            ->whereIn('statut', ['a_faire', 'en_cours', 'bloque'])
             ->nonArchivees()
-            ->orderByRaw("FIELD(statut,'a_valider','bloque','en_cours','a_faire')")
+            ->orderByRaw("FIELD(statut,'bloque','en_cours','a_faire')")
             ->orderByRaw("FIELD(priorite,'haute','moyenne','basse')")
             ->orderBy('echeance')
             ->get()
@@ -504,7 +498,7 @@ class DashboardController extends Controller
             'totalTaches', 'terminees', 'enCours', 'bloquees', 'enRetard', 'tauxGlobal',
             'termineesSemaine', 'sansSaisieHier', 'arbitragesEnAttente',
             'sprintsEnCours', 'collaborateurs', 'performance', 'topBloquees', 'tachesEnRetard', 'nbTachesEnRetard',
-            'parProjet', 'evenements', 'mesTachesActives', 'aValider',
+            'parProjet', 'evenements', 'mesTachesActives',
             'tendanceHebdoGlobal', 'tendanceMaxGlobal', 'sprintsTermines', 'monPointage', 'pointageActif',
             'tauxRetard', 'nbEchues', 'nbEchuesRetard', 'periodeTdb'
         ));

@@ -78,6 +78,20 @@ class Document extends Model
     public static function aExpiration(string $categorie): bool { return self::CATEGORIES[$categorie][1] ?? false; }
 
     public function estApercu(): bool { return $this->estPdf() || $this->estImage(); }
+
+    /** Emplacements possibles d'un fichier : disque privé actuel, puis racines des versions antérieures (storage/app, disque public). */
+    public const RACINES = ['app/private/', 'app/', 'app/public/'];
+
+    /** Chemin absolu du fichier sur le serveur, null s'il est introuvable. */
+    public function cheminAbsolu(): ?string
+    {
+        $f = ltrim(str_replace('\\', '/', (string) $this->fichier), '/');
+        if ($f === '' || str_contains($f, '..')) return null;
+        foreach (self::RACINES as $racine) {
+            if (is_file($c = storage_path($racine . $f))) return $c;
+        }
+        return null;
+    }
     /** Adresse d'affichage : la vignette (mini) ou l'agrandissement (ecran) d'une photo sont des versions réduites. */
     public function urlApercu(?string $taille = null): string
     {

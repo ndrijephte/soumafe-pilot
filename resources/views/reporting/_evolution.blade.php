@@ -16,6 +16,8 @@
 .evo-legende button.on{opacity:1}
 .evo-legende button b,.evo-solde b{color:#1e293b;font-weight:600;font-variant-numeric:tabular-nums}
 .evo-legende i.trait{width:16px;height:2.5px;border-radius:2px}
+.evo-barres .evo-legende i.trait{width:10px;height:10px;border-radius:2px}
+.evo-barres .evo-legende i.trait.pointille{width:12px;height:2px;background:#334155}
 .evo-legende i.trait.pointille{background:repeating-linear-gradient(90deg,#64748b 0 5px,transparent 5px 8px)}
 .evo-taux{font-size:11px;font-weight:600;margin-left:2px}
 .evo-taux.ok,.evo-bulle em.ok,.evo-bulle b.ok{color:var(--ok)}.evo-taux.ko,.evo-bulle em.ko,.evo-bulle b.ko{color:var(--ko)}
@@ -48,8 +50,8 @@
     <h3>{!! $icone ?? '' !!} {{ $titre }}</h3>
     @if($pts->isNotEmpty())
     <div class="evo-mode" role="tablist" aria-label="Présentation">
-        <button type="button" data-sans-icone data-mode="cumul" class="on" title="Montants cumulés depuis le début de la période">Cumulé</button>
-        <button type="button" data-sans-icone data-mode="periode" title="Montant de chaque {{ $unite }}">Par {{ $unite }}</button>
+        <button type="button" data-sans-icone data-mode="periode" class="on" title="Montant de chaque {{ $unite }}">Par {{ $unite }}</button>
+        <button type="button" data-sans-icone data-mode="cumul" title="Montants cumulés depuis le début de la période">Cumulé</button>
     </div>
     @endif
 </div>
@@ -62,6 +64,7 @@
     $infos = $pts->map(fn($p) => [
         'd' => $evolution['par_semaine'] ? 'Semaine du ' . \Carbon\Carbon::parse($p['date'])->translatedFormat('j F Y') : ucfirst(\Carbon\Carbon::parse($p['date'])->translatedFormat('l j F Y')),
         'c' => \Carbon\Carbon::parse($p['date'])->format('d/m'),
+        'j' => (int) \Carbon\Carbon::parse($p['date'])->format('j'), 'w' => (int) \Carbon\Carbon::parse($p['date'])->dayOfWeekIso,
         'r' => $p['recette'], 'o' => $p['objectif'], 'v' => $p['vehicule'], 'b' => $p['bureau'], 's' => $p['saisi'],
     ])->values();
 @endphp
@@ -97,7 +100,7 @@
     var COUL = {recette: '#2e74b5', objectif: '#64748b', depenses: '#d97706'};
     var NOMS = {recette: 'Recettes', objectif: 'Objectif', depenses: 'Dépenses'};
     var FIN_CUMUL = {recette: 'Recettes cumulées', objectif: 'Objectif cumulé', depenses: 'Dépenses cumulées'};
-    var mode = 'cumul', visibles = {recette: true, objectif: true, depenses: true};
+    var mode = 'periode', visibles = {recette: true, objectif: true, depenses: true};
     var fmt = function(v){ return Math.round(v).toLocaleString('fr-FR') + ' F'; };
     var court = function(v){ return v >= 1e6 ? (v / 1e6).toLocaleString('fr-FR', {maximumFractionDigits: 1}) + ' M' : v >= 1000 ? Math.round(v / 1000).toLocaleString('fr-FR') + ' k' : String(Math.round(v)); };
     var el = function(tag, attrs, parent){ var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; };
@@ -133,8 +136,93 @@
     }
 
     var X, Y, S;
+    function vider(){ while (svg.lastChild && svg.lastChild.tagName !== 'desc') svg.removeChild(svg.lastChild); }
+    /* Barre à coins arrondis du côté de la valeur (haut pour une recette, bas pour une dépense), base droite sur l'axe */
+    function barre(x, yb, yv, w, coul){
+        var h = Math.abs(yv - yb); if (h < .5) return null;
+        var r = Math.min(3, w / 2, h), sg = yv < yb ? 1 : -1;
+        var d = 'M' + x + ',' + yb + 'L' + x + ',' + (yv + sg * r) + 'Q' + x + ',' + yv + ' ' + (x + r) + ',' + yv + 'L' + (x + w - r) + ',' + yv
+            + 'Q' + (x + w) + ',' + yv + ' ' + (x + w) + ',' + (yv + sg * r) + 'L' + (x + w) + ',' + yb + 'Z';
+        return el('path', {d: d, fill: coul});
+    }
+
+    /*
+     * Par jour (ou semaine) : une barre par jour. Recettes vers le haut, objectif du jour en trait (le manque en pointillés),
+     * dépenses vers le bas ; jour sans recette saisie en contour gris ; moyenne journalière et meilleure journée repérées.
+     */
+    function dessinerBarres(){
+        vider();
+        var n = D.length, Rb = 64, cw = W - L - Rb, pas = cw / n, bw = Math.max(3, Math.min(26, pas * .62));
+        X = function(i){ return L + pas * (i + .5); };
+        var vr = visibles.recette, vo = visibles.objectif, vd = visibles.depenses;
+        var hautMax = Math.max.apply(null, D.map(function(p){ return Math.max(vr && p.s ? p.r : 0, vo ? p.o : 0); }).concat([0]));
+        var basMax = vd ? Math.max.apply(null, D.map(function(p){ return p.v + p.b; }).concat([0])) : 0;
+        // marge au-dessus pour l'étiquette de la meilleure journée ; partie basse à la mesure des dépenses
+        var eh = echelle(Math.max(hautMax * 1.12, basMax * .25, 1)), pasG = eh.pas, haut = eh.max, bas = basMax > 0 ? basMax * 1.15 : 0;
+        var zoneH = H - B - T, y0 = T + zoneH * haut / (haut + bas);
+        Y = function(v){ return y0 - v / (haut + bas) * zoneH; };
+        var parJour = !@json((bool) $evolution['par_semaine']), k = Math.max(1, Math.ceil(n / (parJour ? 31 : 14)));
+        // dimanches en fond légèrement teinté
+        if (parJour) D.forEach(function(p, i){ if (p.w === 7) el('rect', {x: L + pas * i, y: T, width: pas, height: zoneH, fill: '#f8fafc'}); });
+        var bande = el('rect', {x: 0, y: T, width: pas, height: zoneH, fill: '#64748b', 'fill-opacity': .08, style: 'display:none', 'pointer-events': 'none'});
+        for (var g = -Math.floor(bas / pasG) * pasG; g <= haut + 1e-6; g += pasG) {
+            el('line', {x1: L, x2: W - Rb + 4, y1: Y(g), y2: Y(g), stroke: g === 0 ? '#94a3b8' : '#eef2f7', 'stroke-width': 1});
+            el('text', {x: L - 8, y: Y(g) + 3.5, fill: '#64748b', 'font-size': 10.5, 'text-anchor': 'end'}).textContent = (g < 0 ? '−' : '') + court(Math.abs(g));
+        }
+        // semaines : séparateur avant chaque lundi ; jours numérotés, le lundi porte la date
+        D.forEach(function(p, i){
+            if (parJour && p.w === 1 && i > 0) el('line', {x1: L + pas * i, x2: L + pas * i, y1: T, y2: H - B + 4, stroke: '#e2e8f0', 'stroke-width': 1, 'stroke-dasharray': '2 3'});
+            if (i % k) return;
+            var fort = !parJour || p.w === 1 || i === 0;
+            el('text', {x: X(i), y: H - B + 16, fill: parJour && p.w === 7 ? '#94a3b8' : (fort ? '#334155' : '#64748b'), 'font-size': 10, 'font-weight': fort ? 600 : 400, 'text-anchor': 'middle'})
+                .textContent = parJour ? (fort ? p.c : String(p.j)) : p.c;
+        });
+
+        var meilleur = -1;
+        D.forEach(function(p, i){
+            var x = X(i) - bw / 2;
+            if (vr && p.s && p.r > 0) {
+                barre(x, Y(0), Y(p.r), bw, COUL.recette);
+                if (meilleur < 0 || p.r > D[meilleur].r) meilleur = i;
+            }
+            // manque à l'objectif : contour pointillé du haut de la barre jusqu'à l'objectif ; jour non saisi : contour gris
+            if (vo && p.o > 0 && (!p.s || p.r < p.o)) {
+                var b = p.s && vr ? Y(Math.max(p.r, 0)) : Y(0);
+                el('rect', {x: x + .5, y: Y(p.o) + .5, width: bw - 1, height: Math.max(0, b - Y(p.o) - 1), rx: 2.5,
+                    fill: p.s ? COUL.recette : '#94a3b8', 'fill-opacity': p.s ? .08 : .07, stroke: p.s ? COUL.recette : '#94a3b8', 'stroke-opacity': p.s ? .6 : .8, 'stroke-width': 1, 'stroke-dasharray': '3 2'});
+            }
+            if (vo && p.o > 0) el('line', {x1: x - 2, x2: x + bw + 2, y1: Y(p.o), y2: Y(p.o), stroke: '#334155', 'stroke-width': 2, 'stroke-linecap': 'round'});
+            if (vd && p.v + p.b > 0) barre(x, Y(0), Y(-(p.v + p.b)), bw, COUL.depenses);
+        });
+        // moyenne des recettes des jours saisis
+        var saisis = D.filter(function(p){ return p.s; });
+        if (vr && saisis.length > 1) {
+            var moy = saisis.reduce(function(a, p){ return a + p.r; }, 0) / saisis.length;
+            el('line', {x1: L, x2: W - Rb + 4, y1: Y(moy), y2: Y(moy), stroke: COUL.recette, 'stroke-width': 1, 'stroke-dasharray': '4 4', 'stroke-opacity': .75});
+            el('text', {x: W - Rb + 8, y: Y(moy) - 2, fill: '#1e293b', 'font-size': 11, 'font-weight': 600}).textContent = court(moy) + ' F';
+            el('text', {x: W - Rb + 8, y: Y(moy) + 10, fill: '#64748b', 'font-size': 10}).textContent = parJour ? 'moy. / jour' : 'moy. / sem.';
+        }
+        // meilleure journée : seule valeur écrite sur le graphe
+        if (meilleur >= 0 && saisis.length > 1) {
+            var hautB = Math.min(Y(D[meilleur].r), vo && D[meilleur].o ? Y(D[meilleur].o) : Infinity);
+            el('text', {x: X(meilleur), y: Math.max(T + 8, hautB - 6), fill: '#1e293b', 'font-size': 10.5, 'font-weight': 600, 'text-anchor': 'middle'}).textContent = court(D[meilleur].r);
+        }
+
+        // survol : colonne du jour en surbrillance et bulle de détail
+        var zone = el('rect', {x: L, y: T, width: cw, height: zoneH + 18, fill: 'transparent'});
+        zone.addEventListener('mousemove', function(ev){
+            var r = svg.getBoundingClientRect(), xs = (ev.clientX - r.left) / r.width * W;
+            var i = Math.max(0, Math.min(n - 1, Math.floor((xs - L) / pas)));
+            bande.style.display = ''; bande.setAttribute('x', L + pas * i);
+            montrer(i, X(i) / W * r.width, r.width);
+        });
+        zone.addEventListener('mouseleave', function(){ bande.style.display = 'none'; bulle.classList.remove('on'); });
+    }
+
     function dessiner(){
-        while (svg.lastChild && svg.lastChild.tagName !== 'desc') svg.removeChild(svg.lastChild);
+        racine.classList.toggle('evo-barres', mode !== 'cumul');
+        if (mode !== 'cumul') return dessinerBarres();
+        vider();
         S = series();
         var n = D.length, cw = W - L - R, base = H - B;
         var max = Math.max.apply(null, Object.keys(S).filter(function(k){ return visibles[k]; }).map(function(k){ return Math.max.apply(null, S[k].map(function(v){ return v || 0; })); }).concat([1]));

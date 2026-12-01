@@ -450,6 +450,8 @@ dialog.dlg-sr{width:440px;padding:0;overflow:visible}
 #dlg-docs .dlg-fermer,#dlg-apercu .dlg-fermer{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;border:none;background:#f1f5f9;color:#475569;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
 #dlg-docs .dlg-fermer:hover,#dlg-apercu .dlg-fermer:hover{background:#e2e8f0;color:#0f172a}
 #docs-contenu{padding:22px 24px 24px;max-height:86vh;overflow:auto}
+.apercu-absent{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;text-align:center;padding:60px 24px;color:#475569;font-size:13px;max-width:420px;margin:auto}
+.apercu-absent strong{color:#0f172a;font-size:15px;font-weight:600}
 .docs-chargement{padding:40px;text-align:center;color:var(--gris);font-size:13px}
 .docs-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-right:36px;margin-bottom:14px}
 .docs-sur{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--gris);font-weight:600}
@@ -4451,6 +4453,11 @@ window.apercuDocument = function(url, genre, titre, dl){
     if (genre === 'pdf') el.title = titre; else { el.alt = titre; el.decoding = 'async'; }
     // indicateur pendant le chargement (gros PDF, photo)
     c.classList.add('charge'); el.addEventListener('load', () => c.classList.remove('charge'), {once: true});
+    // photo absente du serveur : message à la place de l'image brisée
+    if (genre !== 'pdf') el.addEventListener('error', () => {
+        c.classList.remove('charge');
+        c.innerHTML = '<div class="apercu-absent"><strong>Fichier introuvable sur le serveur</strong><span>Le document est enregistré mais son fichier n’est plus présent. Renouvelez-le pour joindre à nouveau le fichier.</span></div>';
+    }, {once: true});
     el.src = url;
     c.appendChild(el);
     a.showModal();

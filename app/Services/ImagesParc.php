@@ -33,12 +33,12 @@ final class ImagesParc
     public static function preparer(Document $d): void
     {
         $disque = Storage::disk(self::DISQUE);
-        if (!$d->estImage() || !function_exists('imagecreatetruecolor') || !$disque->exists($d->fichier)) return;
+        if (!$d->estImage() || !function_exists('imagecreatetruecolor') || !($original = $d->cheminAbsolu())) return;
         if ($disque->exists(self::chemin($d, 'ecran')) && $disque->exists(self::chemin($d, 'mini'))) return;
         try {
             @set_time_limit(120);
             @ini_set('memory_limit', '512M'); // une photo de 12 Mpx occupe ~50 Mo une fois décodée
-            $source = self::ouvrir($disque->path($d->fichier));
+            $source = self::ouvrir($original);
             if (!$source) return;
             $ecran = self::redimensionner($source, self::TAILLES['ecran']);
             imagedestroy($source);

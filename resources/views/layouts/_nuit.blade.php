@@ -9,6 +9,7 @@
 function basculerNuit(){
     var on = document.documentElement.classList.toggle('nuit');
     try { localStorage.setItem('mode_nuit', on ? '1' : '0'); } catch(e){}
+    if (window.nuitRemarquer) window.nuitRemarquer(); // styles propres au jour ou à la nuit (rares) : nouvelle mesure
     document.querySelectorAll('.bt-nuit').forEach(function(b){ b.title = on ? 'Passer en mode jour' : 'Passer en mode nuit'; b.setAttribute('aria-pressed', on); });
 }
 </script>
@@ -43,21 +44,28 @@ html.nuit .bt-nuit .lune{display:none}
     /* Ombres : une ombre noire inversée deviendrait un halo clair */
     html.nuit *{box-shadow:none!important;text-shadow:none!important}
     /* Les fenêtres modales sont dans la couche supérieure du navigateur : le filtre de la page ne les atteint pas */
-    html.nuit dialog:modal{filter:invert(.9) hue-rotate(180deg);outline:1px solid #cbd5e1}
-    html.nuit dialog::backdrop{background:rgba(0,0,0,.6)}
+    /* fond un peu plus clair que la page (surface surélevée) ; la page derrière est nettement assombrie */
+    html.nuit dialog:modal{filter:invert(.9) hue-rotate(180deg);outline:1px solid #cbd5e1;background-color:#eef0f3!important}
+    html.nuit dialog::backdrop{background:rgba(0,0,0,.62)!important}
     html.nuit .overlay{background:rgba(255,255,255,.4)}
     /*
-     * Listes déroulantes et champs date / heure : la liste qui s'ouvre et le calendrier sont dessinés par le navigateur,
-     * hors de la page (le filtre ne les atteint pas). On les passe en thème sombre natif ; le champ lui-même garde ses
-     * vraies couleurs (ré-inversé), sombres et de la même teinte que les autres champs.
+     * Formulaires. Les champs sont marqués par le script ci-dessous (.nf) et gardent leurs vraies couleurs (ré-inversés) :
+     * une même teinte sombre pour tous les champs, quelle que soit la vue. Indispensable aussi pour les listes déroulantes
+     * et les calendriers, dessinés par le navigateur hors de la page (le filtre ne les atteint pas) : thème sombre natif.
+     * Les champs transparents (édition en place) gardent leur fond (.nf-libre).
      */
-    html.nuit select,
-    html.nuit input:is([type=date],[type=time],[type=month],[type=week],[type=datetime-local]){
-        filter:invert(1) hue-rotate(180deg) contrast(1.25);
-        color-scheme:dark;
-        background-color:#1a1b1d!important;color:#d1d5db!important;border-color:#33363b!important;
-    }
-    html.nuit select option{background:#1f2023;color:#e5e7eb}
+    /* Champs, cases à cocher et boutons pleins (fond coloré, texte clair : vraies couleurs plutôt qu'un bleu pâle à texte sombre) */
+    html.nuit .nf,html.nuit .nf-libre,html.nuit .nb-plein,
+    html.nuit input:is([type=checkbox],[type=radio]){filter:invert(1) hue-rotate(180deg) contrast(1.25);color-scheme:dark}
+    html.nuit .nf{background-color:#1c1e21!important;color:#e5e7eb!important;border-color:#3b3f46!important}
+    html.nuit .nf-libre{color:#e5e7eb!important;background-color:transparent!important}
+    html.nuit .nf::placeholder,html.nuit .nf-libre::placeholder{color:#7c838d!important;opacity:1}
+    html.nuit .nf:hover{border-color:#4b5059!important}
+    html.nuit .nf:focus{border-color:#4f8fd6!important;outline:2px solid rgba(79,143,214,.28)!important;outline-offset:0}
+    html.nuit .nf:is(:disabled,[readonly]){background-color:#17181b!important;color:#9aa1ab!important}
+    html.nuit .nf.f-ko{border-color:#ef4444!important;outline:2px solid rgba(239,68,68,.22)!important}
+    html.nuit select.nf option,html.nuit select.nf optgroup{background:#1f2124;color:#e5e7eb}
+    html.nuit input:is([type=checkbox],[type=radio]){accent-color:#3b82f6}
     /* Barres de défilement discrètes */
     html.nuit ::-webkit-scrollbar{width:10px;height:10px}
     html.nuit ::-webkit-scrollbar-thumb{background:#c4ccd6;border-radius:6px}
@@ -65,3 +73,49 @@ html.nuit .bt-nuit .lune{display:none}
 }
 @media print{html.nuit{filter:none}}
 </style>
+<script>
+/*
+ * Marquage des champs et des boutons pleins, sur toute page et sur tout contenu ajouté ensuite (fenêtres, fragments AJAX).
+ * Les styles d'origine sont mesurés avant marquage : la mesure vaut donc en jour comme en nuit.
+ */
+(function(){
+    var CHAMPS = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),select,textarea';
+    var BOUTONS = 'button,a,input[type=submit],input[type=button],input[type=reset],[role=button],label[class*=btn]';
+    var EXCLUS = 'aside,.garder-couleurs,.avatar,[data-nuit-ignorer]'; // la barre latérale a ses propres couleurs de nuit
+    function rgba(c){ var m = c && c.match(/[\d.]+/g); return m ? [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]] : [0, 0, 0, 0]; }
+    function lum(c){ return [c[0], c[1], c[2]].map(function(v){ v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce(function(a, v, i){ return a + v * [.2126, .7152, .0722][i]; }, 0); }
+    function sat(c){ var mx = Math.max(c[0], c[1], c[2]) / 255, mn = Math.min(c[0], c[1], c[2]) / 255, l = (mx + mn) / 2; return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); }
+    function champ(el){
+        if (el.classList.contains('nf') || el.classList.contains('nf-libre') || el.closest(EXCLUS)) return;
+        // transparent ou sans bordure (posé dans un conteneur qui fait office de champ) : seul le texte change
+        var st = getComputedStyle(el), libre = rgba(st.backgroundColor)[3] < .1 || (parseFloat(st.borderTopWidth) === 0 && parseFloat(st.borderBottomWidth) === 0);
+        el.classList.add(libre ? 'nf-libre' : 'nf');
+    }
+    function bouton(el){
+        if (el.closest(EXCLUS)) { el.classList.remove('nb-plein'); return; }
+        var st = getComputedStyle(el), f = rgba(st.backgroundColor), t = rgba(st.color);
+        var plein = f[3] > .6 && lum(f) > .035 && lum(f) < .3 && sat(f) > .2 && lum(t) > .5;
+        el.classList.toggle('nb-plein', plein);
+    }
+    function parcourir(racine){
+        if (!racine.querySelectorAll) return;
+        if (racine.matches && racine.matches(CHAMPS)) champ(racine);
+        if (racine.matches && racine.matches(BOUTONS)) bouton(racine);
+        racine.querySelectorAll(CHAMPS).forEach(champ);
+        racine.querySelectorAll(BOUTONS).forEach(bouton);
+    }
+    var file = new Set(), prevu = false;
+    function plus_tard(el){ file.add(el); if (!prevu) { prevu = true; requestAnimationFrame(function(){ prevu = false; var l = Array.from(file); file.clear(); l.forEach(function(e){ if (e.isConnected) parcourir(e); }); }); } }
+    window.nuitRemarquer = function(){ document.querySelectorAll(BOUTONS).forEach(bouton); };
+    function demarrer(){
+        parcourir(document.body);
+        new MutationObserver(function(ms){
+            ms.forEach(function(m){
+                if (m.type === 'childList') m.addedNodes.forEach(function(n){ if (n.nodeType === 1) plus_tard(n); });
+                else if (m.target.matches && m.target.matches(BOUTONS)) plus_tard(m.target); // onglet ou pastille devenu actif
+            });
+        }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();
+</script>

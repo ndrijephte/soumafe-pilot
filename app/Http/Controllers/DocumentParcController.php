@@ -78,11 +78,14 @@ class DocumentParcController extends Controller
         }
 
         $deposes = [];
-        DB::transaction(function () use ($r, $type, $objet, $data, $ancien, &$deposes) {
+        try { DB::transaction(function () use ($r, $type, $objet, $data, $ancien, &$deposes) {
             foreach ($data['fichiers'] as $i => $f) {
                 $legende = trim((string) ($data['legendes'][$i] ?? ''));
                 $ext = strtolower($f->getClientOriginalExtension() ?: $f->guessExtension() ?: 'bin');
                 $chemin = $f->storeAs("parc/{$type}/" . now()->format('Y'), Str::uuid() . '.' . $ext, self::DISQUE);
+                if (!$chemin || !Storage::disk(self::DISQUE)->exists($chemin)) {
+                    throw new \RuntimeException("Le fichier « {$f->getClientOriginalName()} » n'a pas pu être enregistré sur le serveur (droits d'écriture du dossier storage/app/private).");
+                }
                 $nom = mb_substr($f->getClientOriginalName(), 0, 255);
                 $deposes[] = Document::create([
                     'documentable_type' => $type,
@@ -103,7 +106,10 @@ class DocumentParcController extends Controller
                     'depose_par' => $r->user()->id,
                 ]);
             }
-        });
+        }); } catch (\RuntimeException $e) {
+            report($e);
+            return $this->reponse($r, $type, $objet, null, $e->getMessage(), 500);
+        }
 
         // Versions réduites des photos, pour un affichage immédiat
         foreach ($deposes as $d) \App\Services\ImagesParc::preparer($d);
@@ -130,9 +136,9 @@ class DocumentParcController extends Controller
         $etag = '"doc-' . $document->id . '-' . $taille . '"';
         $cache = ['Cache-Control' => 'private, max-age=31536000, immutable', 'ETag' => $etag];
         if (trim((string) $r->header('If-None-Match')) === $etag) return response('', 304, $cache);
-        abort_unless(Storage::disk(self::DISQUE)->exists($document->fichier), 404, 'Fichier introuvable.');
+        if (!($chemin = $document->cheminAbsolu())) return $this->fichierAbsent($document);
         $reduite = $taille !== 'original' ? \App\Services\ImagesParc::derivee($document, $taille) : null;
-        $reponse = response()->file($reduite ?? Storage::disk(self::DISQUE)->path($document->fichier), $cache + [
+        $reponse = response()->file($reduite ?? $chemin, $cache + [
             'Content-Type' => $reduite ? 'image/jpeg' : ($document->estPdf() ? 'application/pdf' : $document->mime),
             'Content-Disposition' => 'inline; filename="' . addcslashes(Str::ascii($document->nom_original), '"\\') . '"',
             'X-Content-Type-Options' => 'nosniff',
@@ -145,8 +151,19 @@ class DocumentParcController extends Controller
     public function telecharger(Request $r, Document $document)
     {
         $this->autoriserLecture($r);
-        abort_unless(Storage::disk(self::DISQUE)->exists($document->fichier), 404, 'Fichier introuvable.');
-        return Storage::disk(self::DISQUE)->download($document->fichier, $document->nom_original);
+        if (!($chemin = $document->cheminAbsolu())) return $this->fichierAbsent($document);
+        return response()->download($chemin, $document->nom_original);
+    }
+
+    /**
+     * Fichier absent du serveur : page lisible (dans l'aperçu ou en téléchargement) plutôt qu'un « 404 Not Found » brut,
+     * et trace dans le journal pour retrouver le chemin attendu.
+     */
+    private function fichierAbsent(Document $document)
+    {
+        logger()->warning('Document du parc introuvable sur le disque', ['id' => $document->id, 'fichier' => $document->fichier,
+            'cherche_dans' => array_map(fn($r) => storage_path($r), Document::RACINES)]);
+        return response()->view('parc._fichier_absent', ['document' => $document], 404)->header('Cache-Control', 'no-store');
     }
 
     /** Archivage motivé : le document disparaît du dossier, le fichier est conservé pour l'audit. */

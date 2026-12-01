@@ -5,7 +5,11 @@
     barre latérale, photos, aperçus, graphiques, avatars.
 --}}
 <script>
-(function(){ try { if (localStorage.getItem('mode_nuit') === '1') document.documentElement.classList.add('nuit'); } catch(e){} })();
+(function(){
+    // Firefox applique le filtre de la page aux fenêtres modales (couche supérieure) : traitement à part, voir plus bas
+    if (/firefox/i.test(navigator.userAgent)) document.documentElement.classList.add('ff');
+    try { if (localStorage.getItem('mode_nuit') === '1') document.documentElement.classList.add('nuit'); } catch(e){}
+})();
 function basculerNuit(){
     var on = document.documentElement.classList.toggle('nuit');
     try { localStorage.setItem('mode_nuit', on ? '1' : '0'); } catch(e){}
@@ -47,6 +51,12 @@ html.nuit .bt-nuit .lune{display:none}
     /* fond un peu plus clair que la page (surface surélevée) ; la page derrière est nettement assombrie */
     html.nuit dialog:modal{filter:invert(.9) hue-rotate(180deg);outline:1px solid #cbd5e1;background-color:#eef0f3!important}
     html.nuit dialog::backdrop{background:rgba(0,0,0,.62)!important}
+    /*
+     * Firefox : le filtre de la page atteint aussi la fenêtre et son voile. La fenêtre ne doit donc pas être inversée
+     * une seconde fois (elle redeviendrait claire), et le voile est écrit « en clair » pour ressortir sombre.
+     */
+    html.nuit.ff dialog:modal{filter:none}
+    html.nuit.ff dialog::backdrop{background:rgba(255,255,255,.55)!important}
     html.nuit .overlay{background:rgba(255,255,255,.4)}
     /*
      * Formulaires. Les champs sont marqués par le script ci-dessous (.nf) et gardent leurs vraies couleurs (ré-inversés) :

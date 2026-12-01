@@ -367,11 +367,24 @@ class PointageController extends Controller
             ->with('succes', $dateStr . ' retiré des jours ouvrables spéciaux.');
     }
 
-    /** Audit si table existe */
+    /**
+     * Trace du pointage : qui, quel jour, et ce qui compte pour la lecture (heures, statut, motif).
+     * Une correction donne l'avant → après et son motif.
+     */
     private function auditer(string $action, Pointage $p)
     {
-        if (Schema::hasTable('audit_logs') && class_exists(\App\Models\AuditLog::class)) {
-            \App\Models\AuditLog::log($action, 'pointage', $p->user->nomComplet() . ' - ' . $p->date->format('d/m/Y'));
-        }
+        if (!Schema::hasTable('audit_logs')) return;
+        $h = fn($v) => $v ? substr((string) $v, 0, 5) : '—';
+        $statut = ucfirst(str_replace('_', ' ', (string) $p->statut));
+        $details = match ($action) {
+            'pointer_arrivee' => "Arrivée {$h($p->heure_arrivee)} — {$statut}",
+            'pointer_depart' => "Départ {$h($p->heure_depart)} (arrivée {$h($p->heure_arrivee)}) — {$statut}" . ($p->motif_depart ? " ; motif : {$p->motif_depart}" : ''),
+            'motif_retard' => "Arrivée {$h($p->heure_arrivee)} ; motif : {$p->motif_retard}",
+            'motif_depart' => "Départ {$h($p->heure_depart)} ; motif : {$p->motif_depart}",
+            'motif_absence', 'marquer_absent' => 'Motif : ' . ($p->motif_absence ?: '—'),
+            'corriger_pointage' => \App\Models\AuditLog::ecarts($p, [], ['motif_correction', 'corrige_par']) . " — motif : {$p->motif_correction}",
+            default => "Arrivée {$h($p->heure_arrivee)}, départ {$h($p->heure_depart)} — {$statut}",
+        };
+        \App\Models\AuditLog::log($action, 'pointage', $p->user->nomComplet() . ' - ' . $p->date->format('d/m/Y'), $details);
     }
 }

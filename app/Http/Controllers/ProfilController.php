@@ -24,6 +24,7 @@ class ProfilController extends Controller
         }
 
         $r->user()->update(['password' => Hash::make($r->mot_de_passe)]);
+        \App\Models\AuditLog::log('mot_de_passe', 'utilisateur', $r->user()->nomComplet(), "Mot de passe changé par l'intéressé — " . \App\Models\AuditLog::poste());
 
         return back()->with('succes', 'Mot de passe modifié avec succès.');
     }

@@ -103,6 +103,16 @@ final class JournalActivite
         'rectification_taches' => 'Tâches rectifiées', 'restauration_structure' => 'Structure restaurée',
         'repartition_points' => 'Points répartis', 'nettoyage_import' => "Nettoyage d'import", 'notification' => 'Notification envoyée',
         'horaires_modifies' => 'Horaires modifiés', 'ajout_collaborateur' => 'Collaborateur ajouté',
+        'echec_connexion' => 'Connexion refusée', 'mot_de_passe' => 'Mot de passe changé', 'reactivation' => 'Compte réactivé',
+        'desactivation' => 'Compte désactivé', 'delegation_parc' => 'Délégation du parc', 'levee' => 'Levée', 'renouvellement' => 'Renouvellement',
+        'affectation' => 'Affectation', 'export_pointage' => 'Export du pointage', 'pointage_manuel' => 'Pointage saisi pour un tiers',
+        'motif_depart' => 'Motif de départ', 'motif_absence' => "Motif d'absence", 'visibilite_sprint' => 'Visibilité du sprint',
+        'arbitrage_periode' => 'Période arbitrée', 'exclusion_sprint' => 'Exclusion du sprint', 'rattachement_taches' => 'Tâches rattachées',
+        'reparation_sprint' => 'Sprint réparé', 'reattribution_taches' => 'Tâches réattribuées', 'horaires_definis' => 'Horaires définis',
+        'retrait_collaborateur' => 'Collaborateur retiré', 'retrait_equipe_sprint' => "Retrait de l'équipe du sprint",
+        'avancement_user_story' => 'Avancement de user story', 'statut_user_story' => 'Statut de user story',
+        'modification_user_story' => 'User story modifiée', 'suppression_user_story' => 'User story supprimée',
+        'deleguer_suivi_observation' => 'Suivi délégué', 'synchro_rapport' => 'Rapport synchronisé', 'jointure' => 'Fichier joint',
     ];
 
     /** Modules du journal rattachés à un domaine (ex. « parc »). */

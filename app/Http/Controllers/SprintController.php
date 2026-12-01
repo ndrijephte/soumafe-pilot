@@ -350,7 +350,7 @@ class SprintController extends Controller
             ['periode_exercice.in' => "Choisissez l'une des périodes d'exercice couvertes par le sprint."]);
         $sprint->update(['periode_exercice' => $v['periode_exercice'], 'periode_arbitree_par' => $r->user()->id, 'periode_arbitree_le' => now()]);
         $nom = \App\Services\PeriodeExercice::nom($v['periode_exercice']);
-        \App\Models\AuditLog::log('arbitrage_periode', 'sprints', "Sprint #{$sprint->numero}", $nom . ' (' . \App\Services\PeriodeExercice::libelle($v['periode_exercice']) . ')');
+        \App\Models\AuditLog::log('arbitrage_periode', 'sprints', "{$sprint->projet->code} - Sprint {$sprint->numero}", $nom . ' (' . \App\Services\PeriodeExercice::libelle($v['periode_exercice']) . ')');
         return back()->with('succes', "Sprint {$sprint->numero} rattaché à l'" . mb_strtolower($nom) . '.');
     }
 
@@ -360,7 +360,7 @@ class SprintController extends Controller
         abort_unless($r->user()->estAdmin(), 403);
         $sprint->update(['visible_collaborateurs' => !$sprint->visible_collaborateurs]);
         $etat = $sprint->visible_collaborateurs ? 'visible' : 'masqué';
-        \App\Models\AuditLog::log('visibilite_sprint', 'sprints', "Sprint #{$sprint->numero}", "Sprint {$etat} pour les collaborateurs");
+        \App\Models\AuditLog::log('visibilite_sprint', 'sprints', "{$sprint->projet->code} - Sprint {$sprint->numero}", "Sprint {$etat} pour les collaborateurs");
         return back()->with('succes', "Sprint n°{$sprint->numero} désormais {$etat} pour les collaborateurs.");
     }
 
@@ -373,7 +373,7 @@ class SprintController extends Controller
         $sprint->update(['collaborateurs_exclus' => json_encode(array_values($exclus))]);
         $nb = count($exclus);
         $label = $nb > 0 ? "{$nb} collaborateur(s) exclu(s)" : 'Aucune exclusion';
-        \App\Models\AuditLog::log('exclusion_sprint', 'sprints', "Sprint #{$sprint->numero}", $label);
+        \App\Models\AuditLog::log('exclusion_sprint', 'sprints', "{$sprint->projet->code} - Sprint {$sprint->numero}", $label);
         return back()->with('succes', "Sprint n°{$sprint->numero} : {$label}.");
     }
 
@@ -445,7 +445,7 @@ class SprintController extends Controller
         \Illuminate\Support\Facades\DB::transaction(fn() => $taches->each(fn($t) => $t->update(['user_story_id' => $us?->id])));
 
         $cible = $us ? $us->numero : 'aucune user story';
-        \App\Models\AuditLog::log('rattachement_taches', 'sprints', "Sprint {$sprint->numero}", "{$taches->count()} tâche(s) → {$cible}");
+        \App\Models\AuditLog::log('rattachement_taches', 'sprints', "{$sprint->projet->code} - Sprint {$sprint->numero}", "{$taches->count()} tâche(s) → {$cible}");
         return back()->with('succes', $us ? "{$taches->count()} tâche(s) rattachée(s) à {$us->numero}." : "{$taches->count()} tâche(s) détachée(s) de leur user story.");
     }
 
@@ -541,7 +541,7 @@ class SprintController extends Controller
         if ($ids->isEmpty()) return back()->with('erreur', 'Aucune de ces user stories ne peut entrer dans le sprint : DoR = Non, déjà terminée ou engagée dans un sprint ouvert.');
         $sprint->userStories()->syncWithoutDetaching($ids);
         foreach ($ids as $id) \App\Services\AvancementScrum::synchroniser($id);
-        \App\Models\AuditLog::log('puiser_backlog', 'sprints', "Sprint {$sprint->numero}", UserStory::whereIn('id', $ids)->pluck('numero')->join(', '));
+        \App\Models\AuditLog::log('puiser_backlog', 'sprints', "{$sprint->projet->code} - Sprint {$sprint->numero}", UserStory::whereIn('id', $ids)->pluck('numero')->join(', '));
         $ecartees = count(array_unique($r->user_stories)) - $ids->count();
         return back()->with('succes', "{$ids->count()} user story(s) ajoutée(s) au Sprint {$sprint->numero}." . ($ecartees ? " {$ecartees} écartée(s) : DoR = Non, déjà terminée(s) ou engagée(s) ailleurs." : ''));
     }
@@ -558,7 +558,7 @@ class SprintController extends Controller
         ], ['effort_estime.in' => 'Story points autorisés : ' . implode(', ', UserStory::POINTS) . '.']);
         if (array_key_exists('taches_techniques', $v)) $v['taches_techniques'] = \App\Services\TexteRiche::nettoyer($v['taches_techniques']);
         $userStory->update($v);
-        \App\Models\AuditLog::log('planif_user_story', 'sprints', "Sprint {$sprint->numero}", "{$userStory->numero} : " . ($userStory->effort_estime ? $userStory->effort_estime . ' pt(s)' : 'non estimée'));
+        \App\Models\AuditLog::log('planif_user_story', 'sprints', "{$sprint->projet->code} - Sprint {$sprint->numero}", "{$userStory->numero} : " . ($userStory->effort_estime ? $userStory->effort_estime . ' pt(s)' : 'non estimée'));
         if (!array_key_exists('effort_estime', $v)) return back()->with('succes', "{$userStory->numero} : tâches techniques mises à jour.");
         return back()->with('succes', "{$userStory->numero} : " . ($userStory->effort_estime ? $userStory->effort_estime . ' story point(s) - ' . $userStory->complexiteStory()['libelle'] : 'estimation retirée') . '.');
     }

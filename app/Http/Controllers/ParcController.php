@@ -371,7 +371,8 @@ class ParcController extends Controller
 
         $this->syncChauffeurs($vehicule, $r);
 
-        AuditLog::log('creation', 'vehicule', $vehicule->immatriculation);
+        AuditLog::log('creation', 'vehicule', $vehicule->immatriculation,
+            trim(ucfirst((string) $vehicule->categorie) . " {$vehicule->marque} {$vehicule->modele}") . ', objectif : ' . AuditLog::f($vehicule->objectif_recette) . ' / jour');
         return redirect()->route('parc.index', ['tab' => 'vehicules'])->with('succes', 'Véhicule ajouté.');
     }
 
@@ -400,10 +401,11 @@ class ParcController extends Controller
                 'chauffeur_affecte', 'kilometrage', 'statut', 'observations']),
             ['objectif_recette' => $r->objectif_recette ?? 0]
         ));
+        $ecarts = AuditLog::ecarts($vehicule);
 
         $this->syncChauffeurs($vehicule, $r);
 
-        AuditLog::log('modification', 'vehicule', $vehicule->immatriculation);
+        AuditLog::log('modification', 'vehicule', $vehicule->immatriculation, $ecarts);
         return redirect()->route('parc.index', ['tab' => 'vehicules'])->with('succes', 'Véhicule mis à jour.');
     }
 
@@ -476,7 +478,8 @@ class ParcController extends Controller
             $this->entreeEmprunt($emp);
         }
 
-        AuditLog::log('creation', 'panne', $p->vehicule?->immatriculation);
+        AuditLog::log('creation', 'panne', $p->vehicule?->immatriculation,
+            'Urgence ' . $p->urgence . ' : ' . mb_strimwidth((string) $p->description, 0, 160, '…') . ($p->cout_reel ? ' ; coût : ' . AuditLog::f($p->cout_reel) : ''));
         $nPj = \App\Services\PiecesJointes::deposer($r, 'panne', $p, 'photo');
         return redirect()->route('parc.index', ['tab' => 'pannes'])->with('succes', 'Panne enregistrée.' . \App\Services\PiecesJointes::mention($nPj));
     }
@@ -514,6 +517,7 @@ class ParcController extends Controller
         }
 
         $panne->update($data);
+        $ecarts = AuditLog::ecarts($panne, [], ['delai_resolution']);
 
         // Gérer emprunt sur modification
         if ($r->source_financement === 'emprunt' && !empty($data['cout_reel']) && $data['cout_reel'] > 0 && !$panne->emprunt_id) {
@@ -539,7 +543,7 @@ class ParcController extends Controller
             $this->entreeEmprunt($emp);
         }
 
-        AuditLog::log('modification', 'panne', $panne->vehicule?->immatriculation);
+        AuditLog::log('modification', 'panne', $panne->vehicule?->immatriculation, $ecarts);
         $nPj = \App\Services\PiecesJointes::deposer($r, 'panne', $panne, 'facture');
         return redirect()->route('parc.index', ['tab' => 'pannes'])->with('succes', 'Panne mise à jour.' . \App\Services\PiecesJointes::mention($nPj));
     }
@@ -549,7 +553,8 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estAdmin(), 403, 'Seuls l\'administrateur et le chargé des opérations peuvent supprimer.');
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'panne', $panne->vehicule?->immatriculation, "Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'panne', $panne->vehicule?->immatriculation,
+            mb_strimwidth((string) $panne->description, 0, 120, '…') . ($panne->cout_reel ? ', coût : ' . AuditLog::f($panne->cout_reel) : '') . ' — motif : ' . $r->motif_suppression);
         $panne->delete();
         return redirect()->route('parc.index', ['tab' => 'pannes'])->with('succes', 'Panne supprimée.');
     }
@@ -735,7 +740,7 @@ class ParcController extends Controller
                         'statut' => 'actif',
                         'cree_par' => $r->user()->name,
                     ]);
-                    AuditLog::log('creation', 'recouvrement', $data['chauffeur'], "Déficit {$deficit} F - justification non valable (saisie individuelle)");
+                    AuditLog::log('creation', 'recouvrement', $data['chauffeur'], "Déficit " . AuditLog::f($deficit) . " — justification refusée (saisie individuelle)");
                 }
             }
 
@@ -839,7 +844,7 @@ class ParcController extends Controller
 
             $recette->update($data);
 
-            AuditLog::log('modification', 'recette', "Recette #{$recette->id}", "Modifiee par " . $r->user()->name . " - {$data['chauffeur']} / " . ($v->immatriculation ?? '') . " du " . $data['date']);
+            AuditLog::log('modification', 'recette', $this->cibleRecette($recette), AuditLog::ecarts($recette, ['recette' => 'Montant versé']));
 
             // Mise a jour mouvements caisse
             if (Schema::hasTable('mouvements_caisse')) {
@@ -883,7 +888,7 @@ class ParcController extends Controller
                         'statut' => 'actif',
                         'cree_par' => $r->user()->name,
                     ]);
-                    AuditLog::log('creation', 'recouvrement', $data['chauffeur'], "Déficit {$deficit} F - justification non valable (modification recette)");
+                    AuditLog::log('creation', 'recouvrement', $data['chauffeur'], "Déficit " . AuditLog::f($deficit) . " — justification refusée (modification de la recette)");
                 }
             }
 
@@ -899,7 +904,8 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estAdmin(), 403, 'Seuls l\'administrateur et le chargé des opérations peuvent supprimer.');
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'recette', "Recette #{$recette->id}", "Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'recette', $this->cibleRecette($recette),
+            'Versé : ' . AuditLog::f($recette->recette) . ' / objectif ' . AuditLog::f($recette->objectif) . ' — motif : ' . $r->motif_suppression);
         // Le déficit de cette recette n'existe plus : son recouvrement est annulé s'il n'a encore rien perçu
         if (Schema::hasTable('recouvrements')) {
             Recouvrement::where('recette_vehicule_id', $recette->id)->where('statut', 'actif')
@@ -1106,7 +1112,7 @@ class ParcController extends Controller
         }
 
         $msg = "Journée du " . \Carbon\Carbon::parse($dateJour)->format('d/m/Y') . " validée : {$nbCrees} créée(s), {$nbMaj} mise(s) à jour.";
-        AuditLog::log($nbMaj > 0 ? 'modification' : 'creation', 'recettes', $dateJour, "{$nbCrees} créée(s), {$nbMaj} MAJ");
+        AuditLog::log($nbMaj > 0 ? 'modification' : 'creation', 'recettes', 'Recettes du ' . \Carbon\Carbon::parse($dateJour)->format('d/m/Y'), "{$nbCrees} saisie(s), {$nbMaj} mise(s) à jour");
 
         // Flash résumé pour dialog post-soumission (dernière ligne traitée)
         if (isset($recetteObj) && isset($v)) {
@@ -1158,7 +1164,8 @@ class ParcController extends Controller
         }
 
         $m = MaintenancePreventive::create($data);
-        AuditLog::log('creation', 'maintenance', "Maintenance #{$m->id}", "Type: {$m->type_echeance}, Véhicule ID: {$m->vehicule_id}");
+        AuditLog::log('creation', 'maintenance', $m->typeLabel() . ' — ' . ($m->vehicule?->immatriculation ?? ''),
+            'Prochaine échéance : ' . ($m->prochaine_echeance ? \Carbon\Carbon::parse($m->prochaine_echeance)->format('d/m/Y') : '—'));
 
         $nPj = \App\Services\PiecesJointes::deposer($r, 'maintenance', $m, 'devis');
         return redirect()->route('parc.index', ['tab' => 'maint'])->with('succes', 'Échéance ajoutée.' . \App\Services\PiecesJointes::mention($nPj));
@@ -1179,10 +1186,11 @@ class ParcController extends Controller
         $maintenance->update($r->only([
             'vehicule_id', 'type_echeance', 'derniere_realisation', 'prochaine_echeance', 'observations',
         ]));
+        $ecarts = AuditLog::ecarts($maintenance);
         if ($maintenance->depense_id) {
             Depense::where('id', $maintenance->depense_id)->update(['vehicule_id' => $maintenance->vehicule_id]);
         }
-        AuditLog::log('modification', 'maintenance', "Maintenance #{$maintenance->id}", "Type: {$maintenance->type_echeance}");
+        AuditLog::log('modification', 'maintenance', $maintenance->typeLabel() . ' — ' . ($maintenance->vehicule?->immatriculation ?? ''), $ecarts);
 
         $nPj = \App\Services\PiecesJointes::deposer($r, 'maintenance', $maintenance, 'facture');
         return redirect()->route('parc.index', ['tab' => 'maint'])->with('succes', 'Échéance mise à jour.' . \App\Services\PiecesJointes::mention($nPj));
@@ -1265,7 +1273,7 @@ class ParcController extends Controller
         $maintenance->save();
         $maintenance->lignes()->delete();
         foreach ($lignes as $l) $maintenance->lignes()->create($l);
-        AuditLog::log('realisation', 'maintenance', "Maintenance #{$maintenance->id}", "Coût: {$maintenance->cout} F, Véhicule: " . ($maintenance->vehicule->immatriculation ?? ''));
+        AuditLog::log('realisation', 'maintenance', $maintenance->typeLabel() . ' — ' . ($maintenance->vehicule->immatriculation ?? ''), 'Coût : ' . AuditLog::f($maintenance->cout));
 
         // Auto-créer la prochaine échéance
         $msg = 'Maintenance réalisée.';
@@ -1288,7 +1296,8 @@ class ParcController extends Controller
                 'prochaine_echeance' => $dateProchaineEch,
                 'observations' => null,
             ]);
-            AuditLog::log('creation', 'maintenance', "Maintenance #{$next->id}", "Prochaine échéance auto - Type: {$next->type_echeance}, Véhicule: " . ($maintenance->vehicule->immatriculation ?? ''));
+            AuditLog::log('creation', 'maintenance', $next->typeLabel() . ' — ' . ($maintenance->vehicule->immatriculation ?? ''),
+                'Échéance suivante programmée automatiquement' . ($next->prochaine_echeance ? ' au ' . \Carbon\Carbon::parse($next->prochaine_echeance)->format('d/m/Y') : ''));
             $msg = 'Maintenance réalisée. Prochaine échéance planifiée au ' . date('d/m/Y', strtotime($dateProchaineEch)) . '.';
         }
 
@@ -1301,7 +1310,7 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estAdmin(), 403, 'Seuls l\'administrateur et le chargé des opérations peuvent supprimer.');
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'maintenance', "Maintenance #{$maintenance->id}", "Type: {$maintenance->type_echeance}, Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'maintenance', $maintenance->typeLabel() . ' — ' . ($maintenance->vehicule?->immatriculation ?? ''), 'Motif : ' . $r->motif_suppression);
         if ($maintenance->depense_id) Depense::find($maintenance->depense_id)?->delete();
         $maintenance->delete();
         return redirect()->route('parc.index', ['tab' => 'maint'])->with('succes', 'Échéance supprimée.');
@@ -1361,7 +1370,7 @@ class ParcController extends Controller
             }
         }
 
-        AuditLog::log('creation', 'penalite', "Pénalité #{$p->id}", "Type: {$p->type}, Montant: {$p->montant} F, Chauffeur: {$p->chauffeur}");
+        AuditLog::log('creation', 'penalite', $this->ciblePenalite($p), $this->libType('penalite', $p->type) . ' : ' . AuditLog::f($p->montant) . ($p->lieu ? " ({$p->lieu})" : ''));
         return redirect()->route('parc.index', ['tab' => 'penal'])->with('succes', 'Pénalité enregistrée.');
     }
 
@@ -1385,7 +1394,7 @@ class ParcController extends Controller
             'vehicule_id', 'date_infraction', 'type', 'chauffeur', 'lieu',
             'description', 'montant', 'statut', 'date_paiement', 'observations',
         ]));
-        AuditLog::log('modification', 'penalite', "Pénalité #{$penalite->id}", "Type: {$penalite->type}, Montant: {$penalite->montant} F");
+        AuditLog::log('modification', 'penalite', $this->ciblePenalite($penalite), AuditLog::ecarts($penalite));
 
         return redirect()->route('parc.index', ['tab' => 'penal'])->with('succes', 'Pénalité mise à jour.');
     }
@@ -1395,7 +1404,8 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estAdmin(), 403, 'Seuls l\'administrateur et le chargé des opérations peuvent supprimer.');
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'penalite', "Pénalité #{$penalite->id}", "Type: {$penalite->type}, Montant: {$penalite->montant}, Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'penalite', $this->ciblePenalite($penalite),
+            $this->libType('penalite', $penalite->type) . ' : ' . AuditLog::f($penalite->montant) . ' — motif : ' . $r->motif_suppression);
         $penalite->delete();
         return redirect()->route('parc.index', ['tab' => 'penal'])->with('succes', 'Pénalité supprimée.');
     }
@@ -1476,7 +1486,8 @@ class ParcController extends Controller
             }
         }
 
-        AuditLog::log('creation', 'paiement_penalite', "Pénalité #{$penalite->id}", "Versement: {$r->montant} F ({$sourcePaiement}), Solde: {$penalite->soldeRestant()} F");
+        AuditLog::log('creation', 'paiement_penalite', $this->ciblePenalite($penalite),
+            'Versement : ' . AuditLog::f($r->montant) . " ({$sourcePaiement}), reste dû : " . AuditLog::f($penalite->soldeRestant()));
         return redirect()->route('parc.index', ['tab' => 'penal'])->with('succes', 'Paiement enregistré. Solde : ' . number_format($penalite->soldeRestant(), 0, ',', ' ') . ' F');
     }
 
@@ -1498,7 +1509,7 @@ class ParcController extends Controller
             'observations' => 'nullable|string',
         ]);
         $ch = Chauffeur::create($data);
-        AuditLog::log('creation', 'chauffeur', "Chauffeur #{$ch->id}", "{$data['nom']} {$data['prenom']}");
+        AuditLog::log('creation', 'chauffeur', trim("{$ch->prenom} {$ch->nom}"), trim(($ch->telephone ? "Tél. {$ch->telephone}" : '') . ($ch->numero_permis ? " ; permis {$ch->numero_permis}" : ''), ' ;') ?: null);
         return redirect()->route('parc.index', ['tab' => 'chauffeurs'])->with('succes', 'Chauffeur enregistré.');
     }
 
@@ -1519,7 +1530,7 @@ class ParcController extends Controller
             'observations' => 'nullable|string',
         ]);
         $chauffeur->update($data);
-        AuditLog::log('modification', 'chauffeur', "Chauffeur #{$chauffeur->id}", "{$data['nom']} {$data['prenom']}");
+        AuditLog::log('modification', 'chauffeur', trim("{$chauffeur->prenom} {$chauffeur->nom}"), AuditLog::ecarts($chauffeur));
         return redirect()->route('parc.index', ['tab' => 'chauffeurs'])->with('succes', 'Chauffeur mis à jour.');
     }
 
@@ -1528,7 +1539,7 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estPilote(), 403);
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'chauffeur', "Chauffeur #{$chauffeur->id}", "{$chauffeur->nom} {$chauffeur->prenom}, Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'chauffeur', trim("{$chauffeur->prenom} {$chauffeur->nom}"), 'Motif : ' . $r->motif_suppression);
         $chauffeur->delete();
         return redirect()->route('parc.index', ['tab' => 'chauffeurs'])->with('succes', 'Chauffeur supprimé.');
     }
@@ -1545,7 +1556,7 @@ class ParcController extends Controller
         $v = Vehicule::findOrFail($data['vehicule_id']);
         $v->chauffeurs()->syncWithoutDetaching([$data['chauffeur_id'] => ['role' => $data['role'], 'actif' => true]]);
         $chAff = Chauffeur::find($data['chauffeur_id']);
-        AuditLog::log('affectation', 'chauffeur', "Chauffeur #{$data['chauffeur_id']}", ($chAff ? "{$chAff->nom} {$chAff->prenom}" : '') . " → {$v->immatriculation} ({$data['role']})");
+        AuditLog::log('affectation', 'chauffeur', $chAff ? trim("{$chAff->prenom} {$chAff->nom}") : "Chauffeur #{$data['chauffeur_id']}", "Affecté à {$v->immatriculation} ({$data['role']})");
         return redirect()->route('parc.index', ['tab' => 'chauffeurs'])->with('succes', 'Chauffeur affecté.');
     }
 
@@ -2071,7 +2082,7 @@ class ParcController extends Controller
             $vers = VersementRecouvrement::create($data);
             $recouvrement->recalculerSolde();
             $sourceLabel = $data['source_paiement'] === 'entreprise' ? ' (pris en charge par l\'entreprise)' : '';
-            AuditLog::log('creation', 'versement', "Versement #{$vers->id}", "Recouvrement #{$recouvrement->id}, Montant: {$data['montant']} F{$sourceLabel}");
+            AuditLog::log('creation', 'versement', $this->cibleRecouvrement($recouvrement), 'Versement : ' . AuditLog::f($data['montant']) . $sourceLabel . ', reste dû : ' . AuditLog::f($recouvrement->fresh()->solde));
 
             return redirect()->route('parc.index', ['tab' => 'recouv'])
                 ->with('succes', 'Versement de ' . number_format($data['montant'], 0, ',', ' ') . ' F enregistré.' . $sourceLabel);
@@ -2095,7 +2106,8 @@ class ParcController extends Controller
             'annule_par' => auth()->user()->name,
             'annule_le' => now(),
         ]);
-        AuditLog::log('annulation', 'recouvrement', "Recouvrement #{$recouvrement->id}", "Chauffeur: {$recouvrement->chauffeur}, Montant: {$recouvrement->montant_initial} F, Motif: {$r->motif_annulation}");
+        AuditLog::log('annulation', 'recouvrement', $this->cibleRecouvrement($recouvrement),
+            'Déficit annulé : ' . AuditLog::f($recouvrement->deficit) . ' — motif : ' . $r->motif_annulation);
         return redirect()->route('parc.index', ['tab' => 'recouv'])->with('succes', 'Recouvrement annulé.');
     }
 
@@ -2137,8 +2149,8 @@ class ParcController extends Controller
             'statut' => 'leve', 'motif_annulation' => $motif,
             'annule_par' => $r->user()->nomComplet(), 'annule_le' => now(),
         ]);
-        AuditLog::log('levee', 'recouvrement', "Recouvrement #{$recouvrement->id}",
-            "Chauffeur : {$recouvrement->chauffeur_nom}, reste abandonné : " . number_format($abandonne, 0, ',', ' ') . " F, motif : {$motif}");
+        AuditLog::log('levee', 'recouvrement', $this->cibleRecouvrement($recouvrement),
+            'Reste abandonné : ' . AuditLog::f($abandonne) . " — motif : {$motif}");
         return redirect()->route('parc.index', ['tab' => 'recouv'])
             ->with('succes', "Recouvrement de {$recouvrement->chauffeur_nom} levé (" . number_format($abandonne, 0, ',', ' ') . ' F abandonnés).');
     }
@@ -2149,8 +2161,8 @@ class ParcController extends Controller
         abort_unless($r->user()->estAdmin(), 403, 'Seuls l\'administrateur et le chargé des opérations peuvent supprimer.');
         $r->validate(['motif_suppression' => 'required|string|min:5|max:500']);
 
-        $info = "Chauffeur: {$recouvrement->chauffeur_nom}, Déficit: {$recouvrement->deficit} F, Statut: {$recouvrement->statut}";
-        AuditLog::log('suppression', 'recouvrement', "Recouvrement #{$recouvrement->id}", "{$info}, Motif: {$r->motif_suppression}");
+        AuditLog::log('suppression', 'recouvrement', $this->cibleRecouvrement($recouvrement),
+            'Déficit : ' . AuditLog::f($recouvrement->deficit) . ', déjà recouvré : ' . AuditLog::f($recouvrement->montant_recouvre) . " ({$recouvrement->statut}) — motif : {$r->motif_suppression}");
 
         // Supprimer les versements liés
         $recouvrement->versements()->delete();
@@ -2179,7 +2191,7 @@ class ParcController extends Controller
         $v['vehicule_id'] = null; // charge de l'entreprise, non imputée à un véhicule
         $dep = Depense::create($v);
 
-        AuditLog::log('creation', 'depense', "Dépense #{$dep->id}", "Type: {$dep->type_depense}, Montant: {$dep->montant} F");
+        AuditLog::log('creation', 'depense', $this->cibleDepense($dep), AuditLog::f($dep->montant) . ($dep->fournisseur ? " — {$dep->fournisseur}" : ''));
         return redirect()->route('parc.index', ['tab' => 'depenses'])->with('succes', 'Dépense enregistrée.');
     }
 
@@ -2198,7 +2210,7 @@ class ParcController extends Controller
         ]);
         if ($depense->type_depense !== 'maintenance') $v['vehicule_id'] = null;
         $depense->update($v);
-        AuditLog::log('modification', 'depense', "Dépense #{$depense->id}", "Type: {$depense->type_depense}, Montant: {$depense->montant} F");
+        AuditLog::log('modification', 'depense', $this->cibleDepense($depense), AuditLog::ecarts($depense));
         return redirect()->route('parc.index', ['tab' => 'depenses'])->with('succes', 'Dépense modifiée.');
     }
 
@@ -2207,7 +2219,7 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estAdmin(), 403, 'Seuls l\'administrateur et le chargé des opérations peuvent supprimer.');
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'depense', "Dépense #{$depense->id}", "Type: {$depense->type_depense}, Montant: {$depense->montant} F, Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'depense', $this->cibleDepense($depense), AuditLog::f($depense->montant) . ' — motif : ' . $r->motif_suppression);
         $depense->delete();
         return redirect()->route('parc.index', ['tab' => 'depenses'])->with('succes', 'Dépense supprimée.');
     }
@@ -2256,7 +2268,7 @@ class ParcController extends Controller
                 'reference' => $emprunt->reference, 'cree_par' => auth()->user()->name,
             ]);
         }
-        AuditLog::log('creation', 'remboursement_emprunt', "Emprunt #{$emprunt->id}", "Versement: {$r->montant} F, Solde: {$emprunt->soldeRestant()} F");
+        AuditLog::log('creation', 'remboursement_emprunt', "Emprunt auprès de {$emprunt->preteur}", 'Versement : ' . AuditLog::f($r->montant) . ', reste dû : ' . AuditLog::f($emprunt->soldeRestant()));
         return redirect()->route('parc.index', ['tab' => 'emprunts'])->with('succes', 'Remboursement enregistré. Solde : ' . number_format($emprunt->soldeRestant(), 0, ',', ' ') . ' F');
     }
 
@@ -2265,7 +2277,7 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estAdmin(), 403, 'Seuls l\'administrateur et le chargé des opérations peuvent supprimer.');
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'emprunt', "Emprunt #{$emprunt->id}", "Prêteur: {$emprunt->preteur}, Montant: {$emprunt->montant} F, Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'emprunt', "Emprunt auprès de {$emprunt->preteur}", AuditLog::f($emprunt->montant) . ' — motif : ' . $r->motif_suppression);
         if (Schema::hasTable('mouvements_caisse')) {
             MouvementCaisse::where('source_type', 'emprunt')->where('source_id', $emprunt->id)->delete();
             MouvementCaisse::where('source_type', 'remboursement_emprunt')->whereIn('source_id', $emprunt->remboursements()->pluck('id'))->delete();
@@ -2311,7 +2323,7 @@ class ParcController extends Controller
             ]);
         }
 
-        AuditLog::log('creation', 'pret_accorde', "Prêt #{$pret->id}", "Montant: {$pret->montant} F, Bénéficiaire: {$pret->beneficiaire}");
+        AuditLog::log('creation', 'pret_accorde', "Prêt à {$pret->beneficiaire}", AuditLog::f($pret->montant));
         return redirect()->route('parc.index', ['tab' => 'prets'])->with('succes', 'Prêt accordé enregistré.');
     }
 
@@ -2351,7 +2363,7 @@ class ParcController extends Controller
             ]);
         }
 
-        AuditLog::log('creation', 'remboursement_pret', "Prêt #{$pret->id}", "Versement: {$r->montant} F, Solde: {$pret->soldeRestant()} F");
+        AuditLog::log('creation', 'remboursement_pret', "Prêt à {$pret->beneficiaire}", 'Versement : ' . AuditLog::f($r->montant) . ', reste dû : ' . AuditLog::f($pret->soldeRestant()));
         return redirect()->route('parc.index', ['tab' => 'prets'])->with('succes', 'Remboursement enregistré. Solde : ' . number_format($pret->soldeRestant(), 0, ',', ' ') . ' F');
     }
 
@@ -2360,7 +2372,7 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estAdmin(), 403);
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'pret_accorde', "Prêt #{$pret->id}", "Bénéficiaire: {$pret->beneficiaire}, Montant: {$pret->montant} F, Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'pret_accorde', "Prêt à {$pret->beneficiaire}", AuditLog::f($pret->montant) . ' — motif : ' . $r->motif_suppression);
         if (Schema::hasTable('mouvements_caisse')) {
             MouvementCaisse::where('source_type', 'pret_accorde')->where('source_id', $pret->id)->delete();
             MouvementCaisse::where('source_type', 'remboursement_pret')->whereIn('source_id', $pret->remboursements()->pluck('id'))->delete();
@@ -2403,7 +2415,7 @@ class ParcController extends Controller
             ]);
         }
 
-        AuditLog::log('creation', 'autre_ressource', "Ressource #{$res->id}", "Type: {$res->type_ressource}, Montant: {$res->montant} F");
+        AuditLog::log('creation', 'autre_ressource', $res->typeLibelle() . ' du ' . \Carbon\Carbon::parse($res->date_ressource)->format('d/m/Y'), AuditLog::f($res->montant) . ($res->source ? " — {$res->source}" : ''));
         return redirect()->route('parc.index', ['tab' => 'ressources'])->with('succes', 'Ressource enregistrée.');
     }
 
@@ -2422,7 +2434,7 @@ class ParcController extends Controller
         ]);
         if (!$r->filled('vehicule_id')) $data['vehicule_id'] = null;
         $ressource->update($data);
-        AuditLog::log('modification', 'autre_ressource', "Ressource #{$ressource->id}", "Type: {$ressource->type_ressource}, Montant: {$ressource->montant} F");
+        AuditLog::log('modification', 'autre_ressource', $ressource->typeLibelle() . ' du ' . \Carbon\Carbon::parse($ressource->date_ressource)->format('d/m/Y'), AuditLog::ecarts($ressource));
         return redirect()->route('parc.index', ['tab' => 'ressources'])->with('succes', 'Ressource modifiée.');
     }
 
@@ -2431,7 +2443,7 @@ class ParcController extends Controller
         $this->autoriser($r);
         abort_unless($r->user()->estAdmin(), 403);
         $r->validate(['motif_suppression' => 'required|string|min:5']);
-        AuditLog::log('suppression', 'autre_ressource', "Ressource #{$ressource->id}", "Montant: {$ressource->montant} F, Motif: " . $r->motif_suppression);
+        AuditLog::log('suppression', 'autre_ressource', $ressource->typeLibelle() . ' du ' . \Carbon\Carbon::parse($ressource->date_ressource)->format('d/m/Y'), AuditLog::f($ressource->montant) . ' — motif : ' . $r->motif_suppression);
         $ressource->delete();
         return redirect()->route('parc.index', ['tab' => 'ressources'])->with('succes', 'Ressource supprimée.');
     }
@@ -2453,11 +2465,12 @@ class ParcController extends Controller
             $rec = Recouvrement::where('recette_vehicule_id', $recette->id)->where('statut', 'actif')->first();
             if ($rec && $rec->montant_recouvre == 0) {
                 $rec->delete();
-                AuditLog::log('suppression', 'recouvrement', "Recouvrement #{$rec->id}", "Supprimé suite à validation du motif");
+                AuditLog::log('suppression', 'recouvrement', $this->cibleRecouvrement($rec), 'Retiré : le motif de la recette a été accepté (déficit ' . AuditLog::f($rec->deficit) . ')');
             }
         }
 
-        AuditLog::log('validation', 'motif_recette', "Recette #{$recette->id}", "Motif validé par " . auth()->user()->name);
+        AuditLog::log('validation', 'motif_recette', $this->cibleRecette($recette),
+            'Motif « ' . TypeParc::libelleMotif($recette->motif_absence) . ' » accepté : pas de recouvrement (déficit ' . AuditLog::f(max(0, ($recette->objectif ?? 0) - ($recette->recette ?? 0))) . ')');
         return redirect()->route('parc.index', ['tab' => 'recettes', 'date_recette' => $recette->date->format('Y-m-d')])->with('succes', 'Motif validé.');
     }
 
@@ -2497,12 +2510,41 @@ class ParcController extends Controller
                         'motif' => $recette->motif_absence,
                         'cree_par' => auth()->user()->name,
                     ]);
-                    AuditLog::log('creation', 'recouvrement', $recette->chauffeur, "Déficit {$deficit} F - motif invalidé");
+                    AuditLog::log('creation', 'recouvrement', $recette->chauffeur, "Déficit " . AuditLog::f($deficit) . " — motif refusé");
                 }
             }
         }
 
-        AuditLog::log('invalidation', 'motif_recette', "Recette #{$recette->id}", "Motif invalidé par " . auth()->user()->name);
+        AuditLog::log('invalidation', 'motif_recette', $this->cibleRecette($recette),
+            'Motif « ' . TypeParc::libelleMotif($recette->motif_absence) . ' » refusé : déficit ' . AuditLog::f(max(0, ($recette->objectif ?? 0) - ($recette->recette ?? 0))) . ' mis en recouvrement');
         return redirect()->route('parc.index', ['tab' => 'recettes', 'date_recette' => $recette->date->format('Y-m-d')])->with('succes', 'Motif invalidé - recouvrement créé.');
+    }
+
+    /* Libellés lisibles pour le journal d'audit */
+    private function cibleRecette(RecetteVehicule $rv): string
+    {
+        return 'Recette du ' . \Carbon\Carbon::parse($rv->date)->format('d/m/Y') . ' — ' . ($rv->chauffeur ?: '?') . ' (' . ($rv->vehicule?->immatriculation ?? '?') . ')';
+    }
+
+    private function ciblePenalite(Penalite $p): string
+    {
+        return 'Pénalité du ' . \Carbon\Carbon::parse($p->date_infraction)->format('d/m/Y') . ' — ' . ($p->chauffeur ?: '?') . ' (' . ($p->vehicule?->immatriculation ?? '?') . ')';
+    }
+
+    private function cibleRecouvrement(Recouvrement $rc): string
+    {
+        $nom = $rc->chauffeur_nom ?: ($rc->chauffeur ? trim($rc->chauffeur->prenom . ' ' . $rc->chauffeur->nom) : '?');
+        return 'Recouvrement — ' . $nom . ($rc->date_recette ? ' (recette du ' . $rc->date_recette->format('d/m/Y') . ')' : '');
+    }
+
+    private function cibleDepense(Depense $d): string
+    {
+        return $d->typeLibelle() . ' du ' . \Carbon\Carbon::parse($d->date_depense)->format('d/m/Y');
+    }
+
+    private function libType(string $categorie, ?string $code): string
+    {
+        if (!$code) return '—';
+        return TypeParc::where('categorie', $categorie)->where('code', $code)->value('libelle') ?? ucfirst(str_replace('_', ' ', $code));
     }
 }

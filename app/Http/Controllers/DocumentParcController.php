@@ -192,7 +192,7 @@ class DocumentParcController extends Controller
         $document->update(['fichier' => $chemin, 'nom_original' => mb_substr($f->getClientOriginalName(), 0, 255), 'mime' => $f->getMimeType(), 'taille' => (int) $f->getSize()]);
         if ($ancien !== $chemin) Storage::disk(self::DISQUE)->delete([$ancien, 'parc/derivees/' . $document->id . '_ecran.jpg', 'parc/derivees/' . $document->id . '_mini.jpg']);
         \App\Services\ImagesParc::preparer($document);
-        AuditLog::log('modification', 'document_parc', Document::libelleObjet($document->documentable),
+        AuditLog::log('jointure', 'document_parc', Document::libelleObjet($document->documentable),
             $document->categorieLibelle() . ' : ' . $document->libelle . ' — fichier joint à nouveau (' . $document->nom_original . ')');
         return $this->reponse($r, $dossier ? $type : $document->documentable_type, $dossier ?? $document->documentable, 'Fichier joint : le document est de nouveau consultable.');
     }

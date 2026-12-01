@@ -73,7 +73,8 @@ class UtilisateurController extends Controller
         $v['actif'] = $r->boolean('actif');
         $v['delegation_parc'] = $r->boolean('delegation_parc');
         $v['titre_poste'] = $r->input('titre_poste');
-        User::create($v);
+        $u = User::create($v);
+        AuditLog::log('creation', 'utilisateur', $u->nomComplet(), "{$u->email} — rôle : {$u->role}" . ($u->actif ? '' : ' (compte inactif)'));
         return redirect()->route('admin.utilisateurs.index')->with('succes', 'Compte créé.');
     }
 
@@ -108,12 +109,11 @@ class UtilisateurController extends Controller
         $v['delegation_parc'] = $r->boolean('delegation_parc');
         $v['titre_poste'] = $r->input('titre_poste');
         $utilisateur->update($v);
-        // Audit modification utilisateur
-        AuditLog::log('modification', 'utilisateur', "Utilisateur #{$utilisateur->id}", "{$utilisateur->name} {$utilisateur->prenom}, rôle: {$v['role']}");
-        // Audit spécifique changement délégation parc
+        // Audit : seulement ce qui a changé (avant → après) ; la délégation parc a sa propre trace
+        $ecarts = AuditLog::ecarts($utilisateur, [], ['delegation_parc']);
+        if ($ecarts !== 'Aucun changement') AuditLog::log('modification', 'utilisateur', $utilisateur->nomComplet(), $ecarts);
         if ($ancienneDelegation !== $v['delegation_parc']) {
-            $action = $v['delegation_parc'] ? 'Délégation parc accordée' : 'Délégation parc retirée';
-            AuditLog::log('delegation_parc', 'utilisateur', "Utilisateur #{$utilisateur->id}", "{$action} à {$utilisateur->name} {$utilisateur->prenom}");
+            AuditLog::log('delegation_parc', 'utilisateur', $utilisateur->nomComplet(), $v['delegation_parc'] ? 'Délégation parc accordée' : 'Délégation parc retirée');
         }
         return redirect()->route('admin.utilisateurs.index')->with('succes', 'Compte mis à jour.');
     }
@@ -122,6 +122,7 @@ class UtilisateurController extends Controller
     {
         abort_unless($r->user()->estAdmin(), 403);
         $utilisateur->update(['actif' => !$utilisateur->actif]);
+        AuditLog::log($utilisateur->actif ? 'reactivation' : 'desactivation', 'utilisateur', $utilisateur->nomComplet(), $utilisateur->actif ? 'Compte réactivé' : 'Compte désactivé');
         return back()->with('succes', $utilisateur->actif ? 'Compte réactivé.' : 'Compte désactivé.');
     }
 }

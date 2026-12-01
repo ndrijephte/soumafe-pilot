@@ -395,22 +395,27 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('/audit', function (\Illuminate\Http\Request $r) {
             abort_unless($r->user()->estAdmin(), 403);
+            $J = \App\Services\JournalActivite::class;
             if (!\Illuminate\Support\Facades\Schema::hasTable('audit_logs')) {
                 $logs = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 50);
-                $modules = collect();
-                $actions = collect();
-                return view('admin.audit', compact('logs', 'modules', 'actions'));
+                return view('admin.audit', ['logs' => $logs, 'actions' => [], 'personnes' => collect(), 'domaines' => []]);
             }
-            $query = \App\Models\AuditLog::query()->orderByDesc('created_at');
-            if ($r->filled('module')) $query->where('module', $r->module);
+            $query = \App\Models\AuditLog::query()->orderByDesc('created_at')->orderByDesc('id');
+            // Les connexions noient le reste : masquées sauf demande (domaine « Connexions » ou case cochée)
+            if ($r->filled('domaine')) $query->whereIn('module', $J::modulesDuDomaine($r->domaine) ?: [$r->domaine]);
+            elseif (!$r->boolean('connexions')) $query->whereNotIn('action', ['connexion', 'deconnexion']);
             if ($r->filled('action')) $query->where('action', $r->action);
-            if ($r->filled('user_name')) $query->where('user_name', 'like', '%'.$r->user_name.'%');
+            if ($r->filled('user_id')) $r->user_id === 'systeme' ? $query->whereNull('user_id') : $query->where('user_id', $r->user_id);
+            if ($r->filled('q')) $query->where(fn($q) => $q->where('cible', 'like', '%' . $r->q . '%')->orWhere('details', 'like', '%' . $r->q . '%'));
             if ($r->filled('date_debut')) $query->whereDate('created_at', '>=', $r->date_debut);
             if ($r->filled('date_fin'))   $query->whereDate('created_at', '<=', $r->date_fin);
             $logs = $query->paginate(50)->appends($r->query());
-            $modules = \App\Models\AuditLog::select('module')->distinct()->orderBy('module')->pluck('module');
-            $actions = \App\Models\AuditLog::select('action')->distinct()->orderBy('action')->pluck('action');
-            return view('admin.audit', compact('logs', 'modules', 'actions'));
+            $actions = \App\Models\AuditLog::select('action')->distinct()->pluck('action')
+                ->mapWithKeys(fn($a) => [$a => $J::libelleAction($a)])->sort()->all();
+            $personnes = \App\Models\User::whereIn('id', \App\Models\AuditLog::whereNotNull('user_id')->distinct()->pluck('user_id'))
+                ->get()->mapWithKeys(fn($u) => [$u->id => $u->nomComplet()])->sort();
+            $domaines = collect($J::DOMAINES)->map(fn($d) => $d['libelle'])->all();
+            return view('admin.audit', compact('logs', 'actions', 'personnes', 'domaines'));
         })->name('audit.index');
 
     });

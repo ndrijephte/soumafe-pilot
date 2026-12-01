@@ -15,3 +15,15 @@ Schedule::command('soumafe:controle-saisie')->dailyAt($heure('heureControleSaisi
 
 // Daily Scrum : création automatique du jour selon la programmation de chaque projet
 Schedule::command('scrum:daily-auto')->dailyAt($heure('heureDailyAuto', '07:00'));
+
+// Photos du parc : prépare les versions réduites (vignette, écran) des photos déjà déposées.
+// À lancer une fois après la mise en production ; les nouveaux dépôts sont préparés automatiquement.
+Illuminate\Support\Facades\Artisan::command('parc:miniatures', function () {
+    $photos = App\Models\Document::where('mime', 'like', 'image/%')->get();
+    $this->info($photos->count() . ' photo(s) à préparer…');
+    $barre = $this->output->createProgressBar($photos->count());
+    foreach ($photos as $d) { App\Services\ImagesParc::preparer($d); $barre->advance(); }
+    $barre->finish();
+    $this->newLine();
+    $this->info('Terminé : vignettes et versions écran prêtes.');
+})->purpose('Prépare les versions réduites des photos du parc automobile');

@@ -70,7 +70,7 @@
 <div class="apx" data-type="{{ $type }}" data-id="{{ $idObjet }}">
     <div class="apx-tete">
         @if($photo)
-        <button type="button" class="apx-photo" style="background-image:url('{{ route('parc.documents.apercu', $photo) }}')" title="Agrandir" onclick="apercuDocument('{{ route('parc.documents.apercu', $photo) }}', 'img', @js($photo->libelle), '{{ route('parc.documents.telecharger', $photo) }}')"></button>
+        <button type="button" class="apx-photo" style="background-image:url('{{ $photo->urlApercu('mini') }}')" title="Agrandir" onclick="apercuDocument('{{ $photo->urlApercu('ecran') }}', 'img', @js($photo->libelle), '{{ route('parc.documents.telecharger', $photo) }}')"></button>
         @else
         <span class="apx-photo vide">{!! in_array($type, ['vehicule', 'panne', 'maintenance'], true) ? $ico('<rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>', 20) : mb_strtoupper(mb_substr($c->prenom ?: $c->nom, 0, 1) . mb_substr($c->nom, 0, 1)) !!}</span>
         @endif

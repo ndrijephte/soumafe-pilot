@@ -533,6 +533,9 @@ dialog.dlg-sr{width:440px;padding:0;overflow:visible}
 .apercu-tete a{margin-left:auto;font-size:12px;font-weight:600;color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .apercu-tete a:hover{text-decoration:underline}
 .apercu-corps{flex:1;background:#525659;display:flex;align-items:center;justify-content:center;overflow:auto}
+.apercu-corps{position:relative}
+.apercu-corps.charge::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:apx-tourne .8s linear infinite}
+@keyframes apx-tourne{to{transform:rotate(360deg)}}
 .apercu-corps iframe{width:100%;height:100%;border:none;background:#fff}
 .apercu-corps img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
 .docs-bandeau{border:1px solid #fed7aa;background:#fffbf5;border-radius:12px;padding:10px 14px;margin:0 0 12px}
@@ -4445,7 +4448,10 @@ window.apercuDocument = function(url, genre, titre, dl){
     document.getElementById('apercu-dl').href = dl;
     c.innerHTML = '';
     const el = document.createElement(genre === 'pdf' ? 'iframe' : 'img');
-    el.src = url; if (genre === 'pdf') el.title = titre; else el.alt = titre;
+    if (genre === 'pdf') el.title = titre; else { el.alt = titre; el.decoding = 'async'; }
+    // indicateur pendant le chargement (gros PDF, photo)
+    c.classList.add('charge'); el.addEventListener('load', () => c.classList.remove('charge'), {once: true});
+    el.src = url;
     c.appendChild(el);
     a.showModal();
 };

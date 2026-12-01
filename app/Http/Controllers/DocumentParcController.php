@@ -105,6 +105,8 @@ class DocumentParcController extends Controller
             }
         });
 
+        // Versions réduites des photos, pour un affichage immédiat
+        foreach ($deposes as $d) \App\Services\ImagesParc::preparer($d);
         $cible = Document::libelleObjet($objet);
         foreach ($deposes as $d) {
             AuditLog::log($ancien ? 'renouvellement' : 'creation', 'document_parc', $cible,
@@ -115,18 +117,29 @@ class DocumentParcController extends Controller
         return $this->reponse($r, $type, $objet, $msg);
     }
 
-    /** Aperçu dans le navigateur (PDF, images) ; les autres formats sont téléchargés. */
+    /**
+     * Aperçu dans le navigateur (PDF, images) ; les autres formats sont téléchargés.
+     * ?t=mini (vignettes) ou ?t=ecran (agrandissement) : version réduite de la photo, bien plus légère que l'original.
+     * Un document déposé ne change jamais (un renouvellement crée un nouveau document) : le navigateur le garde en cache.
+     */
     public function apercu(Request $r, Document $document)
     {
         $this->autoriserLecture($r);
         if (!$document->estApercu()) return $this->telecharger($r, $document);
+        $taille = in_array($r->query('t'), ['mini', 'ecran'], true) ? $r->query('t') : 'original';
+        $etag = '"doc-' . $document->id . '-' . $taille . '"';
+        $cache = ['Cache-Control' => 'private, max-age=31536000, immutable', 'ETag' => $etag];
+        if (trim((string) $r->header('If-None-Match')) === $etag) return response('', 304, $cache);
         abort_unless(Storage::disk(self::DISQUE)->exists($document->fichier), 404, 'Fichier introuvable.');
-        return response()->file(Storage::disk(self::DISQUE)->path($document->fichier), [
-            'Content-Type' => $document->estPdf() ? 'application/pdf' : $document->mime,
+        $reduite = $taille !== 'original' ? \App\Services\ImagesParc::derivee($document, $taille) : null;
+        $reponse = response()->file($reduite ?? Storage::disk(self::DISQUE)->path($document->fichier), $cache + [
+            'Content-Type' => $reduite ? 'image/jpeg' : ($document->estPdf() ? 'application/pdf' : $document->mime),
             'Content-Disposition' => 'inline; filename="' . addcslashes(Str::ascii($document->nom_original), '"\\') . '"',
             'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, max-age=600',
         ]);
+        // document privé : seul le navigateur de l'utilisateur le garde en cache (jamais un cache partagé)
+        $reponse->setPrivate();
+        return $reponse;
     }
 
     public function telecharger(Request $r, Document $document)

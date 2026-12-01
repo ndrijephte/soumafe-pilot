@@ -77,6 +77,7 @@ final class PiecesJointes
                 ]);
             }
         });
+        foreach ($deposes as $d) ImagesParc::preparer($d); // versions réduites des photos, pour un affichage immédiat
         $cible = Document::libelleObjet($objet);
         foreach ($deposes as $d) AuditLog::log('creation', 'document_parc', $cible, $d->categorieLibelle() . ' : ' . $d->libelle . ' (' . $d->nom_original . ')');
         return count($deposes);

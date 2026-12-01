@@ -78,6 +78,11 @@ class Document extends Model
     public static function aExpiration(string $categorie): bool { return self::CATEGORIES[$categorie][1] ?? false; }
 
     public function estApercu(): bool { return $this->estPdf() || $this->estImage(); }
+    /** Adresse d'affichage : la vignette (mini) ou l'agrandissement (ecran) d'une photo sont des versions réduites. */
+    public function urlApercu(?string $taille = null): string
+    {
+        return route('parc.documents.apercu', $this->estImage() && $taille ? [$this, 't' => $taille] : $this);
+    }
     public function estPdf(): bool { return $this->mime === 'application/pdf' || str_ends_with(strtolower($this->nom_original), '.pdf'); }
     public function estImage(): bool { return str_starts_with((string) $this->mime, 'image/'); }
 

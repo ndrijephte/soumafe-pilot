@@ -1,14 +1,14 @@
 @php $v = $d->validite(); @endphp
 <div class="doc{{ $ancien ? ' ancien' : '' }}">
     @if($d->estImage())
-    <button type="button" class="doc-vignette" title="Agrandir" aria-label="Agrandir {{ $d->libelle }}" onclick="apercuDocument('{{ route('parc.documents.apercu', $d) }}', 'img', @js($d->libelle), '{{ route('parc.documents.telecharger', $d) }}')"><img src="{{ route('parc.documents.apercu', $d) }}" alt="" loading="lazy"></button>
+    <button type="button" class="doc-vignette" title="Agrandir" aria-label="Agrandir {{ $d->libelle }}" onclick="apercuDocument('{{ $d->urlApercu('ecran') }}', 'img', @js($d->libelle), '{{ route('parc.documents.telecharger', $d) }}')"><img src="{{ $d->urlApercu('mini') }}" alt="" loading="lazy" decoding="async"></button>
     @else
     <span class="doc-ic {{ $ic[0] }}" aria-hidden="true">{{ $ic[1] }}</span>
     @endif
     <div class="doc-corps">
         <div class="doc-titre">
             @if($d->estApercu())
-            <button type="button" class="doc-nom" onclick="apercuDocument('{{ route('parc.documents.apercu', $d) }}', '{{ $d->estPdf() ? 'pdf' : 'img' }}', @js($d->libelle), '{{ route('parc.documents.telecharger', $d) }}')">{{ $d->libelle }}</button>
+            <button type="button" class="doc-nom" onclick="apercuDocument('{{ $d->urlApercu('ecran') }}', '{{ $d->estPdf() ? 'pdf' : 'img' }}', @js($d->libelle), '{{ route('parc.documents.telecharger', $d) }}')">{{ $d->libelle }}</button>
             @else
             <a class="doc-nom" href="{{ route('parc.documents.telecharger', $d) }}">{{ $d->libelle }}</a>
             @endif
@@ -27,7 +27,7 @@
     </div>
     <div class="doc-act">
         @if($d->estApercu())
-        <button type="button" class="doc-b" title="Aperçu" aria-label="Aperçu" onclick="apercuDocument('{{ route('parc.documents.apercu', $d) }}', '{{ $d->estPdf() ? 'pdf' : 'img' }}', @js($d->libelle), '{{ route('parc.documents.telecharger', $d) }}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button type="button" class="doc-b" title="Aperçu" aria-label="Aperçu" onclick="apercuDocument('{{ $d->urlApercu('ecran') }}', '{{ $d->estPdf() ? 'pdf' : 'img' }}', @js($d->libelle), '{{ route('parc.documents.telecharger', $d) }}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
         @endif
         <a class="doc-b" href="{{ route('parc.documents.telecharger', $d) }}" title="Télécharger" aria-label="Télécharger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></a>
         @if(!$ancien && !$avecObjet && $peutDeposer && \App\Models\Document::aExpiration($d->categorie))

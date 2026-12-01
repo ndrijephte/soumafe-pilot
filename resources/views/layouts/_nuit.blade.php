@@ -46,6 +46,18 @@ html.nuit .bt-nuit .lune{display:none}
     html.nuit dialog:modal{filter:invert(.9) hue-rotate(180deg);outline:1px solid #cbd5e1}
     html.nuit dialog::backdrop{background:rgba(0,0,0,.6)}
     html.nuit .overlay{background:rgba(255,255,255,.4)}
+    /*
+     * Listes déroulantes et champs date / heure : la liste qui s'ouvre et le calendrier sont dessinés par le navigateur,
+     * hors de la page (le filtre ne les atteint pas). On les passe en thème sombre natif ; le champ lui-même garde ses
+     * vraies couleurs (ré-inversé), sombres et de la même teinte que les autres champs.
+     */
+    html.nuit select,
+    html.nuit input:is([type=date],[type=time],[type=month],[type=week],[type=datetime-local]){
+        filter:invert(1) hue-rotate(180deg) contrast(1.25);
+        color-scheme:dark;
+        background-color:#1a1b1d!important;color:#d1d5db!important;border-color:#33363b!important;
+    }
+    html.nuit select option{background:#1f2023;color:#e5e7eb}
     /* Barres de défilement discrètes */
     html.nuit ::-webkit-scrollbar{width:10px;height:10px}
     html.nuit ::-webkit-scrollbar-thumb{background:#c4ccd6;border-radius:6px}

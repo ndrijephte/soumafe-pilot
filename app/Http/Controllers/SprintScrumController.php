@@ -265,7 +265,7 @@ class SprintScrumController extends Controller
                 $e->fill(array_intersect_key($champs, array_flip(['taches_hier', 'taches_jour', 'duree_restante', 'defis'])));
                 // Ligne retouchée à la main : elle ne suit plus automatiquement « Mes activités » (« Recalculer » la rétablit)
                 // (comparaison sur le texte : une mise en forme identique renvoyée par le formulaire ne compte pas)
-                foreach (['taches_hier', 'taches_jour', 'defis'] as $k) {
+                if (DailyScrumEntree::suiviManuel()) foreach (['taches_hier', 'taches_jour', 'defis'] as $k) {
                     if ($e->isDirty($k) && TexteRiche::texte((string) $e->getOriginal($k)) !== TexteRiche::texte((string) $e->$k)) $e->saisie_manuelle = true;
                 }
                 $e->save();

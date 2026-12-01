@@ -375,7 +375,7 @@ class ScrumService
             if ($e->exists && !$ecraser) continue;
             $calc = self::calculerEntree($daily, $m->id);
             if ($e->exists && TexteRiche::texte($e->defis) !== '') unset($calc['defis']);
-            $e->fill($calc + ['saisie_manuelle' => false])->save();
+            $e->fill($calc + (DailyScrumEntree::suiviManuel() ? ['saisie_manuelle' => false] : []))->save();
             $n++;
         }
         return $n;
@@ -387,7 +387,7 @@ class ScrumService
      */
     public static function synchroniser(DailyScrum $daily): int
     {
-        if (!$daily->date_reunion->isToday() || $daily->estPublie() || $daily->estSoumis()) return 0;
+        if (!$daily->date_reunion->isToday() || $daily->estPublie() || $daily->estSoumis() || !DailyScrumEntree::suiviManuel()) return 0;
         $n = self::remplir($daily); // lignes des membres absents du Daily
         foreach ($daily->entrees()->where('saisie_manuelle', false)->get() as $e) {
             $calc = self::calculerEntree($daily, $e->user_id);

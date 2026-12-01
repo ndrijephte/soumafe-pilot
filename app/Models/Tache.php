@@ -66,8 +66,13 @@ class Tache extends Model
                 \App\Services\RepartitionPoints::story($t->user_story_id);
                 if ($t->wasChanged('user_story_id')) \App\Services\RepartitionPoints::story($t->getOriginal('user_story_id'));
             }
+            // Objectifs : l'avancement suit les tâches liées et celles du projet
+            if ($t->wasRecentlyCreated || $t->wasChanged(['statut', 'projet_id', 'user_id', 'date_debut', 'echeance'])) {
+                \App\Services\AvancementObjectifs::apresTache($t);
+            }
         });
         static::deleted(function (Tache $t) {
+            \App\Services\AvancementObjectifs::apresTache($t);
             \App\Services\AvancementScrum::synchroniser($t->user_story_id, true);
             \App\Services\RepartitionPoints::story($t->user_story_id);
         });

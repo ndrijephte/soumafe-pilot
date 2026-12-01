@@ -16,7 +16,8 @@ class CompteRenduController extends Controller
         $query = CompteRendu::with(['redacteur', 'president', 'sprint.projet'])->orderByDesc('date_reunion');
 
         if (!$user->estPilote() && !$user->aRole('direction')) {
-            $query->where(fn($q) => $q->where('redacteur_id', $user->id)->orWhere('statut', 'confirme'));
+            $query->where(fn($q) => $q->where('redacteur_id', $user->id)->orWhere('statut', 'confirme')
+                ->when(Schema::hasTable('compte_rendu_contributeurs'), fn($w) => $w->orWhereHas('coRedacteurs', fn($c) => $c->where('users.id', $user->id))));
             $query->where(fn($q) => $q->whereNotIn('type', ['review_sprint', 'retrospective'])
                 ->orWhereHas('sprint.projet', fn($p) => $p->where('responsable_projet_id', $user->id)
                     ->orWhereHas('collaborateurs', fn($c) => $c->where('user_id', $user->id)->where('actif', true))));
@@ -136,7 +137,8 @@ class CompteRenduController extends Controller
     /* ===== ÉDITION ===== */
     /**
      * Le pilote garde la main sur toutes les rubriques, à toutes les étapes (confirmé : le DOCX est régénéré).
-     * Brouillon : aussi le rédacteur (pour le rapport de review, le responsable du projet si le pilote lui a passé la main).
+     * Brouillon : aussi le rédacteur (pour le rapport de review, le responsable du projet si le pilote lui a passé la main)
+     * et les co-rédacteurs que le pilote a autorisés.
      * Rapport de review en relecture : aussi le relecteur.
      */
     private function peutModifier(User $u, CompteRendu $cr): bool
@@ -144,7 +146,48 @@ class CompteRenduController extends Controller
         if ($u->estPilote()) return true;
         if ($cr->estConfirme()) return false;
         if ($cr->type === 'demo_sprint' && $cr->estEnRevision()) return RapportReview::estRelecteur($u, $cr);
-        return (int) $cr->redacteur_id === (int) $u->id;
+        return (int) $cr->redacteur_id === (int) $u->id || ($cr->estBrouillon() && $cr->estCoRedacteur($u));
+    }
+
+    /* ===== RÉDACTION À PLUSIEURS ===== */
+
+    /** Le pilote autorise un collaborateur à co-rédiger le compte rendu (il rédige comme le rédacteur, sans valider). */
+    public function ajouterCoRedacteur(Request $r, CompteRendu $cr)
+    {
+        $pilote = $r->user();
+        abort_unless($pilote->estPilote() && $cr->accepteCoRedaction(), 403);
+        $v = $r->validate(['user_id' => 'required|exists:users,id'], [], ['user_id' => 'collaborateur']);
+        $u = User::findOrFail($v['user_id']);
+        if ((int) $u->id === (int) $cr->redacteur_id) return back()->withErrors(['co' => "{$u->nomComplet()} est déjà le rédacteur."]);
+        if ($cr->estCoRedacteur($u)) return back()->with('ok', "{$u->nomComplet()} rédige déjà ce compte rendu.");
+        $cr->coRedacteurs()->attach($u->id, ['ajoute_par' => $pilote->id]);
+        $msg = "{$pilote->nomComplet()} vous invite à co-rédiger « {$cr->titre} » ({$cr->typeCourt()} du {$cr->date_reunion->format('d/m/Y')}).";
+        RapportReview::notifier($u->id, $msg, route('comptes-rendus.edit', $cr));
+        MailService::notifier($u, 'Compte rendu à co-rédiger', $msg . "\nVous rédigez avec {$cr->redacteur?->nomComplet()} ; une seule personne écrit à la fois, l'application indique qui rédige.", route('comptes-rendus.edit', $cr));
+        AuditLog::log('co_redaction', 'comptes_rendus', $cr->titre, "Co-rédacteur ajouté : {$u->nomComplet()}");
+        return back()->with('ok', "{$u->nomComplet()} peut désormais rédiger ce compte rendu.");
+    }
+
+    public function retirerCoRedacteur(Request $r, CompteRendu $cr, User $u)
+    {
+        abort_unless($r->user()->estPilote(), 403);
+        $cr->coRedacteurs()->detach($u->id);
+        \App\Services\RedactionCollaborative::liberer($cr, $u);
+        AuditLog::log('co_redaction', 'comptes_rendus', $cr->titre, "Co-rédacteur retiré : {$u->nomComplet()}");
+        return back()->with('ok', "{$u->nomComplet()} ne rédige plus ce compte rendu.");
+    }
+
+    /** Signal de l'éditeur ouvert (toutes les 30 s) : garde ou prend la plume, indique qui rédige. */
+    public function plume(Request $r, CompteRendu $cr)
+    {
+        abort_unless($this->peutModifier($r->user(), $cr), 403);
+        return response()->json(\App\Services\RedactionCollaborative::signal($cr, $r->user(), $r->boolean('actif')));
+    }
+
+    public function libererPlume(Request $r, CompteRendu $cr)
+    {
+        \App\Services\RedactionCollaborative::liberer($cr, $r->user());
+        return response()->noContent();
     }
 
     public function edit(Request $r, CompteRendu $cr)
@@ -178,6 +221,7 @@ class CompteRenduController extends Controller
 
         $cr->load(['redacteur', 'president', 'sprint']);
         if ($cr->type === 'demo_sprint') $donnees = $this->libellesDemo($donnees);
+        $redaction = $this->redaction($cr, $user, true);
 
         $peutConfirmer = $cr->type === 'demo_sprint' ? $user->estPilote() : ($user->estPilote() || $cr->redacteur_id === $user->id);
         // Rapport de review : circuit (rédaction, relecture, validation), main du rédacteur, indicateurs
@@ -189,7 +233,7 @@ class CompteRenduController extends Controller
             'indicateurs' => RapportReview::indicateurs($donnees, $cr->sprint),
             'verdicts' => RapportReview::VERDICTS,
         ] : null;
-        return view('comptes-rendus.edit', compact('cr', 'collaborateurs', 'projets', 'donnees', 'user', 'peutConfirmer', 'sprintsRattachables', 'circuit'));
+        return view('comptes-rendus.edit', compact('cr', 'collaborateurs', 'projets', 'donnees', 'user', 'peutConfirmer', 'sprintsRattachables', 'circuit', 'redaction'));
     }
 
     /**
@@ -231,7 +275,7 @@ class CompteRenduController extends Controller
     public function sprintActuel(Request $r, CompteRendu $cr)
     {
         abort_unless($cr->type === 'demo_sprint' && $cr->sprint_id, 404);
-        abort_unless($r->user()->estPilote() || (int) $cr->redacteur_id === (int) $r->user()->id, 403);
+        abort_unless($this->peutModifier($r->user(), $cr), 403);
         $frais = $this->preRemplirDemo($cr->sprint_id);
         return response()->json(['stories' => $frais['stories'], 'taches' => $frais['taches']]);
     }
@@ -242,6 +286,14 @@ class CompteRenduController extends Controller
         if ($cr->estScrum()) return redirect($cr->lienScrum() ?? route('comptes-rendus.index'));
         $user = $r->user();
         abort_unless($this->peutModifier($user, $cr), 403);
+        if (!\App\Services\RedactionCollaborative::peutEnregistrer($cr, $user)) {
+            $p = \App\Services\RedactionCollaborative::detenteur($cr);
+            $msg = "{$p['nom']} rédige ce compte rendu en ce moment : votre version n'a pas été enregistrée. Attendez la fin de sa rédaction.";
+            if ($r->ajax()) return response()->json(['message' => $msg], 409);
+            return redirect()->route('comptes-rendus.edit', $cr)->withErrors(['plume' => $msg]);
+        }
+        \App\Services\RedactionCollaborative::signal($cr, $user, !$r->boolean('auto'));
+        if (Schema::hasColumn('comptes_rendus', 'modifie_par')) $cr->modifie_par = $user->id;
 
         /* ---- Demo sprint : bloc editor JSON ---- */
         if (!$cr->estReunion() && $r->filled('bloc_data')) {
@@ -646,7 +698,28 @@ class CompteRenduController extends Controller
         $donnees = $cr->getDonnees();
         $cr->load(['redacteur', 'designePar', 'president', 'sprint']);
         if ($cr->type === 'demo_sprint') $donnees = $this->libellesDemo($donnees);
-        return view('comptes-rendus.show', compact('cr', 'donnees', 'user'));
+        $redaction = $this->redaction($cr, $user, false);
+        $peutRediger = $this->peutModifier($user, $cr);
+        return view('comptes-rendus.show', compact('cr', 'donnees', 'user', 'redaction', 'peutRediger'));
+    }
+
+    /**
+     * Rédaction à plusieurs : co-rédacteurs, personnes que le pilote peut ajouter, plume (qui rédige en ce moment).
+     * $editeur : l'utilisateur ouvre l'éditeur, il prend la plume si elle est libre.
+     */
+    private function redaction(CompteRendu $cr, User $user, bool $editeur): ?array
+    {
+        if (!$cr->accepteCoRedaction() || !Schema::hasTable('compte_rendu_contributeurs')) return null;
+        $cr->load('coRedacteurs', 'modifiePar');
+        $exclus = array_merge([$cr->redacteur_id], $cr->coRedacteurs->pluck('id')->all());
+        return [
+            'co' => $cr->coRedacteurs,
+            'candidats' => $user->estPilote() && !$cr->estConfirme()
+                ? User::where('actif', true)->whereNotIn('id', array_filter($exclus))->orderBy('name')->get() : collect(),
+            'plume' => $editeur && $this->peutModifier($user, $cr)
+                ? \App\Services\RedactionCollaborative::signal($cr, $user)
+                : ['plume' => false, 'detenteur' => \App\Services\RedactionCollaborative::qui($cr)],
+        ];
     }
 
     /* ===== TÉLÉCHARGEMENT ===== */

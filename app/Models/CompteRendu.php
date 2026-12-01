@@ -15,7 +15,7 @@ class CompteRendu extends Model
         'type', 'titre', 'sprint_id', 'redacteur_id', 'designe_par', 'president_id',
         'date_reunion', 'heure_debut', 'heure_fin', 'lieu', 'statut',
         'donnees_json', 'fichier_path',
-        'format', 'assigne_a', 'fichier_joint',
+        'format', 'assigne_a', 'fichier_joint', 'modifie_par',
     ];
 
     protected $casts = [
@@ -30,6 +30,18 @@ class CompteRendu extends Model
     public function sprint(): BelongsTo { return $this->belongsTo(Sprint::class); }
     public function assigneA(): BelongsTo { return $this->belongsTo(User::class, 'assigne_a'); }
     public function userStories() { return $this->hasMany(UserStory::class, 'source_cr_id'); }
+    public function modifiePar(): BelongsTo { return $this->belongsTo(User::class, 'modifie_par'); }
+    /** Co-rédacteurs autorisés par le pilote : ils rédigent comme le rédacteur, sans valider. */
+    public function coRedacteurs() { return $this->belongsToMany(User::class, 'compte_rendu_contributeurs')->withPivot('ajoute_par')->withTimestamps(); }
+
+    public function estCoRedacteur(User $u): bool
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('compte_rendu_contributeurs')) return false;
+        return $this->relationLoaded('coRedacteurs') ? $this->coRedacteurs->contains('id', $u->id) : $this->coRedacteurs()->where('users.id', $u->id)->exists();
+    }
+
+    /** Rédaction ouverte à plusieurs : réunions et rapport de review (les CR Scrum ont leurs propres écrans). */
+    public function accepteCoRedaction(): bool { return !$this->estScrum() && !$this->estReviewV1(); }
 
     /* --- Helpers --- */
 

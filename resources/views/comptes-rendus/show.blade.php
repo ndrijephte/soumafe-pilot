@@ -30,7 +30,7 @@
         </div>
         <div class="crv-actions">
             <a href="{{ route('comptes-rendus.index') }}">&larr; Comptes rendus</a>
-            @if(auth()->user()->estPilote() || ($cr->estBrouillon() && auth()->id() === $cr->redacteur_id))
+            @if($peutRediger)
             <a href="{{ route('comptes-rendus.edit', $cr) }}" class="principal">Modifier</a>
             @elseif($cr->type === 'demo_sprint' && $cr->estBrouillon() && $cr->sprint && \App\Services\ScrumService::membres($cr->sprint)->contains('id', auth()->id()))
             <a href="{{ route('comptes-rendus.edit', $cr) }}" class="principal">Compléter mes tâches</a>
@@ -47,6 +47,8 @@
         </div>
     </div>
     @if(session('ok'))<div class="crv-alerte">{{ session('ok') }}</div>@endif
+    @if(session('erreur'))<div class="crv-alerte" style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:10px 14px;border-radius:10px;margin-bottom:12px;font-size:.86rem">{{ session('erreur') }}</div>@endif
+    @if($redaction)@include('comptes-rendus._redaction', ['editeur' => false])@endif
 
     <iframe class="crv-doc" id="crv-doc" src="{{ route('comptes-rendus.imprimer', [$cr, 'apercu' => 1]) }}" title="{{ $cr->titre }}"></iframe>
 </div>

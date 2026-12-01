@@ -23,6 +23,9 @@ class ObjectifController extends Controller
         $hasPivot = Schema::hasTable('objectif_tache');
         $hasParent = Schema::hasColumn('objectifs', 'parent_id');
 
+        // Avancement à jour : tâches terminées, sous-objectifs ou indicateurs modifiés depuis la dernière visite
+        foreach (Objectif::couvrant($periode)->orderByDesc('parent_id')->get() as $o) \App\Services\AvancementObjectifs::actualiser($o);
+
         // Eager-load relations v2
         $eagerLoad = ['user', 'projet'];
         if ($hasKR) $eagerLoad[] = 'resultats';
@@ -33,14 +36,14 @@ class ObjectifController extends Controller
         // Toutes les tâches actives pour le formulaire liaison
         $tachesActives = collect();
         if ($hasPivot) {
-            $tachesActives = Tache::whereIn('statut', ['a_faire','en_cours','en_revue'])
-                ->orderBy('intitule')->get(['id','intitule','statut','projet_id']);
+            $tachesActives = Tache::with('projet:id,libelle')->whereIn('statut', ['a_faire', 'en_cours', 'bloque'])
+                ->orderBy('intitule')->get(['id', 'intitule', 'statut', 'projet_id', 'user_id']);
         }
 
         // Objectifs parents possibles pour cascade
         $objectifsParents = collect();
         if ($hasParent) {
-            $objectifsParents = Objectif::where('periode', $periode)
+            $objectifsParents = Objectif::couvrant($periode)
                 ->whereNull('parent_id')
                 ->orderBy('libelle')->get(['id','libelle','type']);
         }
@@ -54,7 +57,7 @@ class ObjectifController extends Controller
                 ->orderBy('name')->get();
 
             // Tous les objectifs (individuel + projet) - vue unifiée par collaborateur
-            $q = Objectif::with($eagerLoad)->where('periode', $periode);
+            $q = Objectif::with($eagerLoad)->couvrant($periode);
             if ($filtreUser) $q->where('user_id', $filtreUser);
             if ($filtreProjet) $q->where('projet_id', $filtreProjet);
             $tousObjectifs = $q->orderBy('user_id')->orderByDesc('ponderation')->get();
@@ -87,7 +90,7 @@ class ObjectifController extends Controller
         // Collaborateur - vue unifiée (individuel + projet)
         $mesObjectifs = Objectif::with($eagerLoad)
             ->where('user_id', $user->id)
-            ->where('periode', $periode)
+            ->couvrant($periode)
             ->orderByDesc('ponderation')->get();
 
         return view('objectifs.index', compact(
@@ -108,7 +111,7 @@ class ObjectifController extends Controller
         $rules = [
             'libelle' => 'required|string|max:255',
             'ponderation' => 'required|integer|min:0|max:100',
-            'periode' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'periode' => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
         ];
         if ($hasType) $rules['type'] = 'required|in:individuel,projet';
         if ($hasDateDebut) $rules['date_debut'] = 'required|date';
@@ -121,15 +124,11 @@ class ObjectifController extends Controller
             $rules['projet_id'] = 'required|exists:projets,id';
         }
         $r->validate($rules, ['periode.regex' => "Période d'exercice invalide."]);
-        if ($err = $this->horsExercice($r->periode, $r->date_debut, $r->date_echeance)) return back()->with('erreur', $err)->withInput();
+        // L'objectif est rattaché à l'exercice de son début ; il peut s'étendre sur plusieurs exercices
+        $r->merge(['periode' => $r->date_debut ? ExerciceParc::cle(Carbon::parse($r->date_debut)) : ($r->periode ?: Objectif::periodeCourante())]);
 
-        if ($type === 'individuel') {
-            $q = Objectif::where('user_id', $r->user_id)->where('periode', $r->periode);
-            if ($hasType) $q->where('type', 'individuel');
-            $somme = $q->sum('ponderation');
-            if ($somme + $r->ponderation > 100) {
-                return back()->with('erreur', "Pondération individuelle dépasserait 100% (actuel : {$somme}%).")->withInput();
-            }
+        if ($type === 'individuel' && ($err = $this->ponderationDepassee((int) $r->user_id, $r->date_debut, $r->date_echeance, $r->periode, (int) $r->ponderation))) {
+            return back()->with('erreur', $err)->withInput();
         }
 
         $data = [
@@ -147,7 +146,7 @@ class ObjectifController extends Controller
         if (Schema::hasColumn('objectifs', 'priorite') && $r->priorite) $data['priorite'] = $r->priorite;
 
         try {
-            Objectif::create($data);
+            \App\Services\AvancementObjectifs::actualiser(Objectif::create($data));
         } catch (\Illuminate\Database\QueryException $e) {
             return back()->with('erreur', 'Erreur base de données - exécutez "php artisan migrate" puis réessayez. Détail : ' . $e->getMessage())->withInput();
         }
@@ -172,6 +171,7 @@ class ObjectifController extends Controller
 
         if (!$user->estPilote()) {
             abort_unless((int) $objectif->user_id === (int) $user->id, 403);
+            if (!$objectif->avancementManuel()) return back()->with('erreur', "L'avancement de cet objectif est calculé automatiquement (" . mb_strtolower(\App\Services\AvancementObjectifs::LIBELLES[$objectif->mesure()['source']]) . ').');
             $r->validate(['avancement' => 'required|integer|min:0|max:100']);
             $avanc = (int) $r->avancement;
             $objectif->update(['avancement' => $avanc]);
@@ -199,15 +199,13 @@ class ObjectifController extends Controller
         if ($hasDateEcheance) $rules['date_echeance'] = 'nullable|date';
         if ($hasEval) $rules['evaluation'] = 'nullable|in:en_cours,atteint,partiel,non_atteint';
         $r->validate($rules);
-        if ($err = $this->horsExercice($objectif->periode, $r->date_debut, $r->date_echeance)) return back()->with('erreur', $err)->withInput();
-
-        if ($hasType && $objectif->type === 'individuel') {
-            $somme = Objectif::where('user_id', $objectif->user_id)
-                ->where('periode', $objectif->periode)->where('type', 'individuel')
-                ->where('id', '!=', $objectif->id)->sum('ponderation');
-            if ($somme + $r->ponderation > 100) {
-                return back()->with('erreur', "Pondération dépasserait 100% (autres : {$somme}%).")->withInput();
-            }
+        if ($hasDateEcheance && $r->date_debut && $r->date_echeance && $r->date_echeance < $r->date_debut) {
+            return back()->with('erreur', "L'échéance doit suivre la date de début.")->withInput();
+        }
+        $debut = $r->date_debut ?: $objectif->date_debut?->toDateString();
+        $fin = $r->date_echeance ?: $objectif->date_echeance?->toDateString();
+        if ($hasType && $objectif->type === 'individuel' && ($err = $this->ponderationDepassee((int) $objectif->user_id, $debut, $fin, $objectif->periode, (int) $r->ponderation, $objectif->id))) {
+            return back()->with('erreur', $err)->withInput();
         }
 
         $cols = ['libelle', 'projet_id', 'ponderation', 'avancement', 'statut_validation', 'commentaire_pilote'];
@@ -217,6 +215,8 @@ class ObjectifController extends Controller
         if (Schema::hasColumn('objectifs', 'parent_id')) $cols[] = 'parent_id';
         if (Schema::hasColumn('objectifs', 'note_pilote')) $cols[] = 'note_pilote';
         $data = $r->only($cols);
+        if ($debut) $data['periode'] = ExerciceParc::cle(Carbon::parse($debut)); // exercice de rattachement = celui du début
+        if (!$objectif->avancementManuel() || !$r->filled('avancement')) unset($data['avancement']); // calculé, pas saisi
         $data['projet_id'] = $data['projet_id'] ?: null;
         $data['parent_id'] = $data['parent_id'] ?? null ?: null;
         if ($hasEval) $data['evaluation'] = $r->evaluation ?: $objectif->evaluerAuto();
@@ -225,6 +225,7 @@ class ObjectifController extends Controller
         }
 
         $ancienAvanc = $objectif->avancement;
+        $ancienParent = $objectif->parent_id;
 
         try {
             $objectif->update($data);
@@ -236,17 +237,26 @@ class ObjectifController extends Controller
         if (isset($data['avancement']) && (int)$data['avancement'] !== $ancienAvanc) {
             $objectif->snapshotHistorique('manuel');
         }
+        // Projet, dates ou rattachement modifiés : la mesure automatique est recalculée (ancien parent compris)
+        $objectif->unsetRelation('enfants');
+        \App\Services\AvancementObjectifs::actualiser($objectif->fresh());
+        if ($ancienParent && (int) $ancienParent !== (int) $objectif->parent_id && ($ancien = Objectif::find($ancienParent)))\App\Services\AvancementObjectifs::actualiser($ancien);
 
         return back()->with('succes', 'Objectif mis à jour.');
     }
 
-    /** Les dates d'un objectif doivent rester dans sa période d'exercice (05 → 04). */
-    private function horsExercice(string $periode, ?string $debut, ?string $echeance): ?string
+    /**
+     * Les pondérations individuelles d'un collaborateur ne dépassent pas 100 % sur un même exercice.
+     * Un objectif sur plusieurs exercices compte dans chacun d'eux.
+     */
+    private function ponderationDepassee(int $userId, ?string $debut, ?string $fin, string $periode, int $ponderation, ?int $sauf = null): ?string
     {
-        [$d, $f] = ExerciceParc::bornes($periode);
-        foreach (array_filter([$debut, $echeance]) as $date) {
-            if (!Carbon::parse($date)->betweenIncluded($d, $f)) {
-                return "Les dates de l'objectif doivent être comprises dans l'exercice " . Objectif::libellePeriode($periode) . '.';
+        foreach (Objectif::exercicesEntre($debut, $fin, $periode) as $cle) {
+            $q = Objectif::where('user_id', $userId)->couvrant($cle)->when($sauf, fn($w) => $w->where('id', '!=', $sauf));
+            if (Schema::hasColumn('objectifs', 'type')) $q->where('type', 'individuel');
+            $somme = (int) $q->sum('ponderation');
+            if ($somme + $ponderation > 100) {
+                return 'Pondération individuelle supérieure à 100 % sur l\'exercice ' . ExerciceParc::nom($cle) . " (déjà {$somme} %, + {$ponderation} %).";
             }
         }
         return null;
@@ -261,7 +271,7 @@ class ObjectifController extends Controller
         $r->validate(['periode' => 'required|string|max:20']);
 
         $nb = 0;
-        foreach (Objectif::where('periode', $r->periode)->get() as $obj) {
+        foreach (Objectif::couvrant($r->periode)->get() as $obj) {
             $eval = $obj->evaluerAuto();
             if ($obj->evaluation !== $eval) { $obj->update(['evaluation' => $eval]); $nb++; }
         }
@@ -364,7 +374,7 @@ class ObjectifController extends Controller
             }
 
             $pondVal = is_numeric($pond) ? min((int)$pond, 100) : 20;
-            $qPond = Objectif::where('user_id', $user->id)->where('periode', $r->periode_import);
+            $qPond = Objectif::where('user_id', $user->id)->couvrant($r->periode_import);
             if (Schema::hasColumn('objectifs', 'type')) $qPond->where('type', 'individuel');
             $somme = $qPond->sum('ponderation');
             if ($somme + $pondVal > 100) {
@@ -487,6 +497,7 @@ class ObjectifController extends Controller
         }
 
         $objectif->tachesLiees()->attach($r->tache_id);
+        \App\Services\AvancementObjectifs::actualiser($objectif->fresh());
         return back()->with('succes', 'Tâche liée à l\'objectif.');
     }
 
@@ -494,6 +505,7 @@ class ObjectifController extends Controller
     {
         abort_unless($r->user()->estPilote(), 403);
         $objectif->tachesLiees()->detach($tache->id);
+        \App\Services\AvancementObjectifs::actualiser($objectif->fresh());
         return back()->with('succes', 'Tâche retirée de l\'objectif.');
     }
 

@@ -59,7 +59,7 @@ class ReportingController extends Controller
                     $moisCourant = Objectif::periodeCourante();
                     $tousObj = Objectif::with('resultats')
                         ->where('user_id', $u->id)
-                        ->where('periode', $moisCourant)->get();
+                        ->couvrant($moisCourant)->get();
                     if ($tousObj->isNotEmpty()) {
                         $scoreObj = Objectif::scoreGroupe($tousObj);
                         $nbObjTotal = $tousObj->count();
@@ -240,7 +240,7 @@ class ReportingController extends Controller
                 $scoreObj = null;
                 if (Schema::hasTable('objectifs')) {
                     $moisCourant = Objectif::periodeCourante();
-                    $objs = Objectif::where('user_id', $u->id)->where('periode', $moisCourant)->where('type', 'individuel')->get();
+                    $objs = Objectif::where('user_id', $u->id)->couvrant($moisCourant)->where('type', 'individuel')->get();
                     $sommePond = $objs->sum('ponderation');
                     $scoreObj = $sommePond > 0 ? round($objs->sum(fn($o) => $o->avancement * $o->ponderation / 100)) : null;
                 }

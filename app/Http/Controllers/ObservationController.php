@@ -272,7 +272,7 @@ class ObservationController extends Controller
         $tachesEnRetard  = (clone $taches)->enRetard()->count();
 
         // Objectifs de l'exercice en cours
-        $objectifs = Objectif::where('user_id', $userId)->where('periode', $periode);
+        $objectifs = Objectif::where('user_id', $userId)->couvrant($periode);
         $objTotal     = (clone $objectifs)->count();
         $objAtteints  = (clone $objectifs)->where('avancement', '>=', 100)->count();
         $objScore     = (clone $objectifs)->avg('avancement') ?? 0;

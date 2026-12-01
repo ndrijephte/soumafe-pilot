@@ -134,6 +134,8 @@
         {!! $svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>') !!}<span class="txt">Objectifs</span></a>
     <a href="{{ route('comptes-rendus.index') }}" data-tip="Comptes rendus" class="{{ request()->routeIs('comptes-rendus.*') ? 'actif' : '' }}">
         {!! $svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M9 15h6M9 11h6M9 7h2"/><polyline points="14 2 14 8 20 8"/>') !!}<span class="txt">Comptes rendus</span></a>
+    <a href="{{ route('ressources.index') }}" data-tip="Ressources documentaires" class="{{ request()->routeIs('ressources.*') ? 'actif' : '' }}">
+        {!! $svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/>') !!}<span class="txt">Ressources</span></a>
     @if($u?->estPilote())
     <a href="{{ route('reporting.index') }}" data-tip="Reporting" class="{{ request()->routeIs('reporting.*') ? 'actif' : '' }}">
         {!! $svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>') !!}<span class="txt">Reporting</span></a>

@@ -153,9 +153,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/objectifs/{objectif}/taches', [ObjectifController::class, 'lierTache'])->name('objectifs.taches.lier');
     Route::delete('/objectifs/{objectif}/taches/{tache}', [ObjectifController::class, 'delierTache'])->name('objectifs.taches.delier');
 
-    // Auto-évaluation / évaluation pilote
-    Route::post('/objectifs/{objectif}/auto-evaluer', [ObjectifController::class, 'autoEvaluer'])->name('objectifs.autoEvaluer');
-    Route::post('/objectifs/{objectif}/evaluer-pilote', [ObjectifController::class, 'evaluerPilote'])->name('objectifs.evaluerPilote');
+    // Verdict des indicateurs
     Route::put('/kr/{kr}/valider', [ObjectifController::class, 'validerIndicateur'])->name('objectifs.kr.valider');
     Route::put('/kr/{kr}/reset-validation', [ObjectifController::class, 'resetIndicateur'])->name('objectifs.kr.resetValidation');
 
@@ -176,6 +174,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/comptes-rendus/{cr}/transmettre', [CompteRenduController::class, 'transmettre'])->name('comptes-rendus.transmettre');
     Route::post('/comptes-rendus/{cr}/main', [CompteRenduController::class, 'passerMain'])->name('comptes-rendus.main');
     Route::post('/comptes-rendus/{cr}/relire', [CompteRenduController::class, 'relire'])->name('comptes-rendus.relire');
+    // Rédaction à plusieurs : co-rédacteurs autorisés par le pilote, plume de rédaction
+    Route::post('/comptes-rendus/{cr}/co-redacteurs', [CompteRenduController::class, 'ajouterCoRedacteur'])->name('comptes-rendus.co.ajouter');
+    Route::delete('/comptes-rendus/{cr}/co-redacteurs/{u}', [CompteRenduController::class, 'retirerCoRedacteur'])->name('comptes-rendus.co.retirer');
+    Route::post('/comptes-rendus/{cr}/plume', [CompteRenduController::class, 'plume'])->name('comptes-rendus.plume');
+    Route::post('/comptes-rendus/{cr}/plume/liberer', [CompteRenduController::class, 'libererPlume'])->name('comptes-rendus.plume.liberer');
     Route::get('/comptes-rendus/{cr}/telecharger', [CompteRenduController::class, 'telecharger'])->name('comptes-rendus.telecharger');
     Route::get('/comptes-rendus/{cr}/imprimer', [CompteRenduController::class, 'imprimer'])->name('comptes-rendus.imprimer');
     Route::delete('/comptes-rendus/{cr}', [CompteRenduController::class, 'destroy'])->name('comptes-rendus.destroy');
@@ -224,6 +227,14 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/parc/recouvrements/{recouvrement}/annuler', [ParcController::class, 'annulerRecouvrement'])->name('parc.recouvrements.annuler');
     Route::post('/parc/modalites', [ParcController::class, 'ajouterModalite'])->name('parc.modalites.store');
     Route::post('/parametres/modalites', [\App\Http\Controllers\ModaliteController::class, 'store'])->name('modalites.store');
+
+    // Centre de ressources documentaires
+    Route::get('/ressources', [\App\Http\Controllers\RessourceController::class, 'index'])->name('ressources.index');
+    Route::post('/ressources', [\App\Http\Controllers\RessourceController::class, 'store'])->name('ressources.store');
+    Route::put('/ressources/{ressource}', [\App\Http\Controllers\RessourceController::class, 'update'])->name('ressources.update');
+    Route::delete('/ressources/{ressource}', [\App\Http\Controllers\RessourceController::class, 'destroy'])->name('ressources.destroy');
+    Route::get('/ressources/{ressource}/apercu', [\App\Http\Controllers\RessourceController::class, 'apercu'])->name('ressources.apercu');
+    Route::get('/ressources/{ressource}/telecharger', [\App\Http\Controllers\RessourceController::class, 'telecharger'])->name('ressources.telecharger');
     Route::patch('/parc/recouvrements/{recouvrement}/lever', [ParcController::class, 'leverRecouvrement'])->name('parc.recouvrements.lever');
     Route::delete('/parc/recouvrements/{recouvrement}', [ParcController::class, 'destroyRecouvrement'])->name('parc.recouvrements.destroy');
     Route::post('/parc/chauffeurs', [ParcController::class, 'storeChauffeur'])->name('parc.chauffeurs.store');

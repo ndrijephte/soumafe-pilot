@@ -17,6 +17,7 @@ class ModaliteController extends Controller
         'type_blocage'   => [TypeBlocage::class, 'Types de blocage'],
         'type_absence'   => [TypeAbsence::class, "Natures d'absence"],
         'titre_poste'    => [\App\Models\TitrePoste::class, 'Titres de poste'],
+        'categorie_document' => [\App\Models\CategorieDocumentaire::class, 'Catégories de documents'],
     ];
 
     public function store(Request $r)
@@ -28,7 +29,7 @@ class ModaliteController extends Controller
         ], [], ['libelle' => 'libellé']);
         // même règle de création que l'écran Administration > Listes de choix (libellé existant réutilisé, code tiré du libellé)
         $t = \App\Http\Controllers\Admin\ListeChoixController::creer($v['categorie'], $v['libelle']);
-        // les titres de poste sont enregistrés par leur libellé (pas de code)
+        // titres de poste et catégories de documents sont enregistrés par leur libellé (pas de code)
         return response()->json(['code' => $t->code ?? $t->libelle, 'libelle' => $t->libelle]);
     }
 }

@@ -22,6 +22,7 @@ class ListeChoixController extends Controller
         'type_absence'   => [TypeAbsence::class, "Natures d'absence", "Proposées à la déclaration d'une absence (congé, mission…).", 'absences', 'type', 'code', 'listes', null],
         'type_blocage'   => [TypeBlocage::class, 'Types de blocage', "Proposés au signalement d'un blocage sur une tâche.", 'blocages', 'type', 'code', 'listes', null],
         'titre_poste'    => [TitrePoste::class, 'Titres de poste', 'Fonctions proposées sur la fiche d’un compte. Renommer un titre met à jour les comptes qui le portent.', 'users', 'titre_poste', 'libelle', 'listes', 'compte'],
+        'categorie_document' => [\App\Models\CategorieDocumentaire::class, 'Catégories de documents', 'Classement des documents du centre de ressources. Renommer une catégorie met à jour les documents classés dedans.', 'ressources_documentaires', 'categorie', 'libelle', 'listes', 'document'],
         'role'           => [Role::class, 'Rôles', "Le rôle fixe les droits d'un compte. Les rôles système portent les droits du logiciel (administration, pilotage, direction) : renommables, non supprimables.", 'users', 'role', 'code', 'acces', 'compte'],
         'profil_mesure'  => [ProfilMesure::class, 'Profils de mesure', "Le profil détermine les indicateurs suivis pour un collaborateur (développeur, opérationnel, support…).", 'users', 'profil_mesure', 'code', 'acces', 'compte'],
     ];

@@ -467,6 +467,8 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
     </div>
     @endif
 
+    @if($redaction)@include('comptes-rendus._redaction', ['editeur' => true])@endif
+
     {{-- Sommaire : accès direct aux sections, pastille verte quand la section est validée --}}
     @if($cr->type !== 'demo_sprint')<nav class="cr-sommaire" id="cr-sommaire" aria-label="Sections du compte rendu"></nav>@endif
 

@@ -52,6 +52,32 @@ class Objectif extends Model
     }
 
     public function scopePeriode($q, string $p) { return $q->where('periode', $p); }
+
+    /**
+     * Objectifs qui couvrent un exercice : un objectif peut s'étendre sur plusieurs exercices,
+     * il apparaît alors dans chacun (rattaché à l'exercice de son début).
+     */
+    public function scopeCouvrant($q, string $p)
+    {
+        [$d, $f] = ExerciceParc::bornes($p);
+        return $q->where(fn($w) => $w->where('periode', $p)->orWhere(fn($x) => $x->whereNotNull('date_debut')->whereNotNull('date_echeance')
+            ->whereDate('date_debut', '<=', $f->toDateString())->whereDate('date_echeance', '>=', $d->toDateString())));
+    }
+
+    /** Exercices couverts par l'objectif, du début à l'échéance (clés AAAA-MM). */
+    public function exercicesCouverts(): array
+    {
+        return self::exercicesEntre($this->date_debut, $this->date_echeance, $this->periode);
+    }
+
+    public static function exercicesEntre($debut, $fin, ?string $defaut = null): array
+    {
+        if (!$debut || !$fin) return array_filter([$defaut]);
+        $cle = ExerciceParc::cle(Carbon::parse($debut)); $fin = ExerciceParc::cle(Carbon::parse($fin));
+        $cles = [];
+        for ($i = 0; $cle <= $fin && $i < 120; $i++, $cle = ExerciceParc::decaler($cle, 1)) $cles[] = $cle;
+        return $cles ?: array_filter([$defaut]);
+    }
     public function scopeValides($q) { return $q->where('statut_validation', 'valide'); }
     public function scopeIndividuels($q) { return $q->where('type', 'individuel'); }
     public function scopeProjet($q) { return $q->where('type', 'projet'); }
@@ -98,24 +124,22 @@ class Objectif extends Model
         return (int) round($total / $sommePoids);
     }
 
-    /** Synchronise l'avancement depuis les KR et enregistre l'historique. */
+    /** Synchronise l'avancement (indicateurs, tâches, sous-objectifs ou projet) et enregistre l'historique. */
     public function syncAvancementKR(): void
     {
-        $ancien = $this->avancement;
-        $nouveau = $this->recalculerDepuisKR();
-
-        if ($ancien !== $nouveau) {
-            $this->update(['avancement' => $nouveau]);
-            $this->snapshotHistorique('kr_sync');
-        }
-
-        if (Schema::hasColumn('objectifs', 'evaluation')) {
-            $eval = $this->evaluerAuto();
-            if ($this->evaluation !== $eval) {
-                $this->update(['evaluation' => $eval]);
-            }
-        }
+        $this->unsetRelation('resultats');
+        \App\Services\AvancementObjectifs::actualiser($this);
     }
+
+    /** D'où vient l'avancement affiché : indicateurs, tâches liées, sous-objectifs, tâches du projet ou saisie manuelle. */
+    public function mesure(): array
+    {
+        return $this->mesureCache ??= \App\Services\AvancementObjectifs::mesure($this);
+    }
+    private ?array $mesureCache = null;
+
+    /** L'avancement se saisit à la main seulement s'il n'est tiré de rien d'autre. */
+    public function avancementManuel(): bool { return $this->mesure()['source'] === 'manuel'; }
 
     /** Enregistre un snapshot dans l'historique. */
     public function snapshotHistorique(string $source = 'manuel'): void
@@ -126,16 +150,6 @@ class Objectif extends Model
             ['objectif_id' => $this->id, 'date' => now()->toDateString()],
             ['avancement' => $this->avancement, 'source' => $source]
         );
-    }
-
-    /** Recalcule l'avancement basé sur le ratio de tâches terminées. */
-    public function avancementDepuisTaches(): ?int
-    {
-        if (!Schema::hasTable('objectif_tache')) return null;
-        $taches = $this->tachesLiees;
-        if ($taches->isEmpty()) return null;
-        $terminees = $taches->where('statut', 'termine')->count();
-        return (int) round($terminees / $taches->count() * 100);
     }
 
     /** Évaluation automatique basée sur avancement + échéance. */
@@ -215,7 +229,7 @@ class Objectif extends Model
     public function joursRestants(): ?int
     {
         if (!$this->date_echeance) return null;
-        return (int) max(0, now()->diffInDays($this->date_echeance, false));
+        return (int) max(0, today()->diffInDays($this->date_echeance, false));
     }
 
     /** Score agrégé des enfants pondéré. */
@@ -233,18 +247,19 @@ class Objectif extends Model
         $jours = $this->joursRestants();
 
         if ($jours !== null && $jours <= 7 && $jours > 0 && $this->avancement < 70) {
-            $alertes[] = ['type' => 'echeance', 'msg' => "Échéance dans {$jours}j - avancement à {$this->avancement}%"];
+            $alertes[] = ['type' => 'echeance', 'msg' => 'Échéance dans ' . $jours . ' jour' . ($jours > 1 ? 's' : '') . " · avancement {$this->avancement} %"];
         }
 
-        if ($this->date_echeance && $this->date_echeance->isPast() && $this->avancement < 100) {
-            $diff = (int) now()->diffInDays($this->date_echeance);
-            $alertes[] = ['type' => 'retard', 'msg' => "En retard de {$diff}j - avancement {$this->avancement}%"];
+        if ($this->date_echeance && $this->date_echeance->lt(today()) && $this->avancement < 100) {
+            $diff = (int) $this->date_echeance->diffInDays(today());
+            $alertes[] = ['type' => 'retard', 'msg' => 'Échéance dépassée de ' . $diff . ' jour' . ($diff > 1 ? 's' : '') . " · avancement {$this->avancement} %"];
         }
 
         if (Schema::hasTable('historique_avancement') && $this->avancement < 100 && $this->avancement > 0) {
-            $dernier = $this->historique()->latest('date')->first();
-            if ($dernier && $dernier->date->diffInDays(now()) >= 14) {
-                $alertes[] = ['type' => 'stagnation', 'msg' => "Aucune progression depuis " . $dernier->date->diffInDays(now()) . "j"];
+            $dernier = $this->historique->sortByDesc('date')->first();
+            $jours = $dernier ? (int) $dernier->date->diffInDays(today()) : 0;
+            if ($dernier && $jours >= 14 && (!$this->date_echeance || $this->date_echeance->gte(today()))) {
+                $alertes[] = ['type' => 'stagnation', 'msg' => "Aucune progression depuis {$jours} jours"];
             }
         }
 

@@ -82,11 +82,21 @@ class Document extends Model
     /** Emplacements possibles d'un fichier : disque privé actuel, puis racines des versions antérieures (storage/app, disque public). */
     public const RACINES = ['app/private/', 'app/', 'app/public/'];
 
+    private ?bool $present = null;
+
+    /** Le fichier est-il présent sur le serveur ? (sinon : document à compléter en joignant à nouveau le fichier) */
+    public function fichierPresent(): bool
+    {
+        return $this->present ??= $this->cheminAbsolu() !== null;
+    }
+
     /** Chemin absolu du fichier sur le serveur, null s'il est introuvable. */
     public function cheminAbsolu(): ?string
     {
         $f = ltrim(str_replace('\\', '/', (string) $this->fichier), '/');
         if ($f === '' || str_contains($f, '..')) return null;
+        // disque privé (dossier configurable : STOCKAGE_PRIVE), puis emplacements des versions antérieures
+        if (is_file($c = \Illuminate\Support\Facades\Storage::disk('local')->path($f))) return $c;
         foreach (self::RACINES as $racine) {
             if (is_file($c = storage_path($racine . $f))) return $c;
         }

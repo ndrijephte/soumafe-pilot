@@ -526,6 +526,14 @@ dialog.dlg-sr{width:440px;padding:0;overflow:visible}
 .doc-b svg{width:15px;height:15px}
 .doc-b:hover{background:#eff6ff;color:var(--accent)}
 .doc-b.del:hover{background:#fef2f2;color:var(--ko)}
+.doc-ic.manq{background:#fef2f2;color:var(--ko);font-size:15px}
+.doc-manque{font-size:11px;font-weight:600;color:var(--ko);background:#fef2f2;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.doc.manquant .doc-nom{color:#475569;cursor:default}
+.doc-rejoindre{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;background:#fff}
+.doc-rejoindre:hover{background:#eff6ff}
+.doc-rejoindre svg{width:14px;height:14px}
+.doc-rejoindre.envoi{opacity:.6;pointer-events:none}
+.docs-manquants{margin:0 0 14px;font-size:12.5px;color:#991b1b;background:#fef2f2;border-radius:8px;padding:8px 12px;line-height:1.45}
 .docs-histo{margin-top:16px}
 .docs-histo summary{cursor:pointer;font-size:12px;font-weight:700;color:#475569;display:flex;align-items:center;gap:6px;margin-bottom:8px}
 #dlg-apercu{width:96vw;max-width:1100px;height:92vh;border:none;border-radius:14px;padding:0;overflow:hidden;box-shadow:0 18px 50px rgba(15,23,42,.3)}
@@ -4442,6 +4450,19 @@ window.retirerDocument = function(btn, url){
         .then(r => r.json().then(j => ({ok: r.ok, j})))
         .then(({ok, j}) => { if (ok) appliquer(j); else { btn.disabled = false; alert(erreurs(j)); } })
         .catch(() => { btn.disabled = false; alert('Le retrait a échoué.'); });
+};
+
+window.rejoindreDocument = function(input, url){
+    if (!input.files.length) return;
+    const lab = input.closest('.doc-rejoindre'), d = zone().querySelector('.docs');
+    const fd = new FormData();
+    fd.append('fichier', input.files[0]);
+    if (d) { fd.append('dossier_type', d.dataset.type); fd.append('dossier_id', d.dataset.id); }
+    lab.classList.add('envoi'); lab.querySelector('span').textContent = 'Envoi…';
+    fetch(url, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': jeton, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => { if (ok) appliquer(j); else { lab.classList.remove('envoi'); lab.querySelector('span').textContent = 'Joindre le fichier'; alert(erreurs(j)); } })
+        .catch(() => { lab.classList.remove('envoi'); lab.querySelector('span').textContent = 'Joindre le fichier'; alert('Envoi impossible (fichier trop volumineux ?).'); });
 };
 
 window.apercuDocument = function(url, genre, titre, dl){

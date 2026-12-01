@@ -270,6 +270,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/parc/documents/fichier/{document}/apercu', [DocumentParcController::class, 'apercu'])->name('parc.documents.apercu');
     Route::get('/parc/documents/fichier/{document}/telecharger', [DocumentParcController::class, 'telecharger'])->name('parc.documents.telecharger');
     Route::delete('/parc/documents/fichier/{document}', [DocumentParcController::class, 'destroy'])->name('parc.documents.destroy');
+    Route::post('/parc/documents/fichier/{document}/rejoindre', [DocumentParcController::class, 'rejoindre'])->name('parc.documents.rejoindre');
     Route::get('/parc/documents/{type}/{id}', [DocumentParcController::class, 'liste'])->whereAlpha('type')->whereNumber('id')->name('parc.documents.liste');
     Route::post('/parc/documents/{type}/{id}', [DocumentParcController::class, 'store'])->whereAlpha('type')->whereNumber('id')->name('parc.documents.store');
     Route::get('/parc/reporting', [ReportingParcController::class, 'index'])->name('reporting.parc');

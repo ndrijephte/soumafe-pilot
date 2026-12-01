@@ -166,6 +166,37 @@ class DocumentParcController extends Controller
         return response()->view('parc._fichier_absent', ['document' => $document], 404)->header('Cache-Control', 'no-store');
     }
 
+    /**
+     * Fichier perdu sur le serveur : on joint à nouveau le fichier au même document (catégorie, dates, références
+     * et historique conservés), sans créer de nouvelle version.
+     */
+    public function rejoindre(Request $r, Document $document)
+    {
+        $this->autoriserLecture($r);
+        abort_unless($this->peutDeposer($r), 403, 'La direction consulte les documents sans en déposer.');
+        $r->validate(['fichier' => ['required', File::types(Document::EXTENSIONS)->max(Document::TAILLE_MAX_KO)]], [
+            'fichier.required' => 'Choisissez le fichier.',
+            'fichier.max' => 'Le fichier dépasse la taille maximale de ' . (Document::TAILLE_MAX_KO / 1024) . ' Mo.',
+            'fichier.mimes' => 'Format non accepté. Formats acceptés : ' . implode(', ', Document::EXTENSIONS) . '.',
+        ]);
+        $f = $r->file('fichier');
+        $type = $r->input('dossier_type', $document->documentable_type);
+        $dossier = isset(Document::TYPES[$type]) ? Document::TYPES[$type][0]::find((int) $r->input('dossier_id')) : null;
+        $ext = strtolower($f->getClientOriginalExtension() ?: $f->guessExtension() ?: 'bin');
+        $chemin = $f->storeAs("parc/{$document->documentable_type}/" . now()->format('Y'), Str::uuid() . '.' . $ext, self::DISQUE);
+        if (!$chemin || !Storage::disk(self::DISQUE)->exists($chemin)) {
+            return $this->reponse($r, $dossier ? $type : $document->documentable_type, $dossier ?? $document->documentable, null,
+                "Le fichier n'a pas pu être enregistré sur le serveur (droits d'écriture du dossier de stockage).", 500);
+        }
+        $ancien = $document->fichier;
+        $document->update(['fichier' => $chemin, 'nom_original' => mb_substr($f->getClientOriginalName(), 0, 255), 'mime' => $f->getMimeType(), 'taille' => (int) $f->getSize()]);
+        if ($ancien !== $chemin) Storage::disk(self::DISQUE)->delete([$ancien, 'parc/derivees/' . $document->id . '_ecran.jpg', 'parc/derivees/' . $document->id . '_mini.jpg']);
+        \App\Services\ImagesParc::preparer($document);
+        AuditLog::log('modification', 'document_parc', Document::libelleObjet($document->documentable),
+            $document->categorieLibelle() . ' : ' . $document->libelle . ' — fichier joint à nouveau (' . $document->nom_original . ')');
+        return $this->reponse($r, $dossier ? $type : $document->documentable_type, $dossier ?? $document->documentable, 'Fichier joint : le document est de nouveau consultable.');
+    }
+
     /** Archivage motivé : le document disparaît du dossier, le fichier est conservé pour l'audit. */
     public function destroy(Request $r, Document $document)
     {

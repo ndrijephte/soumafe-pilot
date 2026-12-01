@@ -32,7 +32,9 @@ return [
 
         'local' => [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
+            // STOCKAGE_PRIVE : dossier hors de l'application (conseillé en production) pour qu'une réinstallation
+            // ou un nouveau clone n'efface pas les fichiers déposés
+            'root' => env('STOCKAGE_PRIVE') ?: storage_path('app/private'),
             'serve' => true,
             'throw' => false,
             'report' => false,

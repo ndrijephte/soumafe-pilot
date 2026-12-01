@@ -13,6 +13,7 @@
     $ligne = function ($d, $avecObjet = false, $ancien = false) use ($icone, $peutDeposer, $peutRetirer, $type, $objet) {
         return view('parc._document_ligne', compact('d', 'avecObjet', 'ancien', 'peutDeposer', 'peutRetirer', 'type', 'objet') + ['ic' => $icone($d)])->render();
     };
+    $manquants = $enVigueur->concat($lies)->reject(fn($d) => $d->fichierPresent())->count();
     $aRenouveler = $enVigueur->filter(fn($d) => in_array($d->validite()['niveau'] ?? 'ok', ['retard', 'proche', 'semaine'], true));
 @endphp
 <div class="docs" data-type="{{ $type }}" data-id="{{ $objet->getKey() }}">
@@ -26,6 +27,9 @@
             @if($aRenouveler->isNotEmpty())<span class="docs-alerte">{{ $aRenouveler->count() }} à renouveler</span>@endif
         </div>
     </div>
+    @if($manquants)
+    <p class="docs-manquants">{{ $manquants }} document{{ $manquants > 1 ? 's ont' : ' a' }} perdu {{ $manquants > 1 ? 'leur' : 'son' }} fichier sur le serveur.@if($peutDeposer) Utilisez « Joindre le fichier » sur chacun : catégorie, dates et références sont conservées.@endif</p>
+    @endif
 
     @if($peutDeposer)
     <form class="docs-depot" enctype="multipart/form-data" onsubmit="return deposerDocuments(event, this)" data-action="{{ route('parc.documents.store', [$type, $objet->getKey()]) }}">

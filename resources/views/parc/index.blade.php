@@ -450,8 +450,8 @@ dialog.dlg-sr{width:440px;padding:0;overflow:visible}
 #dlg-docs .dlg-fermer,#dlg-apercu .dlg-fermer{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;border:none;background:#f1f5f9;color:#475569;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
 #dlg-docs .dlg-fermer:hover,#dlg-apercu .dlg-fermer:hover{background:#e2e8f0;color:#0f172a}
 #docs-contenu{padding:22px 24px 24px;max-height:86vh;overflow:auto}
-.apercu-absent{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;text-align:center;padding:60px 24px;color:#475569;font-size:13px;max-width:420px;margin:auto}
-.apercu-absent strong{color:#0f172a;font-size:15px;font-weight:600}
+.apercu-absent{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;text-align:center;padding:60px 24px;color:#d1d5db;font-size:13px;max-width:420px;margin:auto}
+.apercu-absent strong{color:#fff;font-size:15px;font-weight:600}
 .docs-chargement{padding:40px;text-align:center;color:var(--gris);font-size:13px}
 .docs-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-right:36px;margin-bottom:14px}
 .docs-sur{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--gris);font-weight:600}
@@ -2694,7 +2694,7 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
 <dialog id="dlg-apercu" aria-label="Aperçu du document">
     <button type="button" class="dlg-fermer" onclick="this.closest('dialog').close()" aria-label="Fermer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     <div class="apercu-tete"><strong id="apercu-titre"></strong><a id="apercu-dl" href="#"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Télécharger</a></div>
-    <div class="apercu-corps" id="apercu-corps"></div>
+    <div class="apercu-corps garder-couleurs" id="apercu-corps"></div>
 </dialog>
 
 @endsection

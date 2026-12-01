@@ -38,8 +38,8 @@
 dialog.dlg{border:none;border-radius:14px;padding:22px;width:520px;max-width:95vw;box-shadow:0 8px 30px rgba(0,0,0,.18)}
 dialog.dlg::backdrop{background:rgba(22,56,92,.35)}
 .parts{max-height:220px;overflow-y:auto;border:1px solid var(--bord);border-radius:8px;padding:6px 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
-.parts label{display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;text-transform:none;font-weight:400;color:#1e293b;margin:0;padding:3px 0}
-.parts input{width:auto}
+.parts label,.champ .parts label{display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;text-transform:none;font-weight:400;color:#1e293b;margin:0;padding:3px 0}
+.parts input,.champ .parts input{width:auto;margin:0}
 .jours-choix{display:flex;gap:6px;flex-wrap:wrap}
 .jours-choix label{display:flex;align-items:center;gap:5px;border:1px solid var(--bord);border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer;text-transform:none;font-weight:500;color:#1e293b;margin:0}
 .jours-choix input{width:auto}

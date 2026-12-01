@@ -34,8 +34,8 @@ dialog.dlg{border:none;border-radius:14px;padding:22px;width:620px;max-width:95v
 dialog.dlg::backdrop{background:rgba(22,56,92,.35)}
 .grille2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .parts{max-height:240px;overflow-y:auto;border:1px solid var(--bord);border-radius:8px;padding:6px 10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
-.parts label{display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;text-transform:none;font-weight:400;color:#1e293b;margin:0;padding:3px 0}
-.parts input{width:auto}
+.parts label,.champ .parts label{display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;text-transform:none;font-weight:400;color:#1e293b;margin:0;padding:3px 0}
+.parts input,.champ .parts input{width:auto;margin:0}
 </style>
 @endpush
 

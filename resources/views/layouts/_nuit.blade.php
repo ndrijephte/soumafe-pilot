@@ -29,7 +29,7 @@ html.nuit .bt-nuit .lune{display:none}
     html.nuit img,html.nuit video,html.nuit canvas,html.nuit iframe,html.nuit embed,html.nuit object,
     html.nuit .avatar,html.nuit .garder-couleurs,
     html.nuit [style*="background-image"]{filter:invert(1) hue-rotate(180deg) contrast(1.25)}
-    html.nuit .avatar img,html.nuit .garder-couleurs img,html.nuit .garder-couleurs canvas{filter:none}
+    html.nuit .avatar img,html.nuit .garder-couleurs img,html.nuit .garder-couleurs canvas,html.nuit .garder-couleurs iframe{filter:none}
     /*
      * Barre latérale : inversée avec le reste de la page, pour avoir exactement la même teinte que le fond.
      * Ses couleurs sont donc écrites « en clair » (comme une barre claire) : l'inversion les rend sombres.
@@ -81,6 +81,8 @@ html.nuit .bt-nuit .lune{display:none}
 (function(){
     var CHAMPS = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),select,textarea';
     var BOUTONS = 'button,a,input[type=submit],input[type=button],input[type=reset],[role=button],label[class*=btn]';
+    // étiquettes et pastilles (dates, statuts…) : même traitement que les boutons quand elles sont pleines
+    var ETIQUETTES = 'span,strong,b,small,em,mark,time';
     var EXCLUS = 'aside,.garder-couleurs,.avatar,[data-nuit-ignorer]'; // la barre latérale a ses propres couleurs de nuit
     function rgba(c){ var m = c && c.match(/[\d.]+/g); return m ? [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]] : [0, 0, 0, 0]; }
     function lum(c){ return [c[0], c[1], c[2]].map(function(v){ v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce(function(a, v, i){ return a + v * [.2126, .7152, .0722][i]; }, 0); }
@@ -92,8 +94,10 @@ html.nuit .bt-nuit .lune{display:none}
         el.classList.add(libre ? 'nf-libre' : 'nf');
     }
     function bouton(el){
-        if (el.closest(EXCLUS)) { el.classList.remove('nb-plein'); return; }
+        // jamais deux ré-inversions imbriquées (elles s'annuleraient)
+        if (el.closest(EXCLUS) || (el.parentElement && el.parentElement.closest('.nb-plein,.nf,.nf-libre'))) { el.classList.remove('nb-plein'); return; }
         var st = getComputedStyle(el), f = rgba(st.backgroundColor), t = rgba(st.color);
+        if (f[3] <= .6) { el.classList.remove('nb-plein'); return; }
         var plein = f[3] > .6 && lum(f) > .035 && lum(f) < .3 && sat(f) > .2 && lum(t) > .5;
         el.classList.toggle('nb-plein', plein);
     }
@@ -103,16 +107,22 @@ html.nuit .bt-nuit .lune{display:none}
         if (racine.matches && racine.matches(BOUTONS)) bouton(racine);
         racine.querySelectorAll(CHAMPS).forEach(champ);
         racine.querySelectorAll(BOUTONS).forEach(bouton);
+        racine.querySelectorAll(ETIQUETTES).forEach(etiquette);
+    }
+    // petite étiquette pleine (pas un bloc de mise en page)
+    function etiquette(el){
+        if (el.offsetWidth > 320 || el.offsetHeight > 48) return;
+        bouton(el);
     }
     var file = new Set(), prevu = false;
     function plus_tard(el){ file.add(el); if (!prevu) { prevu = true; requestAnimationFrame(function(){ prevu = false; var l = Array.from(file); file.clear(); l.forEach(function(e){ if (e.isConnected) parcourir(e); }); }); } }
-    window.nuitRemarquer = function(){ document.querySelectorAll(BOUTONS).forEach(bouton); };
+    window.nuitRemarquer = function(){ document.querySelectorAll(BOUTONS).forEach(bouton); document.querySelectorAll(ETIQUETTES).forEach(etiquette); };
     function demarrer(){
         parcourir(document.body);
         new MutationObserver(function(ms){
             ms.forEach(function(m){
                 if (m.type === 'childList') m.addedNodes.forEach(function(n){ if (n.nodeType === 1) plus_tard(n); });
-                else if (m.target.matches && m.target.matches(BOUTONS)) plus_tard(m.target); // onglet ou pastille devenu actif
+                else if (m.target.matches && m.target.matches(BOUTONS + ',' + ETIQUETTES)) plus_tard(m.target); // onglet ou pastille devenu actif
             });
         }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
     }

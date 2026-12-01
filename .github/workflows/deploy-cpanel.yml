@@ -78,10 +78,16 @@ jobs:
           set ftp:ssl-allow yes
           set net:max-retries 3
           set net:timeout 20
+          # --delete efface sur le serveur ce qui n'est pas dans le dépôt : tout ce qui est produit
+          # sur le serveur (fichiers déposés, lien public/storage, dépôt git) DOIT être exclu.
           mirror --reverse --delete --verbose \
             --parallel=10 \
             --exclude-glob .env \
             --exclude-glob '.env.*' \
+            --exclude-glob '.git' \
+            --exclude-glob '.git/**' \
+            --exclude-glob 'storage/app/**' \
+            --exclude-glob 'public/storage' \
             --exclude-glob 'storage/app/public/**' \
             --exclude-glob 'storage/framework/cache/data/**' \
             --exclude-glob 'storage/framework/sessions/**' \
@@ -90,6 +96,8 @@ jobs:
             ./ "$FTP_SERVER_DIR"
           # Les dossiers vides ne sont pas recréés par le miroir lorsque leur
           # contenu est exclu. Laravel en a besoin pour les vues et les caches.
+          mkdir -pf "$FTP_SERVER_DIR/storage/app/private"
+          mkdir -pf "$FTP_SERVER_DIR/storage/app/public"
           mkdir -pf "$FTP_SERVER_DIR/storage/framework/cache/data"
           mkdir -pf "$FTP_SERVER_DIR/storage/framework/sessions"
           mkdir -pf "$FTP_SERVER_DIR/storage/framework/views"

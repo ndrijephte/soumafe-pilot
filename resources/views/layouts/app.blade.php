@@ -349,6 +349,8 @@ function demanderMotifSuppression(form,label){
 }
 </script>
 <script>window.ERREURS_CHAMPS = @json($errors->getMessages());</script>
+{{-- Formulaires rendus hors de la page : leurs champs, placés ailleurs, s'y rattachent par l'attribut form="…" (jamais de formulaire imbriqué) --}}
+@stack('hors-formulaire')
 @stack('scripts')
 @include('layouts._boutons')
 @include('layouts._formulaires')

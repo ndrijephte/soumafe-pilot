@@ -43,19 +43,24 @@
     @if($peutN && !$us->estFinie())
     <details>
         <summary title="Indiquer le niveau d'exécution de la story">Déclarer</summary>
-        <form method="POST" action="{{ route('user-stories.avancement', $us) }}" class="pop">@csrf @method('PATCH')
+        {{-- Le formulaire lui-même est rendu en fin de page : ce bloc peut se trouver dans un autre formulaire (Review), qu'il ne doit pas casser --}}
+        @php $fNiv = 'f-niv-' . $us->id . '-' . \Illuminate\Support\Str::random(6); @endphp
+        @push('hors-formulaire')
+        <form id="{{ $fNiv }}" method="POST" action="{{ route('user-stories.avancement', $us) }}" hidden>@csrf @method('PATCH')</form>
+        @endpush
+        <div class="pop">
             <label>Niveau d'exécution - {{ $us->numero }}</label>
             <div class="pas">
                 @foreach(range(0, 100, 10) as $p)
-                <label><input type="radio" name="avancement" value="{{ $p }}" @checked($us->avancement === $p || ($us->avancement === null && $p === (int) (round($pctN / 10) * 10)))><span>{{ $p }}</span></label>
+                <label><input type="radio" form="{{ $fNiv }}" name="avancement" value="{{ $p }}" @checked($us->avancement === $p || ($us->avancement === null && $p === (int) (round($pctN / 10) * 10)))><span>{{ $p }}</span></label>
                 @endforeach
             </div>
-            <input type="text" name="avancement_note" maxlength="500" value="{{ $us->avancement_note }}" placeholder="Note (facultative) : reste à faire, difficulté…">
+            <input type="text" form="{{ $fNiv }}" name="avancement_note" maxlength="500" value="{{ $us->avancement_note }}" placeholder="Note (facultative) : reste à faire, difficulté…">
             <div class="act">
-                @if($us->avancement !== null)<button type="submit" name="avancement" value="" class="raz" title="Revenir au calcul à partir des tâches">Revenir au calcul</button>@else<span></span>@endif
-                <button class="ok">Enregistrer</button>
+                @if($us->avancement !== null)<button type="submit" form="{{ $fNiv }}" name="avancement" value="" class="raz" title="Revenir au calcul à partir des tâches">Revenir au calcul</button>@else<span></span>@endif
+                <button type="submit" form="{{ $fNiv }}" class="ok">Enregistrer</button>
             </div>
-        </form>
+        </div>
     </details>
     @endif
 </span>

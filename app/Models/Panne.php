@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Panne extends Model
 {
+    use \App\Models\Concerns\Localisable;
+
     protected $fillable = [
         'vehicule_id', 'date_declaration', 'description', 'urgence',
         'diagnostic', 'decision', 'date_debut_intervention', 'date_cloture',

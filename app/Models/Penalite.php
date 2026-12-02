@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
 
 class Penalite extends Model
 {
+    use \App\Models\Concerns\Localisable;
+
     protected $fillable = [
         'vehicule_id', 'date_infraction', 'type', 'chauffeur', 'lieu',
         'description', 'montant', 'montant_paye', 'statut', 'date_paiement', 'observations',

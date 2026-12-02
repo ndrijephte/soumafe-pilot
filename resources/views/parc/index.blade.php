@@ -600,15 +600,9 @@ $estChargeOps = auth()->user()->estAdmin();
 $marques = $vehicules->pluck('marque')->filter()->unique()->sort()->values()->toArray();
 $marquesSugg = array_unique(array_merge($marques, ['Toyota', 'Hyundai', 'Kia', 'Renault', 'Peugeot', 'Suzuki', 'Nissan', 'Mitsubishi']));
 sort($marquesSugg);
-
-$lieuxSugg = ['Abidjan', 'Yamoussoukro', 'Bouaké', 'San Pedro', 'Daloa', 'Korhogo'];
-if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
-    $lieuxExist = \App\Models\Penalite::distinct()->pluck('lieu')->filter()->toArray();
-    $lieuxSugg = array_values(array_unique(array_merge($lieuxExist, $lieuxSugg)));
-    sort($lieuxSugg);
-}
 @endphp
 
+@include('parc._lieu_js')
 <datalist id="dl-marques">@foreach($marquesSugg as $m)<option value="{{ $m }}">@endforeach</datalist>
 
 <div class="{{ $estDG ? 'dg-mode' : '' }}">
@@ -683,6 +677,7 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
     <button class="tab-btn" data-onglet="chauffeurs" onclick="changerOnglet('chauffeurs')">{!! $icUser !!} Chauffeurs <span class="pill p-cours">{{ $chauffeurs->count() }}</span></button>
     <button class="tab-btn" data-onglet="maint" onclick="changerOnglet('maint')">{!! $icCalCheck !!} Maintenance @if($kpi['echeances_retard']>0)<span class="pill p-ko">{{ $kpi['echeances_retard'] }}</span>@endif</button>
     <button class="tab-btn" data-onglet="pannes" onclick="changerOnglet('pannes')">{!! $icWrench !!} Pannes @if($kpi['pannes_ouvertes']>0)<span class="pill p-ko">{{ $kpi['pannes_ouvertes'] }}</span>@endif</button>
+    <button class="tab-btn" data-onglet="carte" onclick="changerOnglet('carte')" title="Pannes, maintenances et pénalités sur la carte"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg> Carte</button>
     </div>
     <div class="sous-onglets tab-bar" data-espace="finances">
     <button class="tab-btn" data-onglet="recettes" onclick="changerOnglet('recettes')">{!! $icWallet !!} Recettes</button>
@@ -762,6 +757,10 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
 </div>
 
 {{-- ==================== TAB PANNES ==================== --}}
+<div class="tab-panel" id="tab-carte">
+    @include('parc._carte')
+</div>
+
 <div class="tab-panel" id="tab-pannes">
     <div class="apx-zone" id="apx-pannes" data-apx-zone hidden>
         <div class="apx-zone-tete"><span>Aperçu</span><button type="button" onclick="fermerApercu(this)" aria-label="Fermer l'aperçu">&times;</button></div>
@@ -1784,7 +1783,8 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
         </div>
     </div>
     <div><label>Description <span class="req">*</span></label><textarea name="description" id="p-desc" required rows="3" placeholder="Décrivez le problème constaté"></textarea></div>
-    @include('parc._pieces', ['type' => 'panne', 'defaut' => 'photo', 'photoRequise' => true])
+    @include('parc._lieu', ['mode' => 'declaration'])
+    @include('parc._pieces', ['type' => 'panne', 'defaut' => 'photo'])
     <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
         <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
         <button class="btn">Déclarer</button>
@@ -1806,6 +1806,7 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
         <strong id="s-info-vehic"></strong> - <span id="s-info-date"></span><br>
         <span id="s-info-desc" style="color:var(--gris)"></span>
     </div>
+    @include('parc._lieu', ['mode' => 'confirmation'])
     <div class="dlg-section">Diagnostic & Intervention</div>
     <div><label>Diagnostic</label><textarea name="diagnostic" id="s-diag" rows="2" placeholder="Résultat du diagnostic"></textarea></div>
     <div class="form-row3">
@@ -1974,6 +1975,7 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
         <div><label>Prochaine échéance</label><input type="date" name="prochaine_echeance" id="m-pe" onchange="this._manuallySet=true" onfocus="this._manuallySet=true"><small style="color:var(--gris);font-size:11px">Calculee automatiquement selon le type</small></div>
     </div>
     <div><label>Observations</label><textarea name="observations" id="m-obs" rows="2"></textarea></div>
+    @include('parc._lieu', ['mode' => 'declaration'])
     @include('parc._pieces', ['type' => 'maintenance', 'defaut' => 'devis'])
     <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
         <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
@@ -1992,6 +1994,7 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
         <strong id="rm-info-vehic"></strong> - <span id="rm-info-type"></span><br>
         <span id="rm-info-echeance" style="color:var(--gris)"></span>
     </div>
+    @include('parc._lieu', ['mode' => 'confirmation'])
     <div class="dlg-section">Réalisation</div>
     <div class="form-row3">
         <div><label>Date réalisation <span class="req">*</span></label><input type="date" name="date_realisation" id="rm-date" value="{{ date('Y-m-d') }}" required onchange="calcProchaineEcheanceRealisation(document.getElementById('rm-type-code').value, this.value)"></div>
@@ -2076,15 +2079,10 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
                 <option value="">— Chauffeur —</option>
             </select>
         </div>
-        <div><label>Lieu <span class="req">*</span></label>
-            <select name="lieu" id="pe-lieu" required data-modalite="lieu" data-modalite-nom="un autre lieu">
-                <option value="">— Lieu —</option>
-                @foreach($lieuxSugg as $l)<option value="{{ $l }}">{{ $l }}</option>@endforeach
-            </select>
-        </div>
         <div><label>Montant (FCFA) <span class="req">*</span></label><input type="number" name="montant" id="pe-mont" min="0" required></div>
     </div>
     <div><label>Description <span class="req">*</span></label><textarea name="description" id="pe-desc" rows="2" placeholder="Décrivez l'infraction" required></textarea></div>
+    @include('parc._lieu', ['mode' => 'declaration', 'requis' => true])
     <div><label>Observations</label><textarea name="observations" id="pe-obs" rows="2" placeholder="Observations complémentaires"></textarea></div>
     <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
         <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
@@ -2110,7 +2108,8 @@ if (\Illuminate\Support\Facades\Schema::hasTable('penalites')) {
         <span style="color:var(--gris)" id="sp-info-desc"></span><br>
         Montant : <strong id="sp-info-mont"></strong> FCFA
     </div>
-    <div class="dlg-section" style="margin-top:0">Règlement</div>
+    @include('parc._lieu', ['mode' => 'confirmation', 'requis' => true])
+    <div class="dlg-section">Règlement</div>
     <div class="form-row3">
         <div><label>Statut <span class="req">*</span></label>
             <select data-pastilles name="statut" id="sp-statut" required>
@@ -2736,6 +2735,7 @@ foreach($pannes as $_p) {
         'date_cloture' => $_p->date_cloture ? $_p->date_cloture->format('Y-m-d') : '',
         'cout_reel' => $_p->cout_reel,
         'statut' => $_p->statut,
+        'loc' => $_p->relationLoaded('localisation') ? $_p->localisation?->pourFormulaire() : null,
         'lignes' => $_p->lignes->map(fn($l) => [
             'id' => $l->id, 'designation' => $l->designation,
             'quantite' => $l->quantite, 'prix_unitaire' => $l->prix_unitaire,
@@ -2795,6 +2795,7 @@ foreach($maintenances as $_m) {
         'prestataire' => $_m->prestataire,
         'vehicule_label' => $_m->vehicule->immatriculation ?? '?',
         'type_label' => $_m->typeLabel(),
+        'loc' => $_m->relationLoaded('localisation') ? $_m->localisation?->pourFormulaire() : null,
     ];
 }
 $_peData = [];
@@ -2810,6 +2811,7 @@ foreach($penalites as $_pe) {
         'statut' => $_pe->statut,
         'date_paiement' => $_pe->date_paiement ? $_pe->date_paiement->format('Y-m-d') : '',
         'observations' => $_pe->observations,
+        'loc' => $_pe->relationLoaded('localisation') ? $_pe->localisation?->pourFormulaire() : null,
     ];
 }
 $_chData = [];
@@ -2855,7 +2857,7 @@ function choisirExercice(sel){
     if(sel.value==='tous'){ f.du.value=''; f.au.value=''; }
     changerExercice();
 }
-var ESPACES={flotte:['vehicules','chauffeurs','maint','pannes'],finances:['recettes','recouv','penal','depenses','emprunts','prets','ressources']};
+var ESPACES={flotte:['vehicules','chauffeurs','maint','pannes','carte'],finances:['recettes','recouv','penal','depenses','emprunts','prets','ressources']};
 function espaceDe(nom){ for(var e in ESPACES){ if(ESPACES[e].indexOf(nom)>=0) return e; } return 'accueil'; }
 function changerOnglet(nom){
     if(!document.getElementById('tab-'+nom)) nom='accueil';
@@ -2872,6 +2874,7 @@ function changerOnglet(nom){
     var u=new URL(location.href); if(nom==='accueil') u.searchParams.delete('tab'); else u.searchParams.set('tab', nom);
     history.replaceState(null, '', u);
     var ex=document.getElementById('ex-tab'); if(ex) ex.value = nom==='accueil' ? '' : nom;
+    if(nom==='carte' && window.CarteParc) CarteParc.afficher();
 }
 /* Ouvre un espace sur son dernier sous-onglet consulté */
 function ouvrirEspace(esp){
@@ -3006,6 +3009,7 @@ function editPanne(id){
     document.getElementById('p-cout').value=d.cout_reel||'';
     document.getElementById('p-ddi').value=d.date_debut_intervention||'';
     document.getElementById('p-dcl').value=d.date_cloture||'';
+    Lieu.remplir('dlg-panne', d.loc);
     document.getElementById('dlg-panne').showModal();
 }
 function statuerPanne(id){
@@ -3041,6 +3045,7 @@ function statuerPanne(id){
         }
         recalcTotalLignes();
     }
+    Lieu.remplir('dlg-statuer', d.loc);
     document.getElementById('dlg-statuer').showModal();
 }
 
@@ -3773,6 +3778,7 @@ function editMaint(id){
     document.getElementById('m-dr').value=d.derniere_realisation||'';
     var pe=document.getElementById('m-pe');pe.value=d.prochaine_echeance||'';pe._manuallySet=!!d.prochaine_echeance;
     document.getElementById('m-obs').value=d.observations||'';
+    Lieu.remplir('dlg-maint', d.loc);
     document.getElementById('dlg-maint').showModal();
 }
 
@@ -3792,6 +3798,7 @@ function realiserMaint(id){
     document.getElementById('rm-obs').value='';
     // Auto-suggérer prochaine échéance depuis date_realisation + intervalle du type
     calcProchaineEcheanceRealisation(d.type_echeance, today);
+    Lieu.remplir('dlg-realiser-maint', d.loc);
     document.getElementById('dlg-realiser-maint').showModal();
 }
 
@@ -3823,7 +3830,7 @@ function editPenal(id){
     majChauffeurs(d.vehicule_id,'pe-chauff',d.chauffeur||'');
     document.getElementById('pe-date').value=d.date_infraction;
     document.getElementById('pe-type').value=d.type;
-    document.getElementById('pe-lieu').value=d.lieu||'';
+    Lieu.remplir('dlg-penal', d.loc || (d.lieu ? {commune: d.lieu} : null));
     document.getElementById('pe-desc').value=d.description||'';
     document.getElementById('pe-mont').value=d.montant;
     document.getElementById('pe-statut').value=d.statut||'non_payee';
@@ -3852,6 +3859,7 @@ function statuerPenal(id){
     document.getElementById('sp-statut').value=d.statut;
     document.getElementById('sp-dpay').value=d.date_paiement||'';
     document.getElementById('sp-obs').value=d.observations||'';
+    Lieu.remplir('dlg-statuer-penal', d.loc || (d.lieu ? {commune: d.lieu} : null));
     document.getElementById('dlg-statuer-penal').showModal();
 }
 
@@ -4129,6 +4137,7 @@ document.querySelectorAll('dialog').forEach(function(dlg){
     dlg.addEventListener('close',function(){
         var form=dlg.querySelector('form');
         if(form){form.reset();var m=dlg.querySelector('[id$="-method"]');if(m)m.innerHTML='';}
+        if(window.Lieu && dlg.querySelector('.lieu')) Lieu.remplir(dlg.id, null);
         var titles={'dlg-vehicule':'{!! $icCar !!} Nouveau véhicule','dlg-panne':'{!! $icWrench !!} Déclarer une panne','dlg-recette':'{!! $icWallet !!} Nouvelle recette','dlg-maint':'{!! $icCalCheck !!} Nouvelle échéance','dlg-penal':'{!! $icAlert !!} Déclarer une pénalité','dlg-chauffeur':'{!! $icUser !!} Nouveau chauffeur','dlg-depense':'{!! $icDepense !!} Nouvelle dépense'};
         var t=titles[dlg.id];if(t){var h=dlg.querySelector('h3[id]');if(h)h.innerHTML=t;}
         if(dlg.id==='dlg-vehicule'){if(form)form.action='{{ route("parc.vehicules.store") }}';document.getElementById('v-chauffeurs-list').innerHTML='';chauffRowIdx=0;}

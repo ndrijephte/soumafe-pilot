@@ -51,17 +51,18 @@ class ParcController extends Controller
         }
         $borne = fn($q, string $col) => $exDebut ? $q->whereBetween($col, [$exDebut, $exFin]) : $q;
 
-        $pannes = $borne(Panne::with(['vehicule', 'emprunt', 'lignes']), 'date_declaration')->orderByDesc('date_declaration')->get();
+        $avecLieu = Schema::hasTable('localisations_parc') ? ['localisation.declarant', 'localisation.confirmateur'] : [];
+        $pannes = $borne(Panne::with(['vehicule', 'emprunt', 'lignes', ...$avecLieu]), 'date_declaration')->orderByDesc('date_declaration')->get();
         $recettes = $borne(RecetteVehicule::with('vehicule'), 'date')->orderByDesc('date')->limit(2000)->get();
         // Maintenance : les échéances planifiées sont toujours affichées (c'est le plan à suivre) ;
         // les maintenances réalisées le sont dans l'exercice de leur date de réalisation
-        $maintenances = MaintenancePreventive::with(['vehicule', 'lignes'])
+        $maintenances = MaintenancePreventive::with(['vehicule', 'lignes', ...$avecLieu])
             ->when($exDebut, fn($q) => $q->where(fn($w) => $w
                 ->where(fn($s) => $s->whereNull('statut')->orWhere('statut', '!=', 'realisee'))
                 ->orWhere(fn($a) => $a->where('statut', 'realisee')->whereBetween('date_realisation', [$exDebut, $exFin]))))
             ->orderByRaw("CASE WHEN statut = 'realisee' THEN 1 ELSE 0 END")->orderBy('prochaine_echeance')->orderByDesc('date_realisation')->get();
         $echeancier = $this->echeancierMaintenance($vehicules);
-        $penalites = $borne(Penalite::with(['vehicule', 'paiements']), 'date_infraction')->orderByDesc('date_infraction')->get();
+        $penalites = $borne(Penalite::with(['vehicule', 'paiements', ...$avecLieu]), 'date_infraction')->orderByDesc('date_infraction')->get();
 
         $kpi = $this->calculerKpi($vehicules, $exDebut, $exFin);
         $typesPenalite = TypeParc::penalites();
@@ -114,8 +115,12 @@ class ParcController extends Controller
         // Accueil « Aujourd'hui » : ce qui attend une action, quelle que soit la période affichée
         $accueil = $this->accueil();
 
+        // Carte : lieux des pannes, maintenances et pénalités de la période ; communes proposées dans les formulaires
+        $communes = \App\Models\CommuneParc::actives();
+        $carte = $avecLieu ? \App\Services\CarteParc::donnees($pannes, $maintenances, $penalites) : ['points' => [], 'sansLieu' => []];
+
         return view('parc.index', compact(
-            'docsResume', 'docsARenouveler', 'accueil',
+            'docsResume', 'docsARenouveler', 'accueil', 'communes', 'carte',
             'vehicules', 'chauffeurs', 'collaborateurs', 'pannes', 'recettes',
             'maintenances', 'penalites', 'kpi', 'typesPenalite', 'typesMaintenance',
             'motifsAbsence', 'dateJour', 'grilleJour', 'alertesManquants', 'recouvrements',
@@ -441,8 +446,9 @@ class ParcController extends Controller
     public function storePanne(Request $r)
     {
         $this->autoriser($r);
+        $r->validate(\App\Services\LocalisationOperations::regles(), \App\Services\LocalisationOperations::messages());
+        // Déclaration : la photo reste facultative (elle dépend de ce que le chauffeur peut fournir)
         \App\Services\PiecesJointes::valider($r, 'panne');
-        \App\Services\PiecesJointes::exigerPhoto($r, 'panne', null, 'Ajoutez au moins une photo de la panne.');
         $data = $r->validate([
             'vehicule_id' => 'required|exists:vehicules,id',
             'date_declaration' => 'nullable|date',
@@ -481,14 +487,19 @@ class ParcController extends Controller
         AuditLog::log('creation', 'panne', $p->vehicule?->immatriculation,
             'Urgence ' . $p->urgence . ' : ' . mb_strimwidth((string) $p->description, 0, 160, '…') . ($p->cout_reel ? ' ; coût : ' . AuditLog::f($p->cout_reel) : ''));
         $nPj = \App\Services\PiecesJointes::deposer($r, 'panne', $p, 'photo');
+        \App\Services\LocalisationOperations::enregistrer($p, $r);
         return redirect()->route('parc.index', ['tab' => 'pannes'])->with('succes', 'Panne enregistrée.' . \App\Services\PiecesJointes::mention($nPj));
     }
 
     public function updatePanne(Request $r, Panne $panne)
     {
         $this->autoriser($r);
+        $r->validate(\App\Services\LocalisationOperations::regles(), \App\Services\LocalisationOperations::messages());
         \App\Services\PiecesJointes::valider($r, 'panne');
-        \App\Services\PiecesJointes::exigerPhoto($r, 'panne', $panne, 'Cette panne n\'a encore aucune photo : ajoutez-en au moins une.');
+        // La photo n'est exigée qu'au moment de statuer (gestionnaire du parc), pas à la déclaration
+        if ($r->input('loc.etape') === 'confirmation') {
+            \App\Services\PiecesJointes::exigerPhoto($r, 'panne', $panne, 'Cette panne n\'a encore aucune photo : ajoutez-en au moins une.');
+        }
         $data = $r->validate([
             'vehicule_id' => 'required|exists:vehicules,id',
             'date_declaration' => 'nullable|date',
@@ -545,6 +556,7 @@ class ParcController extends Controller
 
         AuditLog::log('modification', 'panne', $panne->vehicule?->immatriculation, $ecarts);
         $nPj = \App\Services\PiecesJointes::deposer($r, 'panne', $panne, 'facture');
+        \App\Services\LocalisationOperations::enregistrer($panne, $r);
         return redirect()->route('parc.index', ['tab' => 'pannes'])->with('succes', 'Panne mise à jour.' . \App\Services\PiecesJointes::mention($nPj));
     }
 
@@ -1143,6 +1155,7 @@ class ParcController extends Controller
     public function storeMaintenance(Request $r)
     {
         $this->autoriser($r);
+        $r->validate(\App\Services\LocalisationOperations::regles(), \App\Services\LocalisationOperations::messages());
         \App\Services\PiecesJointes::valider($r, 'maintenance');
         $r->validate([
             'vehicule_id' => 'required|exists:vehicules,id',
@@ -1168,12 +1181,14 @@ class ParcController extends Controller
             'Prochaine échéance : ' . ($m->prochaine_echeance ? \Carbon\Carbon::parse($m->prochaine_echeance)->format('d/m/Y') : '—'));
 
         $nPj = \App\Services\PiecesJointes::deposer($r, 'maintenance', $m, 'devis');
+        \App\Services\LocalisationOperations::enregistrer($m, $r);
         return redirect()->route('parc.index', ['tab' => 'maint'])->with('succes', 'Échéance ajoutée.' . \App\Services\PiecesJointes::mention($nPj));
     }
 
     public function updateMaintenance(Request $r, MaintenancePreventive $maintenance)
     {
         $this->autoriser($r);
+        $r->validate(\App\Services\LocalisationOperations::regles(), \App\Services\LocalisationOperations::messages());
         \App\Services\PiecesJointes::valider($r, 'maintenance');
         $r->validate([
             'vehicule_id' => 'required|exists:vehicules,id',
@@ -1193,12 +1208,14 @@ class ParcController extends Controller
         AuditLog::log('modification', 'maintenance', $maintenance->typeLabel() . ' — ' . ($maintenance->vehicule?->immatriculation ?? ''), $ecarts);
 
         $nPj = \App\Services\PiecesJointes::deposer($r, 'maintenance', $maintenance, 'facture');
+        \App\Services\LocalisationOperations::enregistrer($maintenance, $r);
         return redirect()->route('parc.index', ['tab' => 'maint'])->with('succes', 'Échéance mise à jour.' . \App\Services\PiecesJointes::mention($nPj));
     }
 
     public function realiserMaintenance(Request $r, MaintenancePreventive $maintenance)
     {
         $this->autoriser($r);
+        $r->validate(\App\Services\LocalisationOperations::regles(), \App\Services\LocalisationOperations::messages());
         \App\Services\PiecesJointes::valider($r, 'maintenance');
         \App\Services\PiecesJointes::exigerPhoto($r, 'maintenance', $maintenance, 'Ajoutez au moins une photo de l\'entretien réalisé.');
         $r->validate([
@@ -1302,6 +1319,7 @@ class ParcController extends Controller
         }
 
         $nPj = \App\Services\PiecesJointes::deposer($r, 'maintenance', $maintenance, 'facture');
+        \App\Services\LocalisationOperations::enregistrer($maintenance, $r);
         return redirect()->route('parc.index', ['tab' => 'maint'])->with('succes', $msg . \App\Services\PiecesJointes::mention($nPj));
     }
 
@@ -1320,6 +1338,9 @@ class ParcController extends Controller
     public function storePenalite(Request $r)
     {
         $this->autoriser($r);
+        // Le lieu de l'infraction est la commune indiquée dans le bloc « Où ? »
+        if ($r->filled('loc.commune')) $r->merge(['lieu' => trim($r->input('loc.commune'))]);
+        $r->validate(\App\Services\LocalisationOperations::regles(true), \App\Services\LocalisationOperations::messages());
         $r->validate([
             'vehicule_id' => 'required|exists:vehicules,id',
             'date_infraction' => 'required|date',
@@ -1371,12 +1392,16 @@ class ParcController extends Controller
         }
 
         AuditLog::log('creation', 'penalite', $this->ciblePenalite($p), $this->libType('penalite', $p->type) . ' : ' . AuditLog::f($p->montant) . ($p->lieu ? " ({$p->lieu})" : ''));
+        \App\Services\LocalisationOperations::enregistrer($p, $r);
         return redirect()->route('parc.index', ['tab' => 'penal'])->with('succes', 'Pénalité enregistrée.');
     }
 
     public function updatePenalite(Request $r, Penalite $penalite)
     {
         $this->autoriser($r);
+        // Le lieu de l'infraction est la commune indiquée dans le bloc « Où ? »
+        if ($r->filled('loc.commune')) $r->merge(['lieu' => trim($r->input('loc.commune'))]);
+        $r->validate(\App\Services\LocalisationOperations::regles(true), \App\Services\LocalisationOperations::messages());
         $r->validate([
             'vehicule_id' => 'required|exists:vehicules,id',
             'date_infraction' => 'required|date',
@@ -1396,6 +1421,7 @@ class ParcController extends Controller
         ]));
         AuditLog::log('modification', 'penalite', $this->ciblePenalite($penalite), AuditLog::ecarts($penalite));
 
+        \App\Services\LocalisationOperations::enregistrer($penalite, $r);
         return redirect()->route('parc.index', ['tab' => 'penal'])->with('succes', 'Pénalité mise à jour.');
     }
 
@@ -2127,6 +2153,17 @@ class ParcController extends Controller
         $t = TypeParc::ajouter($v['categorie'], $v['libelle'], $v['intervalle_jours'] ?? null);
         AuditLog::log('creation', 'parametre_parc', TypeParc::LISTES[$t->categorie][0], $t->libelle . ' (ajouté depuis un formulaire)');
         return response()->json($t->only(['code', 'libelle', 'intervalle_jours']));
+    }
+
+    /** Commune absente de la liste, saisie depuis un formulaire : elle rejoint le référentiel de la carte. Réponse {code, libelle}. */
+    public function ajouterCommune(Request $r)
+    {
+        $this->autoriser($r);
+        abort_if($r->user()->aRole('direction'), 403, 'La direction consulte le parc sans le modifier.');
+        $v = $r->validate(['libelle' => 'required|string|min:2|max:100'], [], ['libelle' => 'commune']);
+        $c = \App\Models\CommuneParc::ajouter($v['libelle']);
+        if ($c->wasRecentlyCreated) AuditLog::log('creation', 'parametre_parc', 'Communes', $c->nom . ' (ajoutée depuis un formulaire)');
+        return response()->json(['code' => $c->nom, 'libelle' => $c->nom]);
     }
 
     /**

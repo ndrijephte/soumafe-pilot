@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MaintenancePreventive extends Model
 {
+    use \App\Models\Concerns\Localisable;
+
     protected $table = 'maintenances_preventives';
 
     protected $fillable = [

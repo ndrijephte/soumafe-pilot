@@ -113,6 +113,7 @@ final class JournalActivite
         'avancement_user_story' => 'Avancement de user story', 'statut_user_story' => 'Statut de user story',
         'modification_user_story' => 'User story modifiée', 'suppression_user_story' => 'User story supprimée',
         'deleguer_suivi_observation' => 'Suivi délégué', 'synchro_rapport' => 'Rapport synchronisé', 'jointure' => 'Fichier joint',
+        'localisation' => 'Lieu indiqué', 'confirmation_lieu' => 'Lieu confirmé sur place',
     ];
 
     /** Modules du journal rattachés à un domaine (ex. « parc »). */

@@ -226,6 +226,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/parc/recouvrements/{recouvrement}/versement', [ParcController::class, 'storeVersement'])->name('parc.recouvrements.versement');
     Route::patch('/parc/recouvrements/{recouvrement}/annuler', [ParcController::class, 'annulerRecouvrement'])->name('parc.recouvrements.annuler');
     Route::post('/parc/modalites', [ParcController::class, 'ajouterModalite'])->name('parc.modalites.store');
+    Route::post('/parc/communes', [ParcController::class, 'ajouterCommune'])->name('parc.communes.store');
     Route::post('/parametres/modalites', [\App\Http\Controllers\ModaliteController::class, 'store'])->name('modalites.store');
 
     // Centre de ressources documentaires

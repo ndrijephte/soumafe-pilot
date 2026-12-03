@@ -227,6 +227,8 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/parc/recouvrements/{recouvrement}/annuler', [ParcController::class, 'annulerRecouvrement'])->name('parc.recouvrements.annuler');
     Route::post('/parc/modalites', [ParcController::class, 'ajouterModalite'])->name('parc.modalites.store');
     Route::post('/parc/communes', [ParcController::class, 'ajouterCommune'])->name('parc.communes.store');
+    // Bibliothèque de carte servie par l'application (voir BibliothequeCarteController)
+    Route::get('/parc/carte-bibliotheque/{fichier}', \App\Http\Controllers\BibliothequeCarteController::class)->whereIn('fichier', ['script', 'style'])->name('parc.carte.bibliotheque');
     Route::post('/parametres/modalites', [\App\Http\Controllers\ModaliteController::class, 'store'])->name('modalites.store');
 
     // Centre de ressources documentaires

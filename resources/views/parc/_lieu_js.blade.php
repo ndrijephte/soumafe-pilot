@@ -1,6 +1,6 @@
 {{-- Leaflet (servi par l'application) et outils du bloc « Où ? » — inclus une fois dans la page du parc --}}
 @push('styles')
-<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
+<link rel="stylesheet" href="{{ parse_url(asset('lib/leaflet/leaflet.css'), PHP_URL_PATH) }}?v=1.9.4">
 <style>
 .lieu .lieu-fac{font-weight:400;color:var(--gris);text-transform:none}
 .lieu-gps{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 4px}
@@ -78,11 +78,11 @@ html.nuit .kc-groupe b{background:#22272e;color:#f8fafc}
 </style>
 @endpush
 @push('scripts')
-<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ parse_url(asset('lib/leaflet/leaflet.js'), PHP_URL_PATH) }}?v=1.9.4"></script>
 @include('parc._carte_kit')
 <script>
 (function(){
-    if (window.L) L.Icon.Default.imagePath = @json(asset('vendor/leaflet/images')) + '/';
+    if (window.L) L.Icon.Default.imagePath = @json(parse_url(asset('lib/leaflet/images'), PHP_URL_PATH)) + '/';
     var CENTRES = @json($communes->filter(fn($c) => $c->latitude !== null)->mapWithKeys(fn($c) => [$c->nom => [$c->latitude, $c->longitude]]));
     var ABIDJAN = [5.34, -4.02];
 

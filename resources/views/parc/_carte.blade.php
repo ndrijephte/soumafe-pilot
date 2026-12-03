@@ -127,7 +127,8 @@ window.CarteParc = (function(){
     var POINTS = @json($carte['points']);
     var SANS_LIEU = {{ (int) $nSansLieu }};
     var PEUT_OUVRIR = @json(!auth()->user()->aRole('direction'));
-    var T = KitCarte.TYPES;
+    // Couleurs des types (reprises du kit ; valeurs de secours si la bibliothèque de carte n'a pas pu se charger)
+    var T = window.KitCarte ? KitCarte.TYPES : {panne: {lib: 'Panne', c: '#e8590c'}, maintenance: {lib: 'Maintenance', c: '#1c7ed6'}, penalite: {lib: 'Pénalité', c: '#7048e8'}};
     var carte = null, couche = null, halos = null, marques = {}, compteur = null, premierCadrage = true;
     var filtres = {types: ['panne', 'maintenance', 'penalite'], etat: '', vehicule: '', precision: ''};
     var fmt = function(n){ return new Intl.NumberFormat('fr-FR').format(n) + ' F'; };
@@ -170,7 +171,7 @@ window.CarteParc = (function(){
     }
 
     /* Légende et compteur posés sur la carte */
-    var Legende = L.Control.extend({
+    var Legende = window.L && L.Control.extend({
         options: {position: 'bottomleft'},
         onAdd: function(){
             var d = L.DomUtil.create('div', 'kc-legende');
@@ -271,7 +272,16 @@ window.CarteParc = (function(){
         ouvrir: ouvrir, voir: voir,
         /* Appelé quand l'onglet devient visible : la carte a besoin de sa taille réelle */
         afficher: function(){
-            if (!window.L) return;
+            if (!window.L || !window.KitCarte) {
+                // Bibliothèque de carte non chargée (fichier bloqué ou introuvable sur le serveur) : le dire plutôt qu'un cadre vide
+                var el = document.getElementById('carte-parc');
+                if (el && !el.dataset.echec) {
+                    el.dataset.echec = '1';
+                    el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:#64748b;font-size:13px">'
+                        + 'La carte n\'a pas pu être chargée : le fichier de la bibliothèque de carte est introuvable ou bloqué par le serveur. Rechargez la page ; si le problème persiste, prévenez l\'administrateur.</div>';
+                }
+                return;
+            }
             var premier = !carte;
             if (premier) {
                 carte = KitCarte.creer('carte-parc', {pleinEcran: true});

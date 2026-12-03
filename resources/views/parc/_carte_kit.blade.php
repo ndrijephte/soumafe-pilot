@@ -4,7 +4,7 @@
     Inclus par parc/_lieu_js, juste après Leaflet. Expose window.KitCarte.
 --}}
 <script>
-window.KitCarte = (function(){
+window.KitCarte = !window.L ? null : (function(){
     // Fonds Esri (sans clé d'accès) : « Épuré » met les opérations en valeur, « Rues » détaille la voirie
     var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
     var A_ESRI = 'Fond &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; contributeurs OpenStreetMap';

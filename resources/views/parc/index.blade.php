@@ -302,18 +302,24 @@ dialog input:focus,dialog select:focus,dialog textarea:focus{outline:none;border
 .sr-carte .t span{font-size:11.5px;color:var(--gris)}
 .sr-carte:hover,.sr-carte.actif{border-color:var(--accent);background:#f5f9fd}
 /* Fenêtre de saisie : un montant, sa jauge, l'essentiel ; le reste à la demande */
-dialog.dlg-sr{width:440px;padding:0;overflow:visible}
-.dlg-sr .sr-entete{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 20px 12px;border-bottom:1px solid var(--bord)}
+/* En-tête et pied toujours visibles ; seul le corps défile quand l'écran est court (portable, déficit à justifier) */
+dialog.dlg-sr{width:440px;padding:0;overflow:hidden;max-height:calc(100dvh - 24px)}
+dialog.dlg-sr form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+.dlg-sr .sr-entete{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 20px 12px;border-bottom:1px solid var(--bord)}
 .dlg-sr .sr-entete strong{display:block;font-size:15px;color:var(--bleu)}
 .dlg-sr .sr-entete span{font-size:12px;color:var(--gris)}
 .dlg-sr .sr-fermer{border:none;background:none;font-size:22px;line-height:1;color:#94a3b8;cursor:pointer;padding:0 2px}
 .dlg-sr .sr-fermer:hover{color:var(--ko)}
-.dlg-sr .sr-corps{padding:14px 20px 4px}
+.dlg-sr .sr-corps{padding:14px 20px 4px;overflow-y:auto;min-height:0;flex:1 1 auto}
 .dlg-sr label{margin:10px 0 4px}
 .dlg-sr .sr-montant{display:flex;align-items:center;border:1px solid var(--bord);border-radius:10px;padding:0 14px;background:#fff}
 .dlg-sr .sr-montant:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,116,181,.12)}
 #form-saisie-recette .sr-montant input[type="number"]{border:none;box-shadow:none;padding:10px 0;font-size:24px;font-weight:700;color:var(--bleu);background:none}
-.dlg-sr .sr-montant span{font-size:15px;font-weight:600;color:var(--gris)}
+.dlg-sr .sr-montant span{font-size:15px;font-weight:600;color:var(--gris);white-space:nowrap}
+.dlg-sr .sr-montant input{flex:1;min-width:0}
+/* Montant mis en forme (« 5 000 F ») : sur une ligne, il remplace le « F » fixe */
+.dlg-sr .sr-montant .f-aide{font-size:13px;margin:0}
+.dlg-sr .sr-montant .f-aide:not(:empty) + span{display:none}
 .dlg-sr .sr-ecart{margin-top:8px}
 .sr-jauge{height:6px;border-radius:4px;background:#e2e8f0;overflow:hidden}
 .sr-jauge i{display:block;height:100%;border-radius:4px;transition:width .2s}
@@ -330,7 +336,7 @@ dialog.dlg-sr{width:440px;padding:0;overflow:visible}
 .dlg-sr .sr-plus summary::before{content:'+ '}
 .dlg-sr .sr-plus[open] summary::before{content:'− '}
 .dlg-sr .sr-plus textarea{margin-top:8px}
-.dlg-sr .sr-pied{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px 16px;margin-top:10px;border-top:1px solid var(--bord)}
+.dlg-sr .sr-pied{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px 16px;margin-top:10px;border-top:1px solid var(--bord)}
 .dlg-sr .sr-pied span{margin-right:auto;font-size:11.5px;color:var(--gris)}
 /* Listes : un panneau par liste (titre, notes, totaux, filtres, tableau), comme l'accueil et le tableau de bord */
 .panneau.liste{margin-bottom:14px}

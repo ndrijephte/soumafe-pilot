@@ -227,6 +227,8 @@ Route::middleware(['auth'])->group(function () {
     Route::patch('/parc/recouvrements/{recouvrement}/annuler', [ParcController::class, 'annulerRecouvrement'])->name('parc.recouvrements.annuler');
     Route::post('/parc/modalites', [ParcController::class, 'ajouterModalite'])->name('parc.modalites.store');
     Route::post('/parc/communes', [ParcController::class, 'ajouterCommune'])->name('parc.communes.store');
+    Route::put('/parc/lieu/{type}/{id}', [ParcController::class, 'confirmerLieu'])->whereIn('type', ['panne', 'maintenance', 'penalite'])->whereNumber('id')->name('parc.lieu.confirmer');
+    Route::post('/parc/suppression-groupee', [ParcController::class, 'supprimerSelection'])->name('parc.suppression.groupee');
     // Bibliothèque de carte servie par l'application (voir BibliothequeCarteController)
     Route::get('/parc/carte-bibliotheque/{fichier}', \App\Http\Controllers\BibliothequeCarteController::class)->whereIn('fichier', ['script', 'style'])->name('parc.carte.bibliotheque');
     Route::post('/parametres/modalites', [\App\Http\Controllers\ModaliteController::class, 'store'])->name('modalites.store');
@@ -273,6 +275,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/parc/documents/fichier/{document}/apercu', [DocumentParcController::class, 'apercu'])->name('parc.documents.apercu');
     Route::get('/parc/documents/fichier/{document}/telecharger', [DocumentParcController::class, 'telecharger'])->name('parc.documents.telecharger');
     Route::delete('/parc/documents/fichier/{document}', [DocumentParcController::class, 'destroy'])->name('parc.documents.destroy');
+    Route::post('/parc/documents/retrait-groupe', [DocumentParcController::class, 'retirerSelection'])->name('parc.documents.retrait-groupe');
     Route::post('/parc/documents/fichier/{document}/rejoindre', [DocumentParcController::class, 'rejoindre'])->name('parc.documents.rejoindre');
     Route::get('/parc/documents/{type}/{id}', [DocumentParcController::class, 'liste'])->whereAlpha('type')->whereNumber('id')->name('parc.documents.liste');
     Route::post('/parc/documents/{type}/{id}', [DocumentParcController::class, 'store'])->whereAlpha('type')->whereNumber('id')->name('parc.documents.store');

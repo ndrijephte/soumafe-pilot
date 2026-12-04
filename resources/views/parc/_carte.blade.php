@@ -52,18 +52,23 @@ html.nuit .kc-legende .kl-zone{border-color:#94a3b8}
 .carte-vide{padding:30px 16px;text-align:center;color:var(--gris);font-size:13px}
 /* Fiche d'une opération */
 .cp{min-width:220px}
-.cp-tete{display:flex;align-items:center;gap:7px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;margin-bottom:4px}
+.cp-tete{display:flex;align-items:center;gap:7px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;margin-bottom:4px;padding-right:20px}
 .cp-tete i{width:8px;height:8px;border-radius:50%;background:var(--c)}
 .cp-titre{font-size:13.5px;font-weight:600;color:#0f172a}
 html.nuit .cp-titre{color:#f8fafc}
 .cp-l{color:#475569}
 html.nuit .cp-l{color:#cbd5e1}
-.cp-lieu{margin-top:7px;padding-top:7px;border-top:1px solid #e2e8f0;color:#475569}
+.cp-lieu{margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0;color:#475569}
 html.nuit .cp-lieu{border-top-color:#2d333b;color:#cbd5e1}
 .cp-etat{font-size:11.5px;color:#64748b}
 .cp-etat.ok{color:#15803d}
-.cp-ouvrir{margin-top:8px;background:#1e293b;border:none;color:#fff;border-radius:7px;padding:5px 12px;font-size:12px;cursor:pointer}
-html.nuit .cp-ouvrir{background:#e2e8f0;color:#0f172a}
+.cp-actions{display:flex;gap:8px;margin-top:10px}
+.cp-ouvrir{flex:1 1 0;box-sizing:border-box;height:30px;padding:0 10px;white-space:nowrap;background:#1e293b;border:1px solid #1e293b;color:#fff;border-radius:7px;font-size:12px;font-weight:500;cursor:pointer}
+.cp-ouvrir:hover{background:#334155;border-color:#334155}
+html.nuit .cp-ouvrir{background:#e2e8f0;border-color:#e2e8f0;color:#0f172a}
+.cp-ouvrir.sec{background:#fff;color:#1e293b;border-color:#cbd5e1}
+.cp-ouvrir.sec:hover{background:#f1f5f9}
+html.nuit .cp-ouvrir.sec{background:#1e293b;color:#e2e8f0;border-color:#475569}
 .cp ul{margin:6px 0 0;padding:0;list-style:none;max-height:200px;overflow:auto}
 .cp li a{display:flex;align-items:center;gap:7px;padding:4px 0;color:inherit;text-decoration:none}
 .cp li a:hover{color:var(--accent)}
@@ -154,14 +159,18 @@ window.CarteParc = (function(){
     }
     function fiche(p){
         var lieu = [p.commune, p.repere].filter(Boolean).join(' — ');
-        var peut = PEUT_OUVRIR && !(p.type === 'maintenance' && !p.ouvert);
+        // Statuer / Réaliser tant que l'opération est en cours ; le lieu se confirme quel que soit son état
+        var peut = PEUT_OUVRIR && p.ouvert;
         return '<div class="cp"><div class="cp-tete" style="--c:' + T[p.type].c + '"><i></i>' + T[p.type].lib + ' · ' + esc(p.statut) + '</div>'
             + '<div class="cp-titre">' + esc(p.vehicule) + ' <span style="font-weight:400;color:#94a3b8">· ' + dateFr(p.date) + '</span></div>'
             + '<div class="cp-l">' + esc(p.titre) + '</div>'
             + (p.detail ? '<div class="cp-l" style="font-size:12px">' + esc(p.detail) + '</div>' : '')
             + (p.cout ? '<div class="cp-l"><b>' + fmt(p.cout) + '</b></div>' : '')
             + '<div class="cp-lieu">' + esc(lieu || '—') + '<div class="cp-etat' + (p.confirme ? ' ok' : '') + '">Lieu ' + etatLieu(p) + '</div></div>'
-            + (peut ? '<button type="button" class="cp-ouvrir" onclick="CarteParc.ouvrir(\'' + p.type + '\',' + p.id + ')">' + (p.type === 'maintenance' ? 'Réaliser' : 'Statuer') + '</button>' : '')
+            + (PEUT_OUVRIR ? '<div class="cp-actions">'
+                + '<button type="button" class="cp-ouvrir' + (peut ? ' sec' : '') + '" onclick="CarteParc.lieu(\'' + p.type + '\',' + p.id + ')">' + (p.confirme ? 'Corriger le lieu' : 'Confirmer le lieu') + '</button>'
+                + (peut ? '<button type="button" class="cp-ouvrir" onclick="CarteParc.ouvrir(\'' + p.type + '\',' + p.id + ')">' + (p.type === 'maintenance' ? 'Réaliser' : 'Statuer') + '</button>' : '')
+                + '</div>' : '')
             + '</div>';
     }
     function ficheGroupe(g, sousTitre){
@@ -270,6 +279,7 @@ window.CarteParc = (function(){
 
     return {
         ouvrir: ouvrir, voir: voir,
+        lieu: function(type, id){ if (carte) carte.closePopup(); confirmerLieu(type, id, 'carte'); },
         /* Appelé quand l'onglet devient visible : la carte a besoin de sa taille réelle */
         afficher: function(){
             if (!window.L || !window.KitCarte) {

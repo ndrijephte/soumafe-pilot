@@ -86,7 +86,17 @@ class ParcParametreController extends Controller
             if ($doublon) return response()->json(['message' => 'Ce libellé existe déjà dans la liste.'], 422);
         }
         $avant = $type->only(array_keys($data));
+        // Listes stockées en clair (décisions sur panne) : le code suit le libellé, et les enregistrements avec lui
+        if (isset($data['libelle']) && in_array($type->categorie, TypeParc::CODE_LIBELLE, true) && $data['libelle'] !== $type->libelle) {
+            $code = mb_substr($data['libelle'], 0, 45);
+            if (!TypeParc::where('categorie', $type->categorie)->where('id', '!=', $type->id)->where('code', $code)->exists()) {
+                [, $table, $col] = TypeParc::LISTES[$type->categorie];
+                \Illuminate\Support\Facades\DB::table($table)->where($col, $type->code)->update([$col => $code]);
+                $data['code'] = $code;
+            }
+        }
         $type->update($data);
+        unset($data['code']);
         $chg = collect($data)->filter(fn($v, $k) => ($avant[$k] ?? null) != $v)
             ->map(fn($v, $k) => $k === 'actif' ? ($v ? 'activé' : 'désactivé') : "$k : " . ($avant[$k] ?? '—') . " → $v")->implode(', ');
         if ($chg) AuditLog::log('modification', 'parametre_parc', TypeParc::LISTES[$type->categorie][0] ?? $type->categorie, "{$type->libelle} ({$chg})");

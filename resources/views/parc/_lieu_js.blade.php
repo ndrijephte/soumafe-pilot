@@ -54,8 +54,8 @@ html.nuit .kc-zone span{background:rgba(34,39,46,.9);color:#cbd5e1;border-color:
 .kc-groupe div:hover{transform:scale(1.08)}
 .kc-groupe b{width:calc(100% - 9px);height:calc(100% - 9px);border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#0f172a}
 /* Fiches (bulles) */
-.kc .leaflet-popup-content-wrapper{border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.22);padding:0}
-.kc .leaflet-popup-content{margin:12px 14px;font-size:12.5px;line-height:1.5}
+.kc .leaflet-popup-content-wrapper{border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.22);padding:12px 14px}
+.kc .leaflet-popup-content{margin:0;font-size:12.5px;line-height:1.5}
 .kc .leaflet-popup-tip{box-shadow:none}
 .kc a.leaflet-popup-close-button{top:6px;right:6px;color:#94a3b8}
 /* Mode nuit : la carte garde ses vraies couleurs, ses habillages passent en sombre */
@@ -156,18 +156,24 @@ html.nuit .kc-groupe b{background:#22272e;color:#f8fafc}
     window.Lieu = {
         gps: function(btn){
             var b = bloc(btn), etat = champ(b, 'etat');
-            if (!navigator.geolocation || !window.isSecureContext) {
-                etat.textContent = 'Position indisponible sur cet appareil ou cette connexion : indiquez la commune' + (b.dataset.lieu === 'confirmation' ? ' ou cliquez sur la carte.' : '.');
-                etat.classList.add('ko'); return;
-            }
+            var repli = b.dataset.lieu === 'confirmation' ? ' Indiquez la commune ou cliquez sur la carte.' : ' Indiquez la commune.';
+            var echec = function(t){ btn.disabled = false; etat.classList.remove('ok'); etat.classList.add('ko'); etat.textContent = t + repli; };
+            // Le navigateur ne donne la position qu'aux pages sécurisées (adresse en https://)
+            if (!window.isSecureContext) return echec('Position GPS indisponible : le navigateur ne la fournit qu\'aux pages sécurisées (adresse en https://), ce qui n\'est pas le cas de ' + location.host + '.');
+            if (!navigator.geolocation) return echec('Cet appareil ou ce navigateur ne fournit pas sa position.');
             btn.disabled = true; etat.classList.remove('ok', 'ko'); etat.textContent = 'Recherche de la position…';
-            navigator.geolocation.getCurrentPosition(function(p){
-                btn.disabled = false;
-                poser(b, p.coords.latitude, p.coords.longitude, 'gps', Math.round(p.coords.accuracy));
-            }, function(err){
-                btn.disabled = false; etat.classList.add('ko');
-                etat.textContent = err.code === 1 ? 'Accès à la position refusé : indiquez la commune.' : 'Position introuvable pour le moment : indiquez la commune.';
-            }, {enableHighAccuracy: true, timeout: 15000, maximumAge: 0});
+            var essai = function(precis){
+                navigator.geolocation.getCurrentPosition(function(p){
+                    btn.disabled = false;
+                    poser(b, p.coords.latitude, p.coords.longitude, 'gps', Math.round(p.coords.accuracy));
+                }, function(err){
+                    // GPS lent ou sans signal (intérieur) : second essai avec la position approchée (Wi-Fi, réseau)
+                    if (precis && err.code !== 1) { etat.textContent = 'GPS lent, position approchée en cours…'; return essai(false); }
+                    if (err.code === 1) return echec('Accès à la position refusé : autorisez la localisation pour ce site (icône à gauche de l\'adresse, ou réglages du téléphone), puis réessayez.');
+                    echec('Position introuvable pour le moment (signal GPS faible).');
+                }, precis ? {enableHighAccuracy: true, timeout: 15000, maximumAge: 0} : {enableHighAccuracy: false, timeout: 20000, maximumAge: 60000});
+            };
+            essai(true);
         },
         retirerPoint: function(btn){
             var b = bloc(btn);
@@ -196,6 +202,11 @@ html.nuit .kc-groupe b{background:#22272e;color:#f8fafc}
                 dec.textContent = t.join(' '); dec.hidden = !t.length;
             }
             majEtat(b);
+            // Déclaration modifiée après confirmation : le point confirmé ne change pas ici, le dire
+            if (b.dataset.lieu === 'declaration' && loc.confirmee) {
+                var et = champ(b, 'etat'); et.classList.remove('ko'); et.classList.add('ok');
+                et.textContent = 'Lieu confirmé sur le terrain' + (loc.confirme ? ' par ' + loc.confirme : '') + ' : pour le corriger, utilisez le bouton « Lieu » de la liste.';
+            }
             // La carte ne se dimensionne qu'une fois la fenêtre ouverte
             var div = champ(b, 'carte');
             if (div) setTimeout(function(){ if (div._carte) { div._carte.invalidateSize(); dessiner(b); } }, 60);

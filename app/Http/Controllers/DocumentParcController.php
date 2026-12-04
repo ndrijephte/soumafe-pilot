@@ -218,6 +218,38 @@ class DocumentParcController extends Controller
     }
 
     /** Réponse : fragment rafraîchi pour le panneau (requête AJAX), sinon retour à la page. */
+    /** Retrait de plusieurs documents d'un dossier en une fois, avec un motif commun (chaque retrait est journalisé). */
+    public function retirerSelection(Request $r)
+    {
+        $this->autoriserLecture($r);
+        $r->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'], 'ids.*' => ['integer'],
+            'motif_suppression' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'ids.required' => 'Sélectionnez au moins un document.',
+            'motif_suppression.required' => 'Le motif est obligatoire.', 'motif_suppression.min' => 'Le motif doit compter au moins 5 caractères.',
+        ]);
+        $docs = Document::whereIn('id', $r->input('ids'))->get();
+        $refuses = $docs->reject(fn($d) => $r->user()->estAdmin() || ($this->peutDeposer($r) && $d->depose_par === $r->user()->id));
+        abort_if($refuses->isNotEmpty(), 403, 'Seul un administrateur ou l\'auteur du dépôt peut retirer un document.');
+        $motif = trim($r->motif_suppression);
+        DB::transaction(function () use ($r, $docs, $motif) {
+            foreach ($docs as $document) {
+                $objet = $document->documentable;
+                $document->update(['supprime_par' => $r->user()->id, 'motif_suppression' => $motif]);
+                $document->delete();
+                AuditLog::log('suppression', 'document_parc', Document::libelleObjet($objet),
+                    $document->categorieLibelle() . ' : ' . $document->libelle . ' (' . $document->nom_original . ') — Motif : ' . $motif . ' (retrait groupé de ' . $docs->count() . ')');
+            }
+        });
+        $type = (string) $r->input('dossier_type');
+        $dossier = isset(Document::TYPES[$type]) ? Document::TYPES[$type][0]::find((int) $r->input('dossier_id')) : null;
+        $n = $docs->count();
+        $message = $n ? $n . ' document' . ($n > 1 ? 's retirés' : ' retiré') . ' du dossier.' : 'Ces documents avaient déjà été retirés.';
+        if (!$dossier && $docs->isNotEmpty()) { $type = $docs->first()->documentable_type; $dossier = $docs->first()->documentable; }
+        return $this->reponse($r, $type, $dossier, $message);
+    }
+
     private function reponse(Request $r, string $type, ?Model $objet, ?string $message, ?string $erreur = null, int $code = 200)
     {
         if ($r->expectsJson() || $r->ajax()) {

@@ -1,5 +1,5 @@
 @php $v = $d->validite(); $present = $d->fichierPresent(); @endphp
-<div class="doc{{ $ancien ? ' ancien' : '' }}{{ $present ? '' : ' manquant' }}">
+<div class="doc{{ $ancien ? ' ancien' : '' }}{{ $present ? '' : ' manquant' }}" data-doc-id="{{ $d->id }}" @if(!$ancien && $peutRetirer($d)) data-retirable data-libelle="{{ $d->libelle }}" @endif>
     @if(!$present)
     <span class="doc-ic manq" aria-hidden="true">!</span>
     @elseif($d->estImage())

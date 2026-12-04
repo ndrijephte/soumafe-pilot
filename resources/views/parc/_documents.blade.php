@@ -14,6 +14,7 @@
         return view('parc._document_ligne', compact('d', 'avecObjet', 'ancien', 'peutDeposer', 'peutRetirer', 'type', 'objet') + ['ic' => $icone($d)])->render();
     };
     $manquants = $enVigueur->concat($lies)->reject(fn($d) => $d->fichierPresent())->count();
+    $nbRetirables = $enVigueur->concat($lies)->filter(fn($d) => $peutRetirer($d))->count();
     $aRenouveler = $enVigueur->filter(fn($d) => in_array($d->validite()['niveau'] ?? 'ok', ['retard', 'proche', 'semaine'], true));
 @endphp
 <div class="docs" data-type="{{ $type }}" data-id="{{ $objet->getKey() }}">
@@ -69,6 +70,19 @@
             </button>
         </div>
     </form>
+    @endif
+
+    @if($nbRetirables >= 2)
+    {{-- Retrait de plusieurs documents à la fois --}}
+    <div class="docs-outils">
+        <button type="button" class="docs-lien docs-sel-btn" onclick="selectionDocuments(true)">Sélectionner plusieurs documents</button>
+        <div class="docs-selbar" hidden>
+            <span class="docs-sel-n">Aucun document sélectionné</span>
+            <button type="button" class="docs-lien" onclick="selectionDocumentsTout()">Tout sélectionner</button>
+            <button type="button" class="docs-lien" onclick="selectionDocuments(false)">Annuler</button>
+            <button type="button" class="docs-btn danger docs-sel-ok" onclick="retirerSelectionDocuments('{{ route('parc.documents.retrait-groupe') }}')" disabled>Retirer la sélection</button>
+        </div>
+    </div>
     @endif
 
     <div class="docs-liste">

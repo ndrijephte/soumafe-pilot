@@ -281,6 +281,12 @@ dialog::backdrop{background:rgba(22,56,92,.35)}
 dialog h3{margin:0 0 16px;font-size:16px;color:var(--bleu);display:flex;align-items:center;gap:8px}
 dialog h3 svg{width:18px;height:18px;color:var(--accent)}
 .dlg-section{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--accent);margin:16px 0 6px;padding-bottom:4px;border-bottom:1px solid #e8f0fe;letter-spacing:.5px}
+/* Résumé de l'opération en tête des fiches Statuer / Réaliser */
+.op-resume{background:#f8fafc;border:1px solid var(--bord);border-radius:8px;padding:9px 14px;font-size:12.5px;line-height:1.55}
+.op-resume-sec{color:var(--gris)}
+/* Saisie d'une ligne de facture, au-dessus du tableau */
+.fac-ajout{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.fac-ajout input{padding:6px 8px;border:1px solid var(--bord);border-radius:6px;font-size:12.5px;min-width:0}
 dialog label{font-size:12px;color:var(--gris);display:block;margin:8px 0 3px;font-weight:600}
 dialog input,dialog select,dialog textarea{width:100%;padding:8px 10px;border:1px solid var(--bord);border-radius:8px;font-size:13px}
 dialog textarea{resize:vertical;min-height:50px}
@@ -336,6 +342,8 @@ dialog.dlg-sr form{display:flex;flex-direction:column;max-height:calc(100dvh - 2
 .dlg-sr .sr-plus summary::before{content:'+ '}
 .dlg-sr .sr-plus[open] summary::before{content:'− '}
 .dlg-sr .sr-plus textarea{margin-top:8px}
+.act-btn.lieu-act{color:#94a3b8}
+.act-btn.lieu-act.ok{color:var(--ok)}
 .dlg-sr .sr-pied{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px 16px;margin-top:10px;border-top:1px solid var(--bord)}
 .dlg-sr .sr-pied span{margin-right:auto;font-size:11.5px;color:var(--gris)}
 /* Listes : un panneau par liste (titre, notes, totaux, filtres, tableau), comme l'accueil et le tableau de bord */
@@ -503,6 +511,17 @@ dialog.dlg-sr form{display:flex;flex-direction:column;max-height:calc(100dvh - 2
 .docs-btn:hover{background:#245f96}.docs-btn:disabled{opacity:.6;cursor:wait}
 .docs-btn svg{width:15px;height:15px}
 .docs-liste{display:flex;flex-direction:column;gap:6px}
+/* Sélection de plusieurs documents (retrait groupé) */
+.docs-outils{display:flex;align-items:center;justify-content:flex-end;min-height:30px;margin-bottom:6px}
+.docs-outils .docs-lien{margin-left:0}
+.docs-selbar{display:flex;align-items:center;gap:12px;width:100%}
+.docs-selbar[hidden]{display:none}
+.docs-sel-n{margin-right:auto;font-size:12.5px;color:#334155;font-weight:600}
+.docs-btn.danger{background:var(--ko);box-shadow:none;padding:6px 14px}.docs-btn.danger:hover{background:#b91c1c}.docs-btn.danger:disabled{opacity:.45;cursor:default}
+.docs.sel-mode .doc[data-retirable]{cursor:pointer}
+.docs.sel-mode .doc[data-retirable].coche{border-color:var(--accent);background:#f5f9ff}
+.docs.sel-mode .doc:not([data-retirable]){opacity:.5}
+.doc-coche{flex:none;width:16px;height:16px;margin:4px 0 0;accent-color:var(--accent);cursor:pointer}
 .docs-vide{padding:18px;text-align:center;font-size:12.5px;color:var(--gris);border:1px dashed var(--bord);border-radius:10px}
 .docs-section{margin:18px 0 8px;font-size:12px;font-weight:700;color:#334155;display:flex;align-items:center;gap:6px}
 .docs-section span,.docs-histo summary span{background:#f1f5f9;color:#475569;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}
@@ -591,6 +610,7 @@ $icWrench = $ic('<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.7
 $icWallet = $ic('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h2"/>');
 $icCalCheck = $ic('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/>');
 $icAlert = $ic('<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>');
+$icLieu = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>';
 $icEdit = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
 $icDel = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>';
 $icPlus = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
@@ -599,6 +619,7 @@ $icUser = $ic('<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12
 $icDepense = $ic('<path d="M2 7h20M5 7v12a2 2 0 002 2h10a2 2 0 002-2V7M9 11v4M15 11v4M10 3h4l1 4H9l1-4z"/>');
 
 $estDG = auth()->user()->aRole('direction');
+$avecLieu = \Illuminate\Support\Facades\Schema::hasTable('localisations_parc');
 // Ajout à la volée d'une valeur absente d'une liste (la direction consulte sans modifier)
 $modalite = fn(string $cat) => $estDG ? '' : 'data-modalite="' . $cat . '" data-modalite-url="' . route('parc.modalites.store') . '" data-modalite-nom="' . e(\App\Models\TypeParc::LISTES[$cat][4]) . '"';
 $estChargeOps = auth()->user()->estAdmin();
@@ -609,6 +630,7 @@ sort($marquesSugg);
 @endphp
 
 @include('parc._lieu_js')
+@if(auth()->user()->estAdmin())@include('parc._selection')@endif
 <datalist id="dl-marques">@foreach($marquesSugg as $m)<option value="{{ $m }}">@endforeach</datalist>
 
 <div class="{{ $estDG ? 'dg-mode' : '' }}">
@@ -628,6 +650,7 @@ sort($marquesSugg);
 <div class="crumb">Opérations &rsaquo; Parc automobile</div>
 
 @if($errors->has('pieces'))<div class="alerte ko">{{ $errors->first('pieces') }}</div>@endif
+@foreach(['selection', 'ids', 'motif_suppression'] as $_cleErr)@if($errors->has($_cleErr))<div class="alerte ko">{{ $errors->first($_cleErr) }}</div>@break @endif @endforeach
 @if(session('succes'))<div class="alerte ok">{!! $ic('<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',16) !!} {{ session('succes') }}</div>@endif
 
 {{-- KPI --}}
@@ -829,6 +852,7 @@ sort($marquesSugg);
                 @if($p->statut !== 'cloturee')
                 <button class="act-btn" title="Statuer" onclick="statuerPanne({{ $p->id }})" style="color:var(--accent)">{!! $icWrench !!}</button>
                 @endif
+                @if(!$estDG && $avecLieu)<button class="act-btn lieu-act{{ $p->localisation?->estConfirmee() ? ' ok' : '' }}" title="{{ $p->localisation?->estConfirmee() ? 'Lieu confirmé sur le terrain : voir ou corriger' : 'Lieu : indiquer ou confirmer sur le terrain' }}" aria-label="Lieu" onclick="confirmerLieu('panne', {{ $p->id }})">{!! $icLieu !!}</button>@endif
                 <button class="act-btn" title="Modifier" onclick="editPanne({{ $p->id }})">{!! $icEdit !!}</button>
                 @if(auth()->user()->estAdmin())
                 <form method="POST" action="{{ route('parc.pannes.destroy', $p) }}" onsubmit="return demanderMotifSuppression(this,'cette panne')">@csrf @method('DELETE')
@@ -1197,6 +1221,7 @@ sort($marquesSugg);
                 <button class="act-btn" title="Réaliser" onclick="realiserMaint({{ $m->id }})" style="color:var(--ok)">{!! $icWrench !!}</button>
                 @endif
                 @if(!$estDG)
+                @if($avecLieu)<button class="act-btn lieu-act{{ $m->localisation?->estConfirmee() ? ' ok' : '' }}" title="{{ $m->localisation?->estConfirmee() ? 'Lieu confirmé sur le terrain : voir ou corriger' : 'Lieu : indiquer ou confirmer sur le terrain' }}" aria-label="Lieu" onclick="confirmerLieu('maintenance', {{ $m->id }})">{!! $icLieu !!}</button>@endif
                 <button class="act-btn" title="Modifier" onclick="editMaint({{ $m->id }})">{!! $icEdit !!}</button>
                 @if(auth()->user()->estAdmin())
                 <form method="POST" action="{{ route('parc.maintenances.destroy', $m) }}" onsubmit="return demanderMotifSuppression(this,'cette maintenance')">@csrf @method('DELETE')
@@ -1256,6 +1281,7 @@ sort($marquesSugg);
                 @endif
                 <button class="act-btn" title="Fiche" onclick="ficheVehicule({{ $pen->vehicule_id }})" style="color:var(--accent)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
                 @if(!$estDG)
+                @if($avecLieu)<button class="act-btn lieu-act{{ $pen->localisation?->estConfirmee() ? ' ok' : '' }}" title="{{ $pen->localisation?->estConfirmee() ? 'Lieu confirmé sur le terrain : voir ou corriger' : 'Lieu : indiquer ou confirmer sur le terrain' }}" aria-label="Lieu" onclick="confirmerLieu('penalite', {{ $pen->id }})">{!! $icLieu !!}</button>@endif
                 <button class="act-btn" title="Modifier" onclick="editPenal({{ $pen->id }})">{!! $icEdit !!}</button>
                 @if(auth()->user()->estAdmin())
                 <form method="POST" action="{{ route('parc.penalites.destroy', $pen) }}" onsubmit="return demanderMotifSuppression(this,'cette pénalité')">@csrf @method('DELETE')
@@ -1807,61 +1833,67 @@ sort($marquesSugg);
     <input type="hidden" name="date_declaration" id="s-date">
     <input type="hidden" name="description" id="s-desc">
     <input type="hidden" name="urgence" id="s-urg">
-    <div class="dlg-section" style="margin-top:0">Informations de la panne</div>
-    <div style="background:#f8fafc;border:1px solid var(--bord);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12.5px;line-height:1.6">
-        <strong id="s-info-vehic"></strong> - <span id="s-info-date"></span><br>
-        <span id="s-info-desc" style="color:var(--gris)"></span>
+    <div class="op-resume">
+        <div><strong id="s-info-vehic"></strong> <span class="op-resume-sec">· déclarée le <span id="s-info-date"></span> · <span id="s-info-urg"></span></span></div>
+        <div id="s-info-desc" class="op-resume-sec"></div>
     </div>
-    @include('parc._lieu', ['mode' => 'confirmation'])
-    <div class="dlg-section">Diagnostic & Intervention</div>
-    <div><label>Diagnostic</label><textarea name="diagnostic" id="s-diag" rows="2" placeholder="Résultat du diagnostic"></textarea></div>
-    <div class="form-row3">
-        <div><label>Décision</label>
-            <select data-pastilles name="decision" id="s-deci">
-                <option value="">— Choisir —</option><option value="Réparer">Réparer</option><option value="Remplacer pièce">Remplacer pièce</option><option value="Sous-traitance">Sous-traitance</option><option value="Réforme">Réforme</option><option value="Autre">Autre</option>
-            </select>
-        </div>
-        <div><label>Coût réel (FCFA)</label><input type="number" name="cout_reel" id="s-cout" min="0" readonly style="background:#f0f0f0;cursor:not-allowed" title="Calculé automatiquement depuis les lignes d'intervention"></div>
-        <div><label>Statut <span class="req">*</span></label>
-            <select data-pastilles name="statut" id="s-statut" required>
-                <option value="declaree">Déclarée</option><option value="en_diagnostic">En diagnostic</option><option value="en_intervention">En intervention</option><option value="cloturee">Clôturée</option>
-            </select>
-        </div>
+
+    <div class="dlg-section">Avancement</div>
+    <div><label>Statut <span class="req">*</span></label>
+        <select data-pastilles name="statut" id="s-statut" required>
+            <option value="declaree">Déclarée</option><option value="en_diagnostic">En diagnostic</option><option value="en_intervention">En intervention</option><option value="cloturee">Clôturée</option>
+        </select>
     </div>
+    <div class="form-row">
+        <div><label>Début de l'intervention</label><input type="date" name="date_debut_intervention" id="s-ddi"></div>
+        <div><label>Date de clôture</label><input type="date" name="date_cloture" id="s-dcl"></div>
+    </div>
+
+    <div class="dlg-section">Diagnostic</div>
+    <div><label>Résultat du diagnostic</label><textarea name="diagnostic" id="s-diag" rows="2" placeholder="Cause constatée, pièces concernées…"></textarea></div>
+    <div><label>Décision</label>
+        <select data-pastilles name="decision" id="s-deci" {!! $modalite('decision_panne') !!} data-pastille-ajout="+ Autre décision…">
+            <option value="">— Choisir —</option>
+            @forelse($decisionsPanne as $dp)<option value="{{ $dp->code }}">{{ $dp->libelle }}</option>
+            @empty @foreach(['Réparer', 'Remplacer pièce', 'Sous-traitance', 'Réforme', 'Autre'] as $dp)<option value="{{ $dp }}">{{ $dp }}</option>@endforeach
+            @endforelse
+        </select>
+    </div>
+
     @if(!$estDG)
-    <div class="dlg-section">Lignes d'intervention (facture)</div>
-    <div id="s-lignes-wrap" style="margin-bottom:14px">
+    <div class="dlg-section">Facture de l'intervention</div>
+    <input type="hidden" name="cout_reel" id="s-cout">
+    <div id="s-lignes-wrap" style="margin-bottom:6px">
+        <div class="fac-ajout">
+            <input type="text" id="sl-desig" placeholder="Désignation (pièce, main d'œuvre…)" style="flex:2">
+            <input type="number" id="sl-qte" placeholder="Qté" value="1" min="1" style="width:60px;text-align:center" title="Quantité">
+            <input type="number" id="sl-pu" placeholder="P.U. (F)" min="0" style="width:96px;text-align:right" title="Prix unitaire">
+            <button type="button" class="btn sm" onclick="ajouterLigneIntervention()" style="white-space:nowrap">+ Ajouter</button>
+        </div>
         <table id="s-lignes-table" style="width:100%;border-collapse:collapse;font-size:12.5px">
             <thead><tr style="background:var(--fond);border-bottom:2px solid var(--bord)">
-                <th style="text-align:left;padding:6px 8px">Designation</th>
-                <th style="text-align:center;padding:6px 4px;width:60px">Qte</th>
+                <th style="text-align:left;padding:6px 8px">Désignation</th>
+                <th style="text-align:center;padding:6px 4px;width:60px">Qté</th>
                 <th style="text-align:right;padding:6px 4px;width:90px">P.U. (F)</th>
                 <th style="text-align:right;padding:6px 4px;width:90px">Montant</th>
                 <th style="width:60px;padding:6px 4px"></th>
             </tr></thead>
             <tbody id="s-lignes-body"></tbody>
             <tfoot><tr style="border-top:2px solid var(--accent)">
-                <td colspan="3" style="text-align:right;padding:6px 8px;font-weight:700">Total</td>
-                <td style="text-align:right;padding:6px 4px;font-weight:700" id="s-lignes-total">0</td>
+                <td colspan="3" style="text-align:right;padding:6px 8px;font-weight:700">Coût réel</td>
+                <td style="text-align:right;padding:6px 4px;font-weight:700;white-space:nowrap"><span id="s-lignes-total">0</span> F</td>
                 <td></td>
             </tr></tfoot>
         </table>
-        <div style="margin-top:8px;display:flex;gap:6px;align-items:flex-end" id="s-ligne-add-row">
-            <input type="text" id="sl-desig" placeholder="Designation" style="flex:2;padding:6px 8px;border:1px solid var(--bord);border-radius:6px;font-size:12.5px">
-            <input type="number" id="sl-qte" placeholder="Qte" value="1" min="1" style="width:55px;padding:6px 4px;border:1px solid var(--bord);border-radius:6px;font-size:12.5px;text-align:center">
-            <input type="number" id="sl-pu" placeholder="P.U." min="0" style="width:80px;padding:6px 4px;border:1px solid var(--bord);border-radius:6px;font-size:12.5px;text-align:right">
-            <button type="button" class="btn sm" onclick="ajouterLigneIntervention()" style="white-space:nowrap">+ Ajouter</button>
-        </div>
     </div>
+    @else
+    <div><label>Coût réel (FCFA)</label><input type="number" name="cout_reel" id="s-cout" min="0" readonly style="background:#f0f0f0;cursor:not-allowed" title="Calculé depuis la facture de l'intervention"></div>
     @endif
 
-    <div class="form-row">
-        <div><label>Debut intervention</label><input type="date" name="date_debut_intervention" id="s-ddi"></div>
-        <div><label>Date cloture</label><input type="date" name="date_cloture" id="s-dcl"></div>
-    </div>
+    <div class="dlg-section">Financement</div>
     <div id="s-financement-info" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px 12px;font-size:12px;color:#1e40af;margin-bottom:8px">Cette intervention est financée par un emprunt : son montant suit le total de la facture.</div>
     <div class="form-row" id="s-financement">
-        <div><label>Financement</label>
+        <div><label>Source</label>
             <select name="source_financement" onchange="toggleEmpruntFields(this)">
                 <option value="entreprise">Fonds propres</option>
                 <option value="emprunt">Emprunt</option>
@@ -1876,6 +1908,8 @@ sort($marquesSugg);
     <div class="emprunt-fields" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px 12px;font-size:12px;color:#1e40af;margin-top:6px">
         L'emprunt est créé pour le montant de la facture et devra être remboursé (onglet Emprunts).
     </div>
+
+    @include('parc._lieu', ['mode' => 'confirmation'])
     @include('parc._pieces', ['type' => 'panne', 'defaut' => 'facture', 'photoRequise' => true])
     <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
         <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
@@ -1995,48 +2029,46 @@ sort($marquesSugg);
 <h3>{!! $icCalCheck !!} Réaliser la maintenance</h3>
 <form id="form-realiser-maint" enctype="multipart/form-data" method="POST" action="" onsubmit="return validerRealisationMaint()">
     @csrf <input type="hidden" name="_method" value="PUT">
-    <div class="dlg-section" style="margin-top:0">Échéance planifiée</div>
-    <div style="background:#f8fafc;border:1px solid var(--bord);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12.5px;line-height:1.6">
-        <strong id="rm-info-vehic"></strong> - <span id="rm-info-type"></span><br>
-        <span id="rm-info-echeance" style="color:var(--gris)"></span>
+    <div class="op-resume">
+        <div><strong id="rm-info-vehic"></strong> <span class="op-resume-sec">· <span id="rm-info-type"></span></span></div>
+        <div id="rm-info-echeance" class="op-resume-sec"></div>
     </div>
-    @include('parc._lieu', ['mode' => 'confirmation'])
+
     <div class="dlg-section">Réalisation</div>
+    <input type="hidden" id="rm-type-code" value="">
     <div class="form-row3">
-        <div><label>Date réalisation <span class="req">*</span></label><input type="date" name="date_realisation" id="rm-date" value="{{ date('Y-m-d') }}" required onchange="calcProchaineEcheanceRealisation(document.getElementById('rm-type-code').value, this.value)"></div>
-        <input type="hidden" id="rm-type-code" value="">
-        <div><label>Prestataire <span class="req">*</span></label><input type="text" name="prestataire" id="rm-prest" maxlength="150" placeholder="Nom du prestataire" required></div>
-        <div><label>Coût (F)</label><input type="number" id="rm-cout" readonly style="background:#f0f0f0;cursor:not-allowed" title="Calculé depuis la facture"></div>
-    </div>
-    <div class="dlg-section">Facture de maintenance <span class="req">*</span></div>
-    <table style="width:100%;border-collapse:collapse;font-size:12.5px">
-        <thead><tr style="background:var(--fond);border-bottom:2px solid var(--bord)">
-            <th style="text-align:left;padding:6px 8px">Désignation</th>
-            <th style="text-align:center;padding:6px 4px;width:60px">Qté</th>
-            <th style="text-align:right;padding:6px 4px;width:90px">P.U. (F)</th>
-            <th style="text-align:right;padding:6px 4px;width:90px">Montant</th>
-            <th style="width:36px"></th>
-        </tr></thead>
-        <tbody id="rm-lignes-body"></tbody>
-        <tfoot><tr style="border-top:2px solid var(--accent)">
-            <td colspan="3" style="text-align:right;padding:6px 8px;font-weight:700">Total</td>
-            <td style="text-align:right;padding:6px 4px;font-weight:700" id="rm-lignes-total">0</td><td></td>
-        </tr></tfoot>
-    </table>
-    <div style="margin:8px 0 12px;display:flex;gap:6px;align-items:flex-end">
-        <input type="text" id="rml-desig" placeholder="Désignation (pièce, main d'œuvre…)" style="flex:2;padding:6px 8px;border:1px solid var(--bord);border-radius:6px;font-size:12.5px">
-        <input type="number" id="rml-qte" placeholder="Qté" value="1" min="1" style="width:55px;padding:6px 4px;border:1px solid var(--bord);border-radius:6px;font-size:12.5px;text-align:center">
-        <input type="number" id="rml-pu" placeholder="P.U." min="1" style="width:80px;padding:6px 4px;border:1px solid var(--bord);border-radius:6px;font-size:12.5px;text-align:right">
-        <button type="button" class="btn sm" onclick="ajouterLigneMaint()" style="white-space:nowrap">+ Ajouter</button>
+        <div><label>Date de réalisation <span class="req">*</span></label><input type="date" name="date_realisation" id="rm-date" value="{{ date('Y-m-d') }}" required onchange="calcProchaineEcheanceRealisation(document.getElementById('rm-type-code').value, this.value)"></div>
+        <div><label>Prestataire <span class="req">*</span></label><input type="text" name="prestataire" id="rm-prest" maxlength="150" placeholder="Garage, mécanicien…" required></div>
+        <div><label>Prochaine échéance</label><input type="date" name="prochaine_echeance_suivante" id="rm-pe-suivante" title="Calculée depuis la date de réalisation ; modifiable"></div>
     </div>
     <div><label>Observations</label><textarea name="observations" id="rm-obs" rows="2" placeholder="Détails de l'intervention"></textarea></div>
-    <div class="dlg-section">Prochaine échéance</div>
-    <div class="form-row">
-        <div><label>Prochaine échéance</label><input type="date" name="prochaine_echeance_suivante" id="rm-pe-suivante"><small style="color:var(--gris);font-size:11px">Calculee automatiquement. Modifiable manuellement.</small></div>
-    </div>
+
+    <div class="dlg-section">Facture de maintenance <span class="req">*</span></div>
+    <input type="hidden" id="rm-cout">
+        <div class="fac-ajout">
+            <input type="text" id="rml-desig" placeholder="Désignation (pièce, main d'œuvre…)" style="flex:2">
+            <input type="number" id="rml-qte" placeholder="Qté" value="1" min="1" style="width:60px;text-align:center" title="Quantité">
+            <input type="number" id="rml-pu" placeholder="P.U. (F)" min="1" style="width:96px;text-align:right" title="Prix unitaire">
+            <button type="button" class="btn sm" onclick="ajouterLigneMaint()" style="white-space:nowrap">+ Ajouter</button>
+        </div>
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:6px">
+            <thead><tr style="background:var(--fond);border-bottom:2px solid var(--bord)">
+                <th style="text-align:left;padding:6px 8px">Désignation</th>
+                <th style="text-align:center;padding:6px 4px;width:60px">Qté</th>
+                <th style="text-align:right;padding:6px 4px;width:90px">P.U. (F)</th>
+                <th style="text-align:right;padding:6px 4px;width:90px">Montant</th>
+                <th style="width:36px;padding:6px 4px"></th>
+            </tr></thead>
+        <tbody id="rm-lignes-body"></tbody>
+        <tfoot><tr style="border-top:2px solid var(--accent)">
+            <td colspan="3" style="text-align:right;padding:6px 8px;font-weight:700">Coût</td>
+            <td style="text-align:right;padding:6px 4px;font-weight:700;white-space:nowrap"><span id="rm-lignes-total">0</span> F</td><td></td>
+        </tr></tfoot>
+    </table>
+
     <div class="dlg-section">Financement</div>
     <div class="form-row">
-        <div><label>Financement <span class="req">*</span></label>
+        <div><label>Source <span class="req">*</span></label>
             <select name="source_financement" onchange="toggleEmpruntFields(this)">
                 <option value="entreprise">Fonds propres</option>
                 <option value="emprunt">Emprunt</option>
@@ -2051,6 +2083,8 @@ sort($marquesSugg);
     <div class="emprunt-fields" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px 12px;font-size:12px;color:#1e40af;margin-top:6px">
         L'emprunt est créé pour le montant de la facture et devra être remboursé (onglet Emprunts).
     </div>
+
+    @include('parc._lieu', ['mode' => 'confirmation'])
     @include('parc._pieces', ['type' => 'maintenance', 'defaut' => 'facture', 'photoRequise' => true])
     <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
         <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
@@ -2093,6 +2127,21 @@ sort($marquesSugg);
     <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
         <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
         <button class="btn">Déclarer</button>
+    </div>
+</form>
+</dialog>
+
+{{-- Lieu d'une opération, quel que soit son état (clôturée, réalisée, payée) : indiquer ou confirmer sur le terrain --}}
+<dialog id="dlg-lieu">
+<h3>{!! $icLieu !!} <span id="dlg-lieu-titre">Lieu de l'opération</span></h3>
+<form id="form-lieu" method="POST" action="">
+    @csrf <input type="hidden" name="_method" value="PUT">
+    <input type="hidden" name="retour" id="lieu-retour">
+    <p id="lieu-op" style="margin:0 0 4px;font-size:12.5px;color:var(--gris)"></p>
+    @include('parc._lieu', ['mode' => 'confirmation'])
+    <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
+        <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
+        <button class="btn">Enregistrer le lieu</button>
     </div>
 </form>
 </dialog>
@@ -3033,10 +3082,17 @@ function statuerPanne(id){
     document.getElementById('s-desc').value=d.description;
     document.getElementById('s-urg').value=d.urgence;
     document.getElementById('s-info-vehic').textContent=vLabel;
-    document.getElementById('s-info-date').textContent=d.date_declaration||'';
+    document.getElementById('s-info-date').textContent=dateCourte(d.date_declaration);
+    document.getElementById('s-info-urg').textContent=d.urgence?'urgence '+String(d.urgence).toLowerCase():'';
     document.getElementById('s-info-desc').textContent=d.description;
     document.getElementById('s-diag').value=d.diagnostic||'';
-    document.getElementById('s-deci').value=d.decision||'';
+    // Décision retirée de la liste depuis : on la garde proposée pour cette panne
+    var deci=document.getElementById('s-deci');
+    if(d.decision && !Array.prototype.some.call(deci.options,function(o){return o.value===d.decision;})){
+        var od=new Option(d.decision,d.decision); var aj=deci.querySelector('option[data-ajout]');
+        deci.insertBefore(od,aj||null);
+    }
+    deci.value=d.decision||'';
     document.getElementById('s-cout').value=d.cout_reel||'';
     document.getElementById('s-statut').value=d.statut;
     document.getElementById('s-ddi').value=d.date_debut_intervention||'';
@@ -3073,6 +3129,7 @@ function renderLigneRow(l){
     tbody.appendChild(tr);
 }
 
+function dateCourte(v){ return v ? String(v).slice(0,10).split('-').reverse().join('/') : ''; }
 function escH(s){ var d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
 function formatN(n){ return Number(n).toLocaleString('fr-FR'); }
 
@@ -3794,7 +3851,7 @@ function realiserMaint(id){
     document.getElementById('form-realiser-maint').action='{{ url("parc/maintenances") }}/'+id+'/realiser';
     document.getElementById('rm-info-vehic').textContent=d.vehicule_label||'?';
     document.getElementById('rm-info-type').textContent=d.type_label||d.type_echeance;
-    document.getElementById('rm-info-echeance').textContent='Échéance : '+(d.prochaine_echeance||'Non définie');
+    document.getElementById('rm-info-echeance').textContent='Échéance prévue : '+(d.prochaine_echeance?dateCourte(d.prochaine_echeance):'non définie');
     document.getElementById('rm-type-code').value=d.type_echeance;
     var today=new Date().toISOString().slice(0,10);
     document.getElementById('rm-date').value=today;
@@ -3845,6 +3902,20 @@ function editPenal(id){
     document.getElementById('dlg-penal').showModal();
 }
 
+/* Lieu d'une opération : fenêtre dédiée, disponible même une fois l'opération clôturée */
+function confirmerLieu(type, id, retour){
+    var src = {panne: pannesData, maintenance: maintData, penalite: penalData}[type], d = src && src[id]; if (!d) return;
+    var lib = {panne: 'Panne', maintenance: 'Maintenance', penalite: 'Pénalité'}[type];
+    var date = d.date_declaration || d.date_infraction || d.prochaine_echeance || '';
+    document.getElementById('form-lieu').action = '{{ url("parc/lieu") }}/' + type + '/' + id;
+    document.getElementById('lieu-retour').value = retour || '';
+    document.getElementById('dlg-lieu-titre').textContent = 'Lieu de la ' + lib.toLowerCase();
+    document.getElementById('lieu-op').textContent = [lib, vLabels[d.vehicule_id] || '', date ? date.split('-').reverse().join('/') : '', d.type_label || d.description || ''].filter(Boolean).join(' · ');
+    var sel = document.querySelector('#dlg-lieu [data-l="commune"]');
+    if (sel) sel.required = type === 'penalite';
+    Lieu.remplir('dlg-lieu', d.loc || (d.lieu ? {commune: d.lieu} : null));
+    document.getElementById('dlg-lieu').showModal();
+}
 function statuerPenal(id){
     var d=penalData[id]; if(!d)return;
     var vLabel=vLabels[d.vehicule_id]||'?';
@@ -4461,6 +4532,65 @@ window.retirerDocument = function(btn, url){
     fd.append('_method', 'DELETE'); fd.append('motif_suppression', motif.trim());
     if (d) { fd.append('dossier_type', d.dataset.type); fd.append('dossier_id', d.dataset.id); }
     btn.disabled = true;
+    fetch(url, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': jeton, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
+        .then(r => r.json().then(j => ({ok: r.ok, j})))
+        .then(({ok, j}) => { if (ok) appliquer(j); else { btn.disabled = false; alert(erreurs(j)); } })
+        .catch(() => { btn.disabled = false; alert('Le retrait a échoué.'); });
+};
+
+/* Sélection de plusieurs documents : cases à cocher, puis retrait groupé avec un motif commun */
+function majSelectionDocs(){
+    const d = zone().querySelector('.docs'); if (!d) return;
+    const n = d.querySelectorAll('.doc[data-retirable].coche').length;
+    d.querySelector('.docs-sel-n').textContent = n ? n + ' document' + (n > 1 ? 's sélectionnés' : ' sélectionné') : 'Aucun document sélectionné';
+    const ok = d.querySelector('.docs-sel-ok');
+    ok.disabled = !n; ok.textContent = n ? 'Retirer la sélection (' + n + ')' : 'Retirer la sélection';
+}
+window.selectionDocuments = function(actif){
+    const d = zone().querySelector('.docs'); if (!d) return;
+    d.classList.toggle('sel-mode', actif);
+    d.querySelector('.docs-sel-btn').hidden = actif;
+    d.querySelector('.docs-selbar').hidden = !actif;
+    d.querySelectorAll('.doc[data-retirable]').forEach(doc => {
+        let cb = doc.querySelector('.doc-coche');
+        if (actif && !cb) {
+            cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'doc-coche';
+            cb.setAttribute('aria-label', 'Sélectionner ' + (doc.dataset.libelle || 'ce document'));
+            cb.addEventListener('change', () => { doc.classList.toggle('coche', cb.checked); majSelectionDocs(); });
+            doc.prepend(cb);
+        }
+        if (!actif) { cb?.remove(); doc.classList.remove('coche'); }
+    });
+    majSelectionDocs();
+};
+window.selectionDocumentsTout = function(){
+    const d = zone().querySelector('.docs'); if (!d) return;
+    const cases = [...d.querySelectorAll('.doc[data-retirable] .doc-coche')];
+    const tout = cases.some(cb => !cb.checked);
+    cases.forEach(cb => { cb.checked = tout; cb.closest('.doc').classList.toggle('coche', tout); });
+    majSelectionDocs();
+};
+// En mode sélection, un clic sur la ligne coche le document (sans ouvrir l'aperçu ni lancer d'action)
+document.addEventListener('click', e => {
+    const doc = e.target.closest('.docs.sel-mode .doc[data-retirable]');
+    if (!doc || e.target.classList.contains('doc-coche')) return;
+    e.preventDefault(); e.stopPropagation();
+    const cb = doc.querySelector('.doc-coche'); cb.checked = !cb.checked;
+    doc.classList.toggle('coche', cb.checked); majSelectionDocs();
+}, true);
+window.retirerSelectionDocuments = function(url){
+    const d = zone().querySelector('.docs'); if (!d) return;
+    const choisis = [...d.querySelectorAll('.doc[data-retirable].coche')];
+    if (!choisis.length) return;
+    const noms = choisis.slice(0, 8).map(x => '• ' + (x.dataset.libelle || '')).join('\n') + (choisis.length > 8 ? '\n… et ' + (choisis.length - 8) + ' autre(s)' : '');
+    const motif = prompt('Retirer ' + choisis.length + ' document' + (choisis.length > 1 ? 's' : '') + ' du dossier :\n' + noms + '\n\nMotif du retrait (obligatoire, 5 caractères min.) :');
+    if (motif === null) return;
+    if (motif.trim().length < 5) { alert('Le motif est obligatoire (5 caractères minimum).'); return; }
+    const fd = new FormData();
+    choisis.forEach(x => fd.append('ids[]', x.dataset.docId));
+    fd.append('motif_suppression', motif.trim());
+    fd.append('dossier_type', d.dataset.type); fd.append('dossier_id', d.dataset.id);
+    const btn = d.querySelector('.docs-sel-ok'); btn.disabled = true;
     fetch(url, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': jeton, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
         .then(r => r.json().then(j => ({ok: r.ok, j})))
         .then(({ok, j}) => { if (ok) appliquer(j); else { btn.disabled = false; alert(erreurs(j)); } })

@@ -66,6 +66,7 @@ class ParcController extends Controller
 
         $kpi = $this->calculerKpi($vehicules, $exDebut, $exFin);
         $typesPenalite = TypeParc::penalites();
+        $decisionsPanne = TypeParc::decisionsPanne();
         $typesMaintenance = TypeParc::maintenances();
         $motifsAbsence = TypeParc::motifsAbsence();
 
@@ -122,7 +123,7 @@ class ParcController extends Controller
         return view('parc.index', compact(
             'docsResume', 'docsARenouveler', 'accueil', 'communes', 'carte',
             'vehicules', 'chauffeurs', 'collaborateurs', 'pannes', 'recettes',
-            'maintenances', 'penalites', 'kpi', 'typesPenalite', 'typesMaintenance',
+            'maintenances', 'penalites', 'kpi', 'typesPenalite', 'typesMaintenance', 'decisionsPanne',
             'motifsAbsence', 'dateJour', 'grilleJour', 'alertesManquants', 'recouvrements',
             'depenses', 'typesDepense', 'emprunts',
             'pretsAccordes', 'autresRessources', 'typesRessource', 'caisses',
@@ -2164,6 +2165,75 @@ class ParcController extends Controller
         $c = \App\Models\CommuneParc::ajouter($v['libelle']);
         if ($c->wasRecentlyCreated) AuditLog::log('creation', 'parametre_parc', 'Communes', $c->nom . ' (ajoutée depuis un formulaire)');
         return response()->json(['code' => $c->nom, 'libelle' => $c->nom]);
+    }
+
+    /**
+     * Suppression groupée (sélection multiple dans une longue liste). Chaque élément passe par sa suppression
+     * habituelle : mêmes contrôles, même journal d'audit, mêmes effets (caisse, recouvrements, dépenses liées).
+     * Tout ou rien : une erreur sur un élément annule l'ensemble.
+     */
+    private const SUPPRESSION_GROUPEE = [
+        // segment d'URL => [modèle, méthode de suppression, onglet de retour, singulier, pluriel]
+        'pannes'        => [Panne::class, 'destroyPanne', 'pannes', 'panne supprimée', 'pannes supprimées'],
+        'recettes'      => [RecetteVehicule::class, 'destroyRecette', 'recettes', 'recette supprimée', 'recettes supprimées'],
+        'maintenances'  => [MaintenancePreventive::class, 'destroyMaintenance', 'maint', 'échéance supprimée', 'échéances supprimées'],
+        'penalites'     => [Penalite::class, 'destroyPenalite', 'penal', 'pénalité supprimée', 'pénalités supprimées'],
+        'recouvrements' => [Recouvrement::class, 'destroyRecouvrement', 'recouv', 'recouvrement supprimé', 'recouvrements supprimés'],
+        'depenses'      => [Depense::class, 'destroyDepense', 'depenses', 'dépense supprimée', 'dépenses supprimées'],
+        'emprunts'      => [Emprunt::class, 'destroyEmprunt', 'emprunts', 'emprunt supprimé', 'emprunts supprimés'],
+        'prets'         => [PretAccorde::class, 'destroyPret', 'prets', 'prêt supprimé', 'prêts supprimés'],
+        'ressources'    => [AutreRessource::class, 'destroyAutreRessource', 'ressources', 'ressource supprimée', 'ressources supprimées'],
+    ];
+
+    public function supprimerSelection(Request $r)
+    {
+        $this->autoriser($r);
+        abort_unless($r->user()->estAdmin(), 403, 'Seuls l\'administrateur et le chargé des opérations peuvent supprimer.');
+        $v = $r->validate([
+            'type' => 'required|in:' . implode(',', array_keys(self::SUPPRESSION_GROUPEE)),
+            'ids' => 'required|array|min:1|max:500',
+            'ids.*' => 'integer',
+            'motif_suppression' => 'required|string|min:5|max:400',
+        ], [
+            'type.*' => 'Cette liste ne permet pas la suppression groupée.',
+            'ids.required' => 'Sélectionnez au moins un élément.',
+            'ids.max' => 'Pas plus de 500 éléments à la fois.',
+            'motif_suppression.required' => 'Indiquez le motif de la suppression.',
+            'motif_suppression.min' => 'Le motif doit compter au moins 5 caractères.',
+        ]);
+        [$classe, $methode, $onglet, $un, $plusieurs] = self::SUPPRESSION_GROUPEE[$v['type']];
+        $objets = $classe::whereIn('id', array_unique($v['ids']))->get();
+        $n = $objets->count();
+        if (!$n) return back()->withErrors(['selection' => 'Aucun élément à supprimer : la sélection a peut-être déjà été supprimée.']);
+        $r->merge(['motif_suppression' => trim($v['motif_suppression']) . " (suppression groupée de {$n})"]);
+        DB::transaction(function () use ($objets, $methode, $r) {
+            foreach ($objets as $o) $this->{$methode}($r, $o);
+        });
+        return redirect()->route('parc.index', ['tab' => $onglet])->with('succes', $n . ' ' . ($n > 1 ? $plusieurs : $un) . '.');
+    }
+
+    /**
+     * Lieu d'une opération (panne, maintenance, pénalité) indiqué ou confirmé sur le terrain, quel que soit son état :
+     * une opération clôturée, réalisée ou payée garde son lieu modifiable (les fenêtres Statuer/Réaliser disparaissent alors).
+     */
+    public function confirmerLieu(Request $r, string $type, int $id)
+    {
+        $this->autoriser($r);
+        abort_if($r->user()->aRole('direction'), 403, 'La direction consulte le parc sans le modifier.');
+        $op = match ($type) {
+            'panne' => Panne::findOrFail($id),
+            'maintenance' => \App\Models\MaintenancePreventive::findOrFail($id),
+            'penalite' => \App\Models\Penalite::findOrFail($id),
+        };
+        $r->validate(\App\Services\LocalisationOperations::regles($type === 'penalite'), \App\Services\LocalisationOperations::messages());
+        $r->merge(['loc' => array_merge((array) $r->input('loc', []), ['etape' => 'confirmation'])]);
+        $loc = \App\Services\LocalisationOperations::enregistrer($op, $r);
+        // Pénalité : le lieu de l'infraction suit la commune
+        if ($type === 'penalite' && $loc?->commune && $op->lieu !== $loc->commune) $op->update(['lieu' => $loc->commune]);
+        $onglet = ['panne' => 'pannes', 'maintenance' => 'maint', 'penalite' => 'penal'][$type];
+        $onglet = $r->input('retour') === 'carte' ? 'carte' : $onglet;
+        return redirect()->route('parc.index', ['tab' => $onglet])
+            ->with('succes', $loc?->estConfirmee() ? 'Lieu confirmé sur le terrain.' : 'Lieu enregistré.');
     }
 
     /**

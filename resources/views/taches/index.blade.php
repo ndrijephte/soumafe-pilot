@@ -339,7 +339,7 @@ function ouvrirTexte(action){
     const n = choisies().length, d = document.getElementById('dlg-texte'), zone = document.getElementById('dt-texte');
     document.getElementById('dt-titre').textContent = action === 'bloquer' ? `Bloquer ${n} tâche(s)` : `Commenter ${n} tâche(s)`;
     document.getElementById('dt-aide').textContent = action === 'bloquer'
-        ? 'Motif du blocage : il est enregistré sur chaque tâche, les pilotes sont prévenus et il figure dans le rapport de review.'
+        ? 'Motif du blocage : il est enregistré sur chaque tâche, les pilotes sont prévenus et il figure dans le rapport de review. Au Daily du lendemain, ces tâches ne passent pas en « réalisé » : elles apparaissent dans les défis.'
         : 'Le commentaire est ajouté au journal de chaque tâche ; il est repris dans le rapport de review du sprint.';
     zone.value = '';
     document.getElementById('dt-ok').onclick = () => { if (!zone.value.trim()) { zone.focus(); return; } operation(action, zone.value.trim()); };

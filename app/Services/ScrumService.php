@@ -288,6 +288,45 @@ class ScrumService
         return TexteRiche::liste($liste) ?? '';
     }
 
+    /** Libellé comparable (casse et espaces ignorés). */
+    private static function cleLibelle(string $l): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $l)));
+    }
+
+    /**
+     * Règle du Daily : ce qu'un membre a consigné dans « À faire » au Daily précédent passe par défaut dans
+     * « Réalisé » au Daily suivant, sauf s'il a déclaré entre-temps dans « Mes activités » la tâche bloquée,
+     * non réalisée (confirmation infirmée) ou reportée. Le texte consigné fait foi (y compris une ligne retouchée).
+     *
+     * @return string[] libellés repris, dans l'ordre du Daily précédent
+     */
+    private static function realisesParDefaut(DailyScrum $daily, ?DailyScrum $precedent, int $userId, Carbon $date, bool $aDate, \Closure $perimetre): array
+    {
+        if (!$precedent) return [];
+        $entree = DailyScrumEntree::where('daily_scrum_id', $precedent->id)->where('user_id', $userId)->first();
+        // « … et N autre(s) » : résumé de liste, pas une tâche
+        $items = array_values(array_filter(TexteRiche::elements($entree?->taches_jour), fn($l) => !preg_match('/^…\s*et \d+ autre/u', $l)));
+        if (!$items) return [];
+
+        $debut = $precedent->date_reunion->copy()->startOfDay();
+        $ids = Tache::where('user_id', $userId)->where($perimetre)->pluck('id');
+        // Bloquées à un moment depuis le Daily précédent (blocage déclaré au plus tard ce jour, pas levé avant le Daily précédent)
+        $exclues = Blocage::whereIn('tache_id', $ids)
+            ->whereRaw('DATE(COALESCE(date_blocage, created_at)) <= ?', [$date->toDateString()])
+            ->where(fn($q) => $q->whereNull('date_levee')->orWhereDate('date_levee', '>=', $debut))
+            ->pluck('tache_id');
+        // Déclarées non réalisées pour un jour de la période
+        $exclues = $exclues->merge(ConfirmationTache::where('user_id', $userId)->where('statut', 'infirmee')
+            ->whereDate('date', '>=', $debut)->whereDate('date', '<', $date)->pluck('tache_id'));
+        // Daily du jour : état actuel de « Mes activités » (bloquée sans motif saisi, ou reportée)
+        if (!$aDate) $exclues = $exclues->merge(Tache::whereIn('id', $ids)->whereIn('statut', ['bloque', 'reporte'])->pluck('id'));
+
+        $cles = Tache::whereIn('id', $exclues->filter()->unique())->get()
+            ->flatMap(fn($t) => [self::cleLibelle(self::libelleTache($t, $daily)), self::cleLibelle($t->intitule)])->unique()->all();
+        return array_values(array_filter($items, fn($l) => !in_array(self::cleLibelle($l), $cles, true)));
+    }
+
     /** Calcule les champs automatiques d'une ligne du Daily. */
     public static function calculerEntree(DailyScrum $daily, int $userId): array
     {
@@ -307,8 +346,11 @@ class ScrumService
         $faites = Tache::where('user_id', $userId)->where('statut', 'termine')->where($dansSprintOuHors)
             ->whereNotNull('date_fin_reelle')->whereDate('date_fin_reelle', '>=', $veille)->whereDate('date_fin_reelle', '<', $date)
             ->orderBy('date_fin_reelle')->get();
-        // Rien de terminé sur la période : les dernière(s) tâche(s) terminée(s) avant ce jour (même jour de clôture)
-        if ($faites->isEmpty()) {
+        // Réalisés par défaut : ce que le Daily précédent consignait dans « À faire » pour ce membre,
+        // sauf ce qu'il a déclaré depuis, dans « Mes activités », bloqué, non réalisé ou reporté
+        $parDefaut = self::realisesParDefaut($daily, $precedent, $userId, $date, $aDate, $dansSprintOuHors);
+        // Rien de terminé ni de prévu au Daily précédent : les dernière(s) tâche(s) terminée(s) avant ce jour (même jour de clôture)
+        if ($faites->isEmpty() && !$parDefaut) {
             $dernierJour = Tache::where('user_id', $userId)->where('statut', 'termine')->where($dansSprintOuHors)
                 ->whereNotNull('date_fin_reelle')->whereDate('date_fin_reelle', '<', $date)->max('date_fin_reelle');
             if ($dernierJour) {
@@ -316,7 +358,9 @@ class ScrumService
                     ->whereDate('date_fin_reelle', Carbon::parse($dernierJour)->toDateString())->orderBy('id')->get();
             }
         }
-        $hier = self::puces($faites->map(fn($t) => self::libelleTache($t, $daily)));
+        // Le « à faire » d'hier d'abord, puis les tâches terminées qui n'y figuraient pas
+        $hier = self::puces(collect($parDefaut)->concat($faites->map(fn($t) => self::libelleTache($t, $daily)))
+            ->unique(fn($l) => self::cleLibelle($l))->values());
 
         // Ce jour : Daily de sprint = tâches du sprint puis hors sprint ; Daily hors sprint = tâches des sprints en cours et hors sprint
         $taches = $aDate

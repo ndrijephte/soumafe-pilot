@@ -71,6 +71,13 @@ class TexteRiche
         return $li === '' ? null : "<ul>{$li}</ul>";
     }
 
+    /** Éléments d'une liste (puces HTML ou lignes de texte), sans les puces ni les lignes vides. */
+    public static function elements(?string $v): array
+    {
+        $lignes = array_map(fn($l) => trim(preg_replace('/^\s*[•\-\*]\s*/u', '', $l)), explode("\n", self::texte($v)));
+        return array_values(array_filter($lignes, fn($l) => $l !== ''));
+    }
+
     /** HTML sûr pour l'affichage (ancien texte brut converti). */
     public static function html(?string $v): string
     {

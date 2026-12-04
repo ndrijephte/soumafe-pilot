@@ -176,6 +176,7 @@ dialog textarea{min-height:70px;resize:vertical}
 {{-- Dialog blocage --}}
 <dialog id="dlg-blocage">
     <h3 style="color:var(--ko);margin-bottom:4px">Signaler un blocage</h3>
+    <p style="margin:0 0 8px;font-size:12px;color:var(--gris)">Au Daily Scrum, une tâche consignée « à faire » passe d'office en « réalisé » le lendemain : la déclarer bloquée la fait apparaître dans les défis à la place.</p>
     <form method="POST" action="{{ route('blocages.store', $tache) }}">@csrf
         <label>Type de blocage <span style="color:var(--ko)">*</span></label>
         <select name="type" required style="width:100%;padding:7px 10px;border:1px solid var(--bord);border-radius:8px;font-size:13px" @unless(auth()->user()->aRole('direction')) data-modalite="type_blocage" data-modalite-url="{{ route('modalites.store') }}" data-modalite-nom="un type de blocage" @endunless>

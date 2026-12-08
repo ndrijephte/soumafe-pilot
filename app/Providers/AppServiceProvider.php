@@ -11,7 +11,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Pages web : les vérifications de tables et colonnes (Schema::hasTable…) sont mémorisées le temps de la requête
+        // (lentes sur l'hébergement mutualisé). Les commandes et migrations gardent le schéma d'origine.
+        if (!$this->app->runningInConsole()) {
+            $this->app->singleton('db.schema', fn($app) => new \App\Support\SchemaMemorise($app['db']->connection()->getSchemaBuilder()));
+        }
     }
 
     /**

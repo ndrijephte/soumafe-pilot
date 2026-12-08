@@ -35,6 +35,22 @@ mark{background:#fef3c7;color:inherit;border-radius:2px;padding:0 1px}
 .rs-visionneuse .tete span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rs-visionneuse iframe,.rs-visionneuse img{display:block;width:100%;height:calc(90vh - 52px);border:0;object-fit:contain;background:#eef2f7}
 .pagination{margin-top:12px}
+/* Verrou d'un document */
+.rs-verrou{display:inline-flex;vertical-align:-2px;margin-left:6px;color:#b45309;cursor:help}
+.rs-acces{margin-top:14px;border:1px solid var(--bord);border-radius:10px;padding:10px 12px;background:#f8fafc}
+.rs-acces-choix{display:flex;gap:8px;flex-wrap:wrap}
+.rs-acces-choix label{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--bord);border-radius:999px;background:#fff;font-size:12.5px;cursor:pointer;color:#334155}
+.rs-acces-choix label:has(input:checked){border-color:var(--accent);background:#eef5fc;color:var(--accent);font-weight:600}
+.rs-acces-choix input{accent-color:var(--accent);margin:0}
+.rs-qui{margin-top:10px}
+.rs-qui[hidden]{display:none}
+.rs-qui .sous{font-size:11.5px;font-weight:600;color:var(--gris);margin:8px 0 5px;text-transform:uppercase;letter-spacing:.03em}
+.rs-coches{display:flex;flex-wrap:wrap;gap:6px 14px}
+.rs-coches.personnes{max-height:150px;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;padding:2px}
+.rs-coches label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#334155;cursor:pointer;min-width:0}
+.rs-coches label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-coches input{accent-color:var(--accent);margin:0;flex:none}
+.rs-qui .note{font-size:11.5px;color:var(--gris);margin:8px 0 0}
 </style>
 @endpush
 @section('contenu')
@@ -47,6 +63,7 @@ $icEdit = $ic('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 
 $icTrash = $ic('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>');
 $icPlus = $ic('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 14);
 $icLoupe = $ic('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 15);
+$icVerrou = $ic('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 14);
 $icDoc = $ic('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', 18);
 // Mots recherchés surlignés dans le titre, accents ignorés (« procedure » trouve « Procédure »)
 $variantes = ['a' => '[aàâä]', 'e' => '[eéèêë]', 'i' => '[iîï]', 'o' => '[oôö]', 'u' => '[uùûü]', 'c' => '[cç]'];
@@ -106,6 +123,7 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
             @else
                 <a class="rs-titre" href="{{ $l['telecharger'] }}">{!! $surligner($l['titre']) !!}</a>
             @endif
+            @if(!empty($l['restreint']))<span class="rs-verrou" title="{{ $l['acces'] }}" aria-label="{{ $l['acces'] }}">{!! $icVerrou !!}</span>@endif
             @if($l['description'] || $l['fichier'])<span class="rs-desc" title="{{ $l['description'] }}">{{ $l['description'] ?: $l['fichier'] }}</span>@endif
         </td>
         <td class="nw">{{ $l['categorie'] }}</td>
@@ -123,7 +141,7 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
                 <a class="ib" href="{{ $l['telecharger'] }}" title="Télécharger" aria-label="Télécharger">{!! $icTelecharger !!}</a>
                 @if($l['modifiable'])
                 @php $d = $l['modele']; @endphp
-                <button type="button" class="ib" data-sans-icone title="Modifier" aria-label="Modifier" data-doc="{{ json_encode(['id' => $d->id, 'titre' => $d->titre, 'categorie' => $d->categorie, 'description' => $d->description, 'projet_id' => $d->projet_id, 'date' => $d->date_document->toDateString(), 'fichier' => $d->nom_original]) }}" onclick="rsModifier(JSON.parse(this.dataset.doc))">{!! $icEdit !!}</button>
+                <button type="button" class="ib" data-sans-icone title="Modifier" aria-label="Modifier" data-doc="{{ json_encode(['id' => $d->id, 'titre' => $d->titre, 'categorie' => $d->categorie, 'description' => $d->description, 'projet_id' => $d->projet_id, 'date' => $d->date_document->toDateString(), 'fichier' => $d->nom_original, 'acces' => $d->acces ?? 'tous', 'acces_roles' => $d->acces_roles ?? [], 'acces_users' => $d->acces_users ?? []]) }}" onclick="rsModifier(JSON.parse(this.dataset.doc))">{!! $icEdit !!}</button>
                 <form method="POST" action="{{ route('ressources.destroy', $d) }}" style="display:inline" onsubmit="return demanderMotifSuppression(this,'ce document')">@csrf @method('DELETE')<input type="hidden" name="motif_suppression" class="motif-suppr-input"><button class="ib ko" data-sans-icone title="Retirer des ressources" aria-label="Supprimer">{!! $icTrash !!}</button></form>
                 @endif
             @endif
@@ -141,7 +159,7 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
 @if($peutDeposer)
 <dialog id="dlg-rs" class="fm-dlg">
     <div class="fm-tete"><span class="fm-ic">{!! $icDoc !!}</span>
-        <div><h3 id="rsTitre">Déposer un document</h3><p>Le document sera accessible à tous les collaborateurs, retrouvable par son nom, sa catégorie, sa date et son projet.</p></div>
+        <div><h3 id="rsTitre">Déposer un document</h3><p>Retrouvable par son nom, sa catégorie, sa date et son projet. Vous choisissez qui peut le voir.</p></div>
     </div>
     <form method="POST" action="{{ route('ressources.store') }}" enctype="multipart/form-data" id="rs-form">
         @csrf
@@ -168,6 +186,24 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
         </select>
         <label class="fm-lab" for="rs-desc">Description <span class="fac">facultatif — aide à retrouver le document</span></label>
         <textarea name="description" id="rs-desc" class="fm-champ" rows="3" maxlength="2000" placeholder="Objet, version, à qui il s'adresse…"></textarea>
+        <div class="rs-acces">
+            <div class="fm-lab" style="margin-top:0">Qui peut voir ce document ?</div>
+            <div class="rs-acces-choix" role="radiogroup">
+                <label><input type="radio" name="acces" value="tous" checked onchange="rsAcces()"> Tous les collaborateurs</label>
+                <label><input type="radio" name="acces" value="restreint" onchange="rsAcces()"> {!! $icVerrou !!} Accès restreint</label>
+            </div>
+            <div class="rs-qui" id="rs-qui" hidden>
+                <div class="sous">Rôles autorisés</div>
+                <div class="rs-coches">
+                    @foreach($rolesAcces as $ro)<label><input type="checkbox" name="acces_roles[]" value="{{ $ro->code }}"><span>{{ $ro->libelle }}</span></label>@endforeach
+                </div>
+                <div class="sous">Personnes autorisées</div>
+                <div class="rs-coches personnes">
+                    @foreach($personnesAcces as $pe)@if($pe->id !== auth()->id())<label><input type="checkbox" name="acces_users[]" value="{{ $pe->id }}"><span>{{ $pe->nomComplet() }}</span></label>@endif @endforeach
+                </div>
+                <p class="note">Vous (déposant), les administrateurs et les chargés des opérations le voyez toujours. Sans aucune case cochée, le document vous reste réservé.</p>
+            </div>
+        </div>
         <div class="fm-pied">
             <button type="button" class="btn-s" data-sans-icone onclick="this.closest('dialog').close()">Annuler</button>
             <button class="btn-p" id="rs-valider">Déposer</button>
@@ -243,13 +279,26 @@ function rsOuvrir(d) {
     document.getElementById('rs-date').value = d.date || '{{ today()->toDateString() }}';
     document.getElementById('rs-projet').value = d.projet_id || '';
     document.getElementById('rs-desc').value = d.description || '';
+    rsRemplirAcces(d);
     document.getElementById('dlg-rs').showModal();
+}
+function rsAcces() {
+    var restreint = document.querySelector('#rs-form input[name=acces][value=restreint]').checked;
+    document.getElementById('rs-qui').hidden = !restreint;
+}
+function rsRemplirAcces(d) {
+    var f = document.getElementById('rs-form');
+    f.querySelector('input[name=acces][value=' + (d.acces === 'restreint' ? 'restreint' : 'tous') + ']').checked = true;
+    var roles = (d.acces_roles || []).map(String), users = (d.acces_users || []).map(String);
+    f.querySelectorAll('input[name="acces_roles[]"]').forEach(function (c) { c.checked = roles.indexOf(c.value) >= 0; });
+    f.querySelectorAll('input[name="acces_users[]"]').forEach(function (c) { c.checked = users.indexOf(c.value) >= 0; });
+    rsAcces();
 }
 function rsDeposer() { rsOuvrir({}); }
 function rsModifier(d) { rsOuvrir(d); }
 @if($errors->any() && old('titre'))
 // Erreur de validation : la fenêtre se rouvre avec la saisie
-rsOuvrir({titre: @js(old('titre')), categorie: @js(old('categorie')), date: @js(old('date_document')), projet_id: @js(old('projet_id')), description: @js(old('description'))});
+rsOuvrir({titre: @js(old('titre')), categorie: @js(old('categorie')), date: @js(old('date_document')), projet_id: @js(old('projet_id')), description: @js(old('description')), acces: @js(old('acces')), acces_roles: @js(old('acces_roles', [])), acces_users: @js(old('acces_users', []))});
 @endif
 @endif
 </script>

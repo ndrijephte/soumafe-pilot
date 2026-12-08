@@ -11,8 +11,28 @@ class RessourceDocumentaire extends Model
     use SoftDeletes;
 
     protected $table = 'ressources_documentaires';
-    protected $fillable = ['titre', 'categorie', 'description', 'projet_id', 'date_document', 'fichier', 'nom_original', 'mime', 'taille', 'depose_par'];
-    protected $casts = ['date_document' => 'date'];
+    protected $fillable = ['titre', 'categorie', 'description', 'projet_id', 'date_document', 'fichier', 'nom_original', 'mime', 'taille', 'depose_par', 'acces', 'acces_roles', 'acces_users'];
+    protected $casts = ['date_document' => 'date', 'acces_roles' => 'array', 'acces_users' => 'array'];
+
+    /** Document verrouillé : visible seulement par les rôles et personnes choisis. */
+    public function estRestreint(): bool { return ($this->acces ?? 'tous') === 'restreint'; }
+
+    /** Le déposant et les administrateurs voient toujours le document ; sinon selon le verrou. */
+    public function visiblePar(User $u): bool
+    {
+        if (!$this->estRestreint() || $u->estAdmin() || (int) $this->depose_par === (int) $u->id) return true;
+        return in_array($u->role, $this->acces_roles ?? [], true) || in_array((int) $u->id, array_map('intval', $this->acces_users ?? []), true);
+    }
+
+    /** Qui peut voir le document, en clair (infobulle du cadenas). */
+    public function libelleAcces(): string
+    {
+        if (!$this->estRestreint()) return 'Visible par tous les collaborateurs';
+        $roles = Role::whereIn('code', $this->acces_roles ?? [])->pluck('libelle');
+        $noms = User::whereIn('id', $this->acces_users ?? [])->get()->map(fn($u) => $u->nomComplet());
+        $qui = $roles->concat($noms)->filter()->join(', ');
+        return 'Accès restreint : ' . ($qui !== '' ? $qui . ', ' : '') . 'le déposant et les administrateurs';
+    }
 
     public function projet(): BelongsTo { return $this->belongsTo(Projet::class); }
     public function deposant(): BelongsTo { return $this->belongsTo(User::class, 'depose_par'); }

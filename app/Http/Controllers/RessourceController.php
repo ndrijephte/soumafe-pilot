@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{AuditLog, CategorieDocumentaire, CompteRendu, Projet, RessourceDocumentaire, User};
+use App\Models\{AuditLog, CategorieDocumentaire, CompteRendu, Projet, RessourceDocumentaire, Role, User};
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\{Schema, Storage};
@@ -68,7 +68,10 @@ class RessourceController extends Controller
         $auteurs = User::whereIn('id', RessourceDocumentaire::whereNotNull('depose_par')->distinct()->pluck('depose_par')
             ->merge(CompteRendu::where('statut', 'confirme')->distinct()->pluck('redacteur_id')))->orderBy('name')->get();
         $peutDeposer = !$user->aRole('invite');
-        return view('ressources.index', compact('pagine', 'f', 'categories', 'categoriesFiltre', 'projets', 'auteurs', 'peutDeposer'));
+        // Administrateurs et chargés des opérations voient tout : seuls les autres rôles se cochent
+        $rolesAcces = Role::whereNotIn('code', ['administrateur', 'charge_operations'])->orderBy('libelle')->get(['code', 'libelle']);
+        $personnesAcces = User::where('actif', true)->orderBy('name')->get();
+        return view('ressources.index', compact('pagine', 'f', 'categories', 'categoriesFiltre', 'projets', 'auteurs', 'peutDeposer', 'rolesAcces', 'personnesAcces'));
     }
 
     /** Documents déposés, mis à la forme commune des lignes. */
@@ -76,7 +79,7 @@ class RessourceController extends Controller
     {
         if (!Schema::hasTable('ressources_documentaires')) return collect();
         $user = auth()->user();
-        return RessourceDocumentaire::with(['projet', 'deposant'])->get()->map(fn($d) => [
+        return RessourceDocumentaire::with(['projet', 'deposant'])->get()->filter(fn($d) => $d->visiblePar($user))->map(fn($d) => [
             'genre' => 'document', 'id' => $d->id, 'titre' => $d->titre, 'description' => (string) $d->description,
             'fichier' => $d->nom_original, 'categorie' => $d->categorie, 'format' => $d->format(), 'taille' => $d->taille,
             'date' => $d->date_document, 'projet_id' => $d->projet_id, 'projet' => $d->projet?->libelle,
@@ -84,6 +87,7 @@ class RessourceController extends Controller
             'ouvrir' => $d->estApercu() ? route('ressources.apercu', $d) : null,
             'telecharger' => route('ressources.telecharger', $d),
             'modifiable' => $user->estPilote() || (int) $d->depose_par === (int) $user->id,
+            'restreint' => $d->estRestreint(), 'acces' => $d->estRestreint() ? $d->libelleAcces() : null,
             'modele' => $d,
         ]);
     }
@@ -130,8 +134,8 @@ class RessourceController extends Controller
             'projet_id' => $v['projet_id'] ?? null, 'date_document' => $v['date_document'],
             'fichier' => $chemin, 'nom_original' => $fichier->getClientOriginalName(),
             'mime' => $fichier->getMimeType(), 'taille' => $fichier->getSize(), 'depose_par' => $r->user()->id,
-        ]);
-        AuditLog::log('depot', 'ressources', $doc->titre, "{$doc->categorie} · {$doc->nom_original}");
+        ] + $this->acces($v));
+        AuditLog::log('depot', 'ressources', $doc->titre, "{$doc->categorie} · {$doc->nom_original}" . ($doc->estRestreint() ? ' · ' . $doc->libelleAcces() : ''));
         return redirect()->route('ressources.index')->with('succes', "« {$doc->titre} » est disponible dans les ressources.");
     }
 
@@ -139,7 +143,9 @@ class RessourceController extends Controller
     {
         $this->autoriserModification($r, $ressource);
         $v = $this->valider($r, false);
-        $ressource->update(collect($v)->only(['titre', 'categorie', 'description', 'projet_id', 'date_document'])->all() + ['projet_id' => $v['projet_id'] ?? null]);
+        $accesAvant = $ressource->libelleAcces();
+        $ressource->update(collect($v)->only(['titre', 'categorie', 'description', 'projet_id', 'date_document'])->all() + ['projet_id' => $v['projet_id'] ?? null] + $this->acces($v));
+        if ($ressource->libelleAcces() !== $accesAvant) AuditLog::log('modification', 'ressources', $ressource->titre, 'visibilité : ' . $ressource->libelleAcces());
         if ($r->hasFile('fichier')) { // nouvelle version du fichier
             $ancien = $ressource->fichier;
             $f = $r->file('fichier');
@@ -159,9 +165,10 @@ class RessourceController extends Controller
         return redirect()->back()->with('succes', "« {$ressource->titre} » retiré des ressources.");
     }
 
-    public function apercu(RessourceDocumentaire $ressource)
+    public function apercu(Request $r, RessourceDocumentaire $ressource)
     {
-        if (!$ressource->estApercu()) return $this->telecharger($ressource);
+        $this->autoriserLecture($r, $ressource);
+        if (!$ressource->estApercu()) return $this->telecharger($r, $ressource);
         abort_unless(Storage::disk(self::DISQUE)->exists($ressource->fichier), 404, 'Fichier introuvable.');
         return response()->file(Storage::disk(self::DISQUE)->path($ressource->fichier), [
             'Content-Type' => $ressource->estPdf() ? 'application/pdf' : $ressource->mime,
@@ -171,14 +178,32 @@ class RessourceController extends Controller
         ]);
     }
 
-    public function telecharger(RessourceDocumentaire $ressource)
+    public function telecharger(Request $r, RessourceDocumentaire $ressource)
     {
+        $this->autoriserLecture($r, $ressource);
         abort_unless(Storage::disk(self::DISQUE)->exists($ressource->fichier), 404, 'Fichier introuvable.');
         return Storage::disk(self::DISQUE)->download($ressource->fichier, $ressource->nom_original);
     }
 
+    private function autoriserLecture(Request $r, RessourceDocumentaire $d): void
+    {
+        abort_unless($d->visiblePar($r->user()), 403, "Ce document est en accès restreint : vous n'êtes pas autorisé à le consulter.");
+    }
+
+    /** Verrou choisi dans le formulaire : tous, ou restreint à des rôles et/ou des personnes. */
+    private function acces(array $v): array
+    {
+        $restreint = ($v['acces'] ?? 'tous') === 'restreint';
+        return [
+            'acces' => $restreint ? 'restreint' : 'tous',
+            'acces_roles' => $restreint ? array_values(array_unique($v['acces_roles'] ?? [])) : null,
+            'acces_users' => $restreint ? array_values(array_unique(array_map('intval', $v['acces_users'] ?? []))) : null,
+        ];
+    }
+
     private function autoriserModification(Request $r, RessourceDocumentaire $d): void
     {
+        $this->autoriserLecture($r, $d);
         abort_unless($r->user()->estPilote() || (int) $d->depose_par === (int) $r->user()->id, 403, 'Seul le déposant ou un pilote peut modifier ce document.');
     }
 
@@ -191,6 +216,9 @@ class RessourceController extends Controller
             'description' => 'nullable|string|max:2000',
             'projet_id' => 'nullable|exists:projets,id',
             'date_document' => 'required|date',
+            'acces' => 'nullable|in:tous,restreint',
+            'acces_roles' => 'nullable|array', 'acces_roles.*' => 'string|exists:roles,code',
+            'acces_users' => 'nullable|array', 'acces_users.*' => 'integer|exists:users,id',
         ], [
             'fichier.max' => 'Le fichier dépasse ' . (self::TAILLE_MAX_KO / 1024) . ' Mo.',
             'fichier.mimes' => 'Format non accepté (PDF, Word, Excel, PowerPoint, image, texte ou ZIP).',

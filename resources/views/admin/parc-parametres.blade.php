@@ -51,6 +51,11 @@ tr.inactif .pp-lib,tr.inactif .pp-int{color:var(--gris);text-decoration:line-thr
 .inter span:before{content:"";position:absolute;width:15px;height:15px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .15s}
 .inter input:checked+span{background:var(--accent)}
 .inter input:checked+span:before{transform:translateX(15px)}
+.ib.pp-corbeille{position:relative;width:34px;height:34px;border:1px solid #fecaca;background:#fff}
+.ib.pp-corbeille:not(:disabled):hover{background:#fef2f2}
+.ib.pp-corbeille:disabled{opacity:.4;cursor:default}
+.pp-corbeille .n{position:absolute;top:-6px;right:-7px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--ko);color:#fff;font-size:10.5px;font-weight:700;line-height:17px;text-align:center}
+.pp-pb{display:inline-flex;align-items:center;gap:6px;color:#b91c1c;font-size:12.5px;cursor:help;white-space:nowrap}
 .ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;border:none;background:none;cursor:pointer;color:var(--ko)}
 .ib:hover{background:#fee2e2}
 .ib:disabled{color:#cbd5e1;cursor:not-allowed;background:none}
@@ -78,8 +83,17 @@ tr.inactif .pp-lib,tr.inactif .pp-int{color:var(--gris);text-decoration:line-thr
         else $autres->push($p);
     }
     $categories = ['taxi' => 'Taxi', 'vtc' => 'VTC'];
-    $onglet = in_array(request('tab'), ['exercice', 'objectifs', 'listes'], true) ? request('tab') : 'listes';
+    $onglet = in_array(request('tab'), ['exercice', 'objectifs', 'listes', 'fichiers'], true) ? request('tab') : 'listes';
     $listeActive = array_key_exists(request('liste'), $listes) ? request('liste') : array_key_first($listes);
+    // Problème d'un fichier : icône et libellé court (le détail en infobulle)
+    $svgPb = fn($d) => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
+    $problemes = [
+        'Fichier' => [$svgPb('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9.5" y1="12.5" x2="14.5" y2="17.5"/><line x1="14.5" y1="12.5" x2="9.5" y2="17.5"/>'), 'Absent'],
+        'PDF' => [$svgPb('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><polyline points="8 13 10.5 16 13 12.5 16 15.5"/>'), 'Endommagé'],
+        'Image' => [$svgPb('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'), 'Image abîmée'],
+    ];
+    $problemes['Droits'] = [$svgPb('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'), 'Accès refusé'];
+    $problemes['Vide'] = [$svgPb('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>'), 'Vide'];
     $icSuppr = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 @endphp
 
@@ -99,6 +113,45 @@ tr.inactif .pp-lib,tr.inactif .pp-int{color:var(--gris);text-decoration:line-thr
     <button type="button" data-sans-icone data-onglet="listes" onclick="ppOnglet('listes')">Listes de choix</button>
     <button type="button" data-sans-icone data-onglet="objectifs" onclick="ppOnglet('objectifs')">Objectifs de recette</button>
     <button type="button" data-sans-icone data-onglet="exercice" onclick="ppOnglet('exercice')">Exercice mensuel</button>
+    <button type="button" data-sans-icone data-onglet="fichiers" onclick="ppOnglet('fichiers')">Fichiers illisibles @if($fichiersIllisibles->isNotEmpty())<span class="c" style="background:#fee2e2;color:#b91c1c;border-radius:999px;padding:0 7px;font-size:11px;margin-left:4px">{{ $fichiersIllisibles->count() }}</span>@endif</button>
+</div>
+
+{{-- ═══ FICHIERS ILLISIBLES ═══ --}}
+<div id="pp-fichiers" hidden>
+    <p class="pp-aide">Documents des dossiers du parc (véhicules, chauffeurs, pannes, maintenances, pénalités) dont le fichier ne s'ouvre pas : absent du serveur, vide ou endommagé.
+        Si vous avez encore le fichier, préférez « Joindre le fichier » dans le dossier concerné : catégorie, dates et références sont conservées.
+        Sinon, retirez-les ici : chaque retrait est inscrit au journal d'audit.</p>
+    @if($fichiersIllisibles->isEmpty())
+    <div class="pp-vide" style="padding:24px;text-align:center;color:var(--gris);border:1px dashed var(--bord);border-radius:10px;font-size:13px">Aucun fichier illisible : tous les documents du parc s'ouvrent correctement.</div>
+    @else
+    <form method="POST" action="{{ route('admin.parc-parametres.fichiers.nettoyer') }}" id="pp-nettoyage" onsubmit="return ppNettoyer(this)">
+        @csrf
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+            <span id="pp-nb-sel" style="font-size:12.5px;font-weight:600;color:#334155">Aucun fichier coché</span>
+            <input name="motif" maxlength="300" placeholder="Précision pour le journal (facultatif)" aria-label="Précision pour le journal" style="flex:1;min-width:220px;max-width:420px;padding:7px 10px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px">
+            <button class="ib pp-corbeille" id="pp-retirer" data-sans-icone disabled title="Cochez des fichiers à retirer" aria-label="Retirer les fichiers cochés">{!! $icSuppr !!}<span class="n" hidden></span></button>
+        </div>
+        <table class="pp-table">
+            <thead><tr>
+                <th style="width:34px"><input type="checkbox" onchange="ppToutCocher(this)" aria-label="Tout cocher" title="Tout cocher"></th>
+                <th>Document</th><th>Dossier</th><th>Problème</th><th>Déposé</th>
+            </tr></thead>
+            <tbody>
+            @foreach($fichiersIllisibles as $x)
+            @php $d = $x['doc']; @endphp
+            <tr>
+                <td><input type="checkbox" name="ids[]" value="{{ $d->id }}" class="pp-fic" onchange="ppMajNettoyage()" aria-label="Cocher {{ $d->libelle }}"></td>
+                <td><strong style="font-weight:600;color:#1e293b">{{ $d->libelle }}</strong><span style="display:block;font-size:11.5px;color:var(--gris)">{{ $d->categorieLibelle() }} · {{ $d->nom_original }}</span></td>
+                <td>{{ \App\Models\Document::libelleObjet($d->documentable) }}</td>
+                @php $r = $x['raison']; $pb = $problemes[match (true) { str_contains($r, 'vide') => 'Vide', str_contains($r, 'droits') => 'Droits', str_starts_with($r, 'PDF') => 'PDF', str_starts_with($r, 'Image') => 'Image', default => 'Fichier' }]; @endphp
+                <td><span class="pp-pb" title="{{ $x['raison'] }}">{!! $pb[0] !!}{{ $pb[1] }}</span></td>
+                <td style="white-space:nowrap;font-size:12px;color:#475569">{{ $d->created_at->format('d/m/Y') }}<span style="display:block;color:var(--gris)">{{ $d->deposePar?->name ?? '—' }}</span></td>
+            </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </form>
+    @endif
 </div>
 
 {{-- ═══ LISTES DE CHOIX ═══ --}}
@@ -227,9 +280,22 @@ tr.inactif .pp-lib,tr.inactif .pp-int{color:var(--gris);text-decoration:line-thr
 @push('scripts')
 <script>
 function ppOnglet(nom){
-    ['listes','objectifs','exercice'].forEach(function(t){ document.getElementById('pp-'+t).hidden = t !== nom; });
+    ['listes','objectifs','exercice','fichiers'].forEach(function(t){ document.getElementById('pp-'+t).hidden = t !== nom; });
     document.querySelectorAll('.pp-onglets button').forEach(function(b){ b.classList.toggle('actif', b.dataset.onglet === nom); });
     var u = new URL(location.href); u.searchParams.set('tab', nom); history.replaceState(null, '', u);
+}
+/* Fichiers illisibles : cases à cocher et confirmation */
+function ppMajNettoyage(){
+    var n = document.querySelectorAll('.pp-fic:checked').length;
+    document.getElementById('pp-nb-sel').textContent = n ? n + ' fichier' + (n > 1 ? 's cochés' : ' coché') : 'Aucun fichier coché';
+    var b = document.getElementById('pp-retirer'), c = b.querySelector('.n');
+    b.disabled = !n; c.hidden = !n; c.textContent = n;
+    b.title = n ? 'Retirer ' + (n > 1 ? 'les ' + n + ' fichiers cochés' : 'le fichier coché') : 'Cochez des fichiers à retirer';
+}
+function ppToutCocher(c){ document.querySelectorAll('.pp-fic').forEach(function(x){ x.checked = c.checked; }); ppMajNettoyage(); }
+function ppNettoyer(f){
+    var n = f.querySelectorAll('.pp-fic:checked').length;
+    return n > 0 && confirm('Retirer ' + n + ' document' + (n > 1 ? 's' : '') + ' illisible' + (n > 1 ? 's' : '') + ' des dossiers du parc ? Le retrait est inscrit au journal d\'audit.');
 }
 function ppListe(cat){
     document.querySelectorAll('[id^="liste-"]').forEach(function(p){ p.hidden = p.id !== 'liste-'+cat; });

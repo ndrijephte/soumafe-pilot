@@ -517,7 +517,18 @@ dialog.dlg-sr form{display:flex;flex-direction:column;max-height:calc(100dvh - 2
 .docs-selbar{display:flex;align-items:center;gap:12px;width:100%}
 .docs-selbar[hidden]{display:none}
 .docs-sel-n{margin-right:auto;font-size:12.5px;color:#334155;font-weight:600}
-.docs-btn.danger{background:var(--ko);box-shadow:none;padding:6px 14px}.docs-btn.danger:hover{background:#b91c1c}.docs-btn.danger:disabled{opacity:.45;cursor:default}
+.docs-selbar{gap:6px}
+.docs-ic{position:relative;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--bord);border-radius:8px;background:#fff;color:#475569;cursor:pointer}
+.docs-ic:hover{border-color:#bfdbfe;color:var(--accent);background:#f5f9ff}
+.docs-ic.danger{color:var(--ko);border-color:#fecaca}
+.docs-ic.danger:hover{background:#fef2f2;color:#b91c1c}
+.docs-ic:disabled{opacity:.4;cursor:default;background:#fff}
+.docs-ic[hidden]{display:none}
+.docs-ic .n{position:absolute;top:-6px;right:-7px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--ko);color:#fff;font-size:10.5px;font-weight:700;line-height:17px;text-align:center}
+/* Retour visible après une action dans le dossier (retrait, dépôt…) */
+.docs-retour{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:8px 12px;border-radius:8px;font-size:12.5px;font-weight:600}
+.docs-retour.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+.docs-retour.ko{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
 .docs.sel-mode .doc[data-retirable]{cursor:pointer}
 .docs.sel-mode .doc[data-retirable].coche{border-color:var(--accent);background:#f5f9ff}
 .docs.sel-mode .doc:not([data-retirable]){opacity:.5}
@@ -4424,7 +4435,15 @@ function appliquer(j){
     if (j.html) zone().innerHTML = j.html;
     const d = zone().querySelector('.docs');
     if (d && j.compteur) majCompteur(d.dataset.type, d.dataset.id, j.compteur);
-    if (j.message) { const m = zone().querySelector('.docs-msg'); if (m) { m.textContent = j.message; m.className = 'docs-msg ' + (j.ok ? 'ok' : 'ko'); } }
+    if (j.message) {
+        // bandeau bien visible sous le titre du dossier (à défaut, message près du bouton Joindre)
+        const tete = zone().querySelector('.docs-tete');
+        const m = zone().querySelector('.docs-msg'); if (m && !tete) { m.textContent = j.message; m.className = 'docs-msg ' + (j.ok ? 'ok' : 'ko'); }
+        if (tete) {
+            const b = document.createElement('div'); b.className = 'docs-retour ' + (j.ok === false ? 'ko' : 'ok'); b.setAttribute('role', 'status'); b.textContent = j.message;
+            tete.after(b); setTimeout(() => b.remove(), 7000);
+        }
+    }
 }
 
 function erreurs(j){
@@ -4542,9 +4561,10 @@ window.retirerDocument = function(btn, url){
 function majSelectionDocs(){
     const d = zone().querySelector('.docs'); if (!d) return;
     const n = d.querySelectorAll('.doc[data-retirable].coche').length;
-    d.querySelector('.docs-sel-n').textContent = n ? n + ' document' + (n > 1 ? 's sélectionnés' : ' sélectionné') : 'Aucun document sélectionné';
-    const ok = d.querySelector('.docs-sel-ok');
-    ok.disabled = !n; ok.textContent = n ? 'Retirer la sélection (' + n + ')' : 'Retirer la sélection';
+    d.querySelector('.docs-sel-n').textContent = n + ' sélectionné' + (n > 1 ? 's' : '');
+    const ok = d.querySelector('.docs-sel-ok'), c = ok.querySelector('.n');
+    ok.disabled = !n; c.hidden = !n; c.textContent = n;
+    ok.title = n ? 'Retirer ' + (n > 1 ? 'les ' + n + ' documents sélectionnés' : 'le document sélectionné') : 'Cochez des documents à retirer';
 }
 window.selectionDocuments = function(actif){
     const d = zone().querySelector('.docs'); if (!d) return;

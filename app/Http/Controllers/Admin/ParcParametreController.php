@@ -2,7 +2,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\{AuditLog, ParametreParc, TypeParc};
+use App\Models\{AuditLog, Document, ParametreParc, TypeParc};
 use App\Services\ExerciceParc;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -23,7 +23,36 @@ class ParcParametreController extends Controller
                 ];
             }
         }
-        return view('admin.parc-parametres', compact('parametres', 'listes'));
+        // Documents du parc dont le fichier ne s'ouvre pas (absent, vide, endommagé)
+        $fichiersIllisibles = Schema::hasTable('documents')
+            ? Document::with(['documentable', 'deposePar'])->latest()->get()
+                ->map(fn($d) => ['doc' => $d, 'raison' => $d->defautFichier()])->filter(fn($x) => $x['raison'] !== null)->values()
+            : collect();
+        return view('admin.parc-parametres', compact('parametres', 'listes', 'fichiersIllisibles'));
+    }
+
+    /** Nettoyage : retrait des documents dont le fichier est illisible (re-vérifié au moment du retrait, journalisé). */
+    public function nettoyerFichiers(Request $r)
+    {
+        abort_unless($r->user()->estAdmin(), 403);
+        $r->validate(['ids' => 'required|array|min:1', 'ids.*' => 'integer', 'motif' => 'nullable|string|max:300'],
+            ['ids.required' => 'Cochez au moins un fichier à retirer.']);
+        $retires = 0; $ignores = 0;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($r, &$retires, &$ignores) {
+            foreach (Document::with('documentable')->whereIn('id', $r->input('ids'))->get() as $d) {
+                $raison = $d->defautFichier();
+                if ($raison === null) { $ignores++; continue; } // rejoint ou réparé entre-temps : on le garde
+                $motif = 'Nettoyage des fichiers illisibles : ' . $raison . ($r->filled('motif') ? ' — ' . trim($r->motif) : '');
+                $d->update(['supprime_par' => $r->user()->id, 'motif_suppression' => mb_substr($motif, 0, 500)]);
+                $d->delete();
+                AuditLog::log('suppression', 'document_parc', Document::libelleObjet($d->documentable),
+                    $d->categorieLibelle() . ' : ' . $d->libelle . ' (' . $d->nom_original . ') — ' . $motif);
+                $retires++;
+            }
+        });
+        $msg = $retires ? $retires . ' document' . ($retires > 1 ? 's illisibles retirés' : ' illisible retiré') . ' des dossiers du parc.' : 'Aucun document retiré.';
+        if ($ignores) $msg .= ' ' . $ignores . ' fichier' . ($ignores > 1 ? 's sont redevenus lisibles et ont été conservés.' : ' est redevenu lisible et a été conservé.');
+        return redirect()->route('admin.parc-parametres.index', ['tab' => 'fichiers'])->with('succes', $msg);
     }
 
     public function update(Request $r)

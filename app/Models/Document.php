@@ -90,6 +90,25 @@ class Document extends Model
         return $this->present ??= $this->cheminAbsolu() !== null;
     }
 
+    /**
+     * Fichier illisible ? Renvoie la raison (absent, vide, droits, PDF ou image endommagé), null si le fichier s'ouvre.
+     * Les formats que le serveur ne sait pas décoder (HEIC, Word…) ne sont contrôlés que sur leur présence et leur taille.
+     */
+    public function defautFichier(): ?string
+    {
+        $c = $this->cheminAbsolu();
+        if ($c === null) return 'Fichier absent du serveur';
+        if (!is_readable($c)) return 'Fichier non lisible (droits du serveur)';
+        if ((int) @filesize($c) === 0) return 'Fichier vide (0 octet)';
+        if ($this->estPdf()) {
+            $tete = @file_get_contents($c, false, null, 0, 1024);
+            if ($tete === false || !str_contains($tete, '%PDF')) return 'PDF endommagé (contenu non reconnu)';
+        } elseif (in_array($this->mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true) && @getimagesize($c) === false) {
+            return 'Image endommagée (contenu non reconnu)';
+        }
+        return null;
+    }
+
     /** Chemin absolu du fichier sur le serveur, null s'il est introuvable. */
     public function cheminAbsolu(): ?string
     {

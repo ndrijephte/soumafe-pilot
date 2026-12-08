@@ -398,6 +398,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/parc-parametres/types/{type}', [ParcParametreController::class, 'toggleType'])->name('parc-parametres.types.toggle');
         Route::patch('/parc-parametres/types/{type}', [ParcParametreController::class, 'updateType'])->name('parc-parametres.types.update');
         Route::delete('/parc-parametres/types/{type}', [ParcParametreController::class, 'destroyType'])->name('parc-parametres.types.destroy');
+        Route::post('/parc-parametres/fichiers/nettoyer', [ParcParametreController::class, 'nettoyerFichiers'])->name('parc-parametres.fichiers.nettoyer');
 
         Route::get('/audit', function (\Illuminate\Http\Request $r) {
             abort_unless($r->user()->estAdmin(), 403);

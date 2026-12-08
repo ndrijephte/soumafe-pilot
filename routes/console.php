@@ -42,3 +42,29 @@ Illuminate\Support\Facades\Artisan::command('parc:verifier-documents', function 
         ])->all());
     }
 })->purpose('Liste les documents du parc dont le fichier est absent du serveur');
+
+// Remise à zéro : retire des dossiers du parc les documents dont le fichier est illisible (absent, vide, endommagé).
+// Retrait logique (fiche conservée en corbeille), journalisé. Demande confirmation, sauf avec --force.
+Illuminate\Support\Facades\Artisan::command('parc:retirer-documents-illisibles {--force : sans demande de confirmation}', function () {
+    $illisibles = App\Models\Document::with('documentable')->get()
+        ->map(fn($d) => ['doc' => $d, 'raison' => $d->defautFichier()])->filter(fn($x) => $x['raison'] !== null)->values();
+    $total = App\Models\Document::count();
+    $this->info($total . ' document(s) en place, ' . $illisibles->count() . ' illisible(s).');
+    if ($illisibles->isEmpty()) { $this->info('Rien à retirer.'); return; }
+    $this->table(['id', 'dossier', 'libellé', 'problème'], $illisibles->map(fn($x) => [
+        $x['doc']->id, mb_strimwidth(App\Models\Document::libelleObjet($x['doc']->documentable), 0, 40, '…'),
+        mb_strimwidth((string) $x['doc']->libelle, 0, 40, '…'), $x['raison'],
+    ])->all());
+    if (!$this->option('force') && !$this->confirm('Retirer ces ' . $illisibles->count() . ' document(s) des dossiers du parc ?')) { $this->warn('Annulé.'); return; }
+    Illuminate\Support\Facades\DB::transaction(function () use ($illisibles) {
+        foreach ($illisibles as $x) {
+            $d = $x['doc'];
+            $motif = 'Remise à zéro des fichiers illisibles : ' . $x['raison'];
+            $d->update(['motif_suppression' => $motif]);
+            $d->delete();
+            App\Models\AuditLog::log('suppression', 'document_parc', App\Models\Document::libelleObjet($d->documentable),
+                $d->categorieLibelle() . ' : ' . $d->libelle . ' (' . $d->nom_original . ') — ' . $motif);
+        }
+    });
+    $this->info($illisibles->count() . ' document(s) retiré(s). Restant : ' . App\Models\Document::count() . ' document(s), tous lisibles.');
+})->purpose('Retire des dossiers du parc les documents dont le fichier est absent, vide ou endommagé');

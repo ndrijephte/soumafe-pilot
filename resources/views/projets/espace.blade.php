@@ -36,6 +36,24 @@
 .epic-titre .ren{background:none;border:none;padding:2px 4px;margin-left:6px;color:#94a3b8;cursor:pointer;vertical-align:middle;border-radius:5px;opacity:0;transition:opacity .15s}
 .epic-titre:hover .ren,.epic-titre .ren:focus-visible{opacity:1}
 .epic-titre .ren:hover{color:#2e74b5;background:#eef4fb}
+/* Ajout direct d'une user story dans une fonctionnalité / un epic */
+.us-plus{background:none;border:1px dashed #b9cde3;border-radius:7px;padding:2px 9px;margin-left:10px;font-size:11.5px;font-weight:600;color:#2e74b5;cursor:pointer;vertical-align:middle;text-transform:none;letter-spacing:0;white-space:nowrap}
+.us-plus:hover{border-style:solid;background:#eef4fb}
+.us-rapide{display:flex;flex-direction:column;gap:8px;margin:0 0 10px;padding:10px 12px;border:1px solid #bfdbfe;border-radius:10px;background:#f5f9ff}
+.us-rapide[hidden]{display:none}
+.us-rapide .ur-ligne{display:flex;gap:8px;align-items:flex-start}
+.us-rapide .ur-ligne > input{flex:0 0 190px}
+.us-rapide .ur-ligne > textarea{flex:1 1 auto;min-width:0}
+.us-rapide .ur-ligne > select{flex:0 0 140px}
+.us-rapide .ur-tete{display:flex;align-items:center;gap:8px;font-size:12px;color:#334155}
+.us-rapide .ur-tete b{color:#1f4e79}
+.us-rapide .ur-tete .ur-num{font-weight:700;color:var(--accent)}
+.us-rapide input,.us-rapide select,.us-rapide textarea{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;font-family:inherit;background:#fff}
+.us-rapide textarea{resize:vertical;min-height:36px}
+.us-rapide .ur-act{display:flex;gap:6px;align-items:center}
+.us-rapide .ur-pied{display:flex;gap:12px;align-items:center;font-size:11.5px;color:var(--gris)}
+.us-rapide .ur-pied button{background:none;border:none;color:var(--accent);font-weight:600;cursor:pointer;font-size:12px;padding:0}
+@media(max-width:800px){.us-rapide .ur-ligne{flex-wrap:wrap}.us-rapide .ur-ligne > *{flex:1 1 100%}}
 .epic-titre .nom small{font-weight:700;color:#2e74b5;text-transform:uppercase;letter-spacing:.4px;font-size:11px;margin-right:8px}
 .prog{height:6px;background:#e5eaf1;border-radius:6px;overflow:hidden}.prog>i{display:block;height:100%;background:#2e74b5;border-radius:6px}
 .prog.fini>i{background:#16a34a}
@@ -254,7 +272,7 @@ dialog textarea{resize:vertical}
     @php $module = $noeud['module']; $bm = $noeud['bilan']; @endphp
     <div class="module-bloc" data-module="{{ $module === 'Sans module' ? '' : $module }}">
         <div class="module-titre">
-            <span class="nom">{{ $module === 'Sans module' ? 'Sans fonctionnalité' : $module }}</span>
+            <span class="nom">{{ $module === 'Sans module' ? 'Sans fonctionnalité' : $module }}@if($peutAlimenter)<button type="button" class="us-plus" data-module="{{ $module === 'Sans module' ? '' : $module }}" data-epic="" onclick="ajoutRapide(this)" title="Ajouter une user story dans cette fonctionnalité">+ User story</button>@endif</span>
             <span class="stats">{{ $bm['stories_terminees'] }}/{{ $bm['stories'] }} stories @if($bm['points']) · {{ $bm['points_faits'] }}/{{ $bm['points'] }} pts @endif</span>
             <span style="display:flex;align-items:center"><span class="prog {{ $bm['pct'] >= 100 ? 'fini' : '' }}" style="flex:1"><i style="width:{{ $bm['pct'] }}%"></i></span><span class="pct">{{ $bm['pct'] }} %</span></span>
         </div>
@@ -263,7 +281,7 @@ dialog textarea{resize:vertical}
         @if($ep['epic'])
         @php $be = $ep['bilan']; @endphp
         <div class="epic-titre" data-epic>
-            <span class="nom"><small>Epic / Module</small>{{ $ep['epic'] }}@if($peutAlimenter)<button type="button" class="ren" data-module="{{ $module === 'Sans module' ? '' : $module }}" data-epic="{{ $ep['epic'] }}" onclick="ouvrirEpic(this.dataset.module, this.dataset.epic)" title="Modifier la formulation de cet epic" aria-label="Modifier la formulation de l'epic {{ $ep['epic'] }}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>@endif</span>
+            <span class="nom"><small>Epic / Module</small>{{ $ep['epic'] }}@if($peutAlimenter)<button type="button" class="ren" data-module="{{ $module === 'Sans module' ? '' : $module }}" data-epic="{{ $ep['epic'] }}" onclick="ouvrirEpic(this.dataset.module, this.dataset.epic)" title="Modifier la formulation de cet epic" aria-label="Modifier la formulation de l'epic {{ $ep['epic'] }}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button><button type="button" class="us-plus" data-module="{{ $module === 'Sans module' ? '' : $module }}" data-epic="{{ $ep['epic'] }}" onclick="ajoutRapide(this)" title="Ajouter une user story dans cet epic">+ User story</button>@endif</span>
             <span class="stats">{{ $be['stories_terminees'] }}/{{ $be['stories'] }} stories @if($be['points']) · {{ $be['points_faits'] }}/{{ $be['points'] }} pts @endif</span>
             <span style="display:flex;align-items:center"><span class="prog {{ $be['pct'] >= 100 ? 'fini' : '' }}" style="flex:1"><i style="width:{{ $be['pct'] }}%"></i></span><span class="pct">{{ $be['pct'] }} %</span></span>
         </div>
@@ -325,6 +343,36 @@ dialog textarea{resize:vertical}
         </div>
     </div>
     @endforeach
+    @endif
+    @if($peutAlimenter)
+    @php
+        $prochainsNumeros = collect($arbre)->mapWithKeys(fn($n) => [($n['module'] === 'Sans module' ? '' : $n['module']) => \App\Models\UserStory::prochainNumero($projet, $n['module'] === 'Sans module' ? null : $n['module'])]);
+        $profilsConnus = $stories->pluck('profil')->filter()->unique()->sort()->values();
+    @endphp
+    <form method="POST" action="{{ route('projets.user-stories.store', $projet) }}" class="us-rapide" id="us-rapide" hidden>@csrf
+        <input type="hidden" name="module" id="ur-module">
+        <input type="hidden" name="numero" id="ur-numero">
+        <input type="hidden" name="dor" value="0">
+        <div class="ur-tete">Nouvelle user story <span class="ur-num" id="ur-num-lib"></span> dans <b id="ur-ou"></b></div>
+        <input name="epic" id="ur-epic" maxlength="150" placeholder="Epic / module (facultatif)" list="ur-epics">
+        <div class="ur-ligne">
+        <input name="profil" id="ur-profil" maxlength="150" placeholder="Profil / acteur" list="ur-profils">
+        <textarea name="intitule" id="ur-intitule" rows="1" maxlength="2000" required placeholder="En tant que…, je veux…, afin de…"></textarea>
+        <select name="priorite_moscow" aria-label="Priorité MoSCoW"><option value="">MoSCoW —</option>@foreach(\App\Models\UserStory::MOSCOW_BACKLOG as $k)<option value="{{ $k }}">{{ \App\Models\UserStory::MOSCOW[$k] }}</option>@endforeach</select>
+        <button class="btn sm" style="white-space:nowrap">Ajouter</button>
+        </div>
+        <div class="ur-pied">
+            <span>Entrée pour ajouter · Échap pour fermer</span>
+            <button type="button" onclick="ajoutRapideDetails()">Plus de champs (exigences, DoR, points)…</button>
+            <button type="button" onclick="fermerAjoutRapide()" style="margin-left:auto;color:var(--gris)">Fermer</button>
+        </div>
+        <datalist id="ur-profils">@foreach($profilsConnus as $pf)<option value="{{ $pf }}">@endforeach</datalist>
+        <datalist id="ur-epics"></datalist>
+    </form>
+    <script>
+    const UR_NUMEROS = @json($prochainsNumeros);
+    const UR_EPICS = @json(collect($arbre)->mapWithKeys(fn($n) => [($n['module'] === 'Sans module' ? '' : $n['module']) => collect($n['epics'])->pluck('epic')->filter()->values()]));
+    </script>
     @endif
     @if($archivees->isNotEmpty())
     <details class="archives-us">
@@ -735,6 +783,38 @@ function ouvrirEpic(module, epic){
     document.getElementById('ep-portee').textContent = 'Fonctionnalité : ' + (module || 'Sans fonctionnalité');
     document.getElementById('dlg-epic').showModal(); n.select();
 }
+/* Ajout direct : le formulaire se place sous la fonctionnalité ou l'epic choisi(e), numéro proposé automatiquement */
+function ajoutRapide(btn){
+    const f = document.getElementById('us-rapide'); if (!f) return;
+    const module = btn.dataset.module, epic = btn.dataset.epic;
+    f.reset();
+    document.getElementById('ur-module').value = module;
+    document.getElementById('ur-numero').value = UR_NUMEROS[module] || '';
+    document.getElementById('ur-num-lib').textContent = UR_NUMEROS[module] || '';
+    document.getElementById('ur-epic').value = epic;
+    document.getElementById('ur-ou').textContent = (module || 'Sans fonctionnalité') + (epic ? ' › ' + epic : '');
+    document.getElementById('ur-epics').innerHTML = (UR_EPICS[module] || []).map(e => '<option value="' + e.replace(/"/g, '&quot;') + '">').join('');
+    // sous le titre de l'epic (avant son tableau), ou en tête de la fonctionnalité
+    const titre = btn.closest('.epic-titre');
+    if (titre) titre.after(f); else btn.closest('.module-bloc').querySelector('.module-corps').prepend(f);
+    f.hidden = false;
+    f.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    document.getElementById('ur-intitule').focus();
+}
+function fermerAjoutRapide(){ const f = document.getElementById('us-rapide'); if (f) f.hidden = true; }
+function ajoutRapideDetails(){
+    const f = document.getElementById('us-rapide');
+    const v = n => f.querySelector('[name="' + n + '"]').value;
+    const us = {module: v('module'), epic: v('epic'), profil: v('profil'), intitule: v('intitule'), priorite_moscow: v('priorite_moscow'), numero: v('numero')};
+    fermerAjoutRapide();
+    ouvrirStory(null);
+    ['module', 'epic', 'profil', 'intitule', 'priorite_moscow', 'numero'].forEach(k => { const el = document.querySelector('#form-story [name="' + k + '"]'); if (el && us[k]) el.value = us[k]; });
+    if (typeof suggererEpics === 'function') suggererEpics();
+}
+document.getElementById('us-rapide')?.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); fermerAjoutRapide(); }
+    if (e.key === 'Enter' && e.target.id === 'ur-intitule' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); }
+});
 function ouvrirStory(us){
     const f = document.getElementById('form-story');
     f.reset();

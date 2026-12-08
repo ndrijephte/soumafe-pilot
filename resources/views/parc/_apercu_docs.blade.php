@@ -4,13 +4,17 @@
 --}}
 @php
     $max ??= 6;
+    // Aperçu d'un véhicule : ses pièces d'opérations (pannes, maintenances…) s'ajoutent à ses propres documents
+    $lies ??= collect();
+    $nbPropres = $docs->count();
+    $docs = $docs->concat($lies);
     $photos = $docs->filter(fn($d) => $d->estImage());
     $fichiers = $docs->reject(fn($d) => $d->estImage());
     $ouvrir = fn($d) => "apercuDocument('" . $d->urlApercu('ecran') . "', '" . ($d->estPdf() ? 'pdf' : 'img') . "', " . \Illuminate\Support\Js::from($d->libelle) . ", '" . route('parc.documents.telecharger', $d) . "')";
     $icOeil = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
     $icDl = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
 @endphp
-<div class="apx-section">Documents <span>{{ $docs->count() }}</span>
+<div class="apx-section">Documents <span>{{ $nbPropres }}</span>@if($lies->isNotEmpty())<small style="font-weight:400;color:var(--gris);text-transform:none;letter-spacing:0;margin-left:4px">+ {{ $lies->count() }} pièce{{ $lies->count() > 1 ? 's' : '' }} des opérations</small>@endif
     <button type="button" class="apx-lien" onclick="ouvrirDocuments('{{ $type }}', {{ $id }})">{{ $estDG ? 'Consulter' : 'Gérer' }}</button></div>
 @if($docs->isEmpty())
 <p class="apx-vide">Aucun document.{{ $estDG ? '' : ' Ajoutez-en depuis « Gérer ».' }}</p>

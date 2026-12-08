@@ -103,7 +103,7 @@
     @endif
     @if($notes)<p class="apx-notes">{{ $notes }}</p>@endif
 
-    @include('parc._apercu_docs', ['docs' => $docs, 'type' => $type, 'id' => $idObjet, 'estDG' => $estDG, 'max' => in_array($type, ['panne', 'maintenance'], true) ? 9 : 4])
+    @include('parc._apercu_docs', ['docs' => $docs, 'lies' => $lies ?? collect(), 'type' => $type, 'id' => $idObjet, 'estDG' => $estDG, 'max' => in_array($type, ['panne', 'maintenance'], true) ? 9 : 4])
 
     @if(in_array($type, ['panne', 'maintenance'], true))
     @if($lignes->isNotEmpty())

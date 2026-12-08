@@ -90,6 +90,19 @@ class Document extends Model
         return $this->present ??= $this->cheminAbsolu() !== null;
     }
 
+    /** Pièces rattachées aux opérations d'un véhicule (pannes, maintenances, dépenses, pénalités…), en vigueur, plus récentes d'abord. */
+    public static function piecesOperations(Vehicule $v, array $avec = [])
+    {
+        $lies = collect();
+        foreach (['panne', 'maintenance', 'depense', 'penalite', 'recette', 'recouvrement', 'emprunt', 'ressource'] as $t) {
+            if (!isset(self::TYPES[$t])) continue;
+            $ids = self::TYPES[$t][0]::where('vehicule_id', $v->id)->pluck('id');
+            if ($ids->isEmpty()) continue;
+            $lies = $lies->merge(self::with(array_merge($avec, ['documentable']))->enVigueur()->where('documentable_type', $t)->whereIn('documentable_id', $ids)->get());
+        }
+        return $lies->sortByDesc(fn($d) => $d->date_document ?? $d->created_at)->values();
+    }
+
     /**
      * Fichier illisible ? Renvoie la raison (absent, vide, droits, PDF ou image endommagé), null si le fichier s'ouvre.
      * Les formats que le serveur ne sait pas décoder (HEIC, Word…) ne sont contrôlés que sur leur présence et leur taille.

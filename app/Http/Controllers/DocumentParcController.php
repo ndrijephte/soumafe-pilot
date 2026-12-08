@@ -279,16 +279,7 @@ class DocumentParcController extends Controller
         $historique = $tous->filter(fn($d) => in_array($d->id, $remplaces, true));
 
         // Dossier d'un véhicule : on y retrouve aussi les pièces de ses opérations (pannes, maintenances, dépenses, pénalités…)
-        $lies = collect();
-        if ($objet instanceof Vehicule) {
-            foreach (['panne', 'maintenance', 'depense', 'penalite', 'recette', 'recouvrement', 'emprunt', 'ressource'] as $t) {
-                $classe = Document::TYPES[$t][0];
-                $ids = $classe::where('vehicule_id', $objet->id)->pluck('id');
-                if ($ids->isEmpty()) continue;
-                $lies = $lies->merge(Document::with(array_merge($avec, ['documentable']))->enVigueur()->where('documentable_type', $t)->whereIn('documentable_id', $ids)->get());
-            }
-            $lies = $lies->sortByDesc(fn($d) => $d->date_document ?? $d->created_at)->values();
-        }
+        $lies = $objet instanceof Vehicule ? Document::piecesOperations($objet, $avec) : collect();
 
         return [
             'type' => $type,

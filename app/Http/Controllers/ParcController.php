@@ -1778,6 +1778,7 @@ class ParcController extends Controller
             $rec = RecetteVehicule::where('vehicule_id', $v->id)->whereBetween('date', [$debut, $fin])->orderByDesc('date')->get();
             $d += [
                 'v' => $v, 'recettes' => $rec,
+                'lies' => Schema::hasTable('documents') ? \App\Models\Document::piecesOperations($v, ['deposePar:id,name']) : collect(),
                 'pannes' => Panne::where('vehicule_id', $v->id)->orderByRaw("statut = 'cloturee'")->orderByDesc('date_declaration')->limit(5)->get(),
                 'pannesOuvertes' => Panne::where('vehicule_id', $v->id)->whereIn('statut', ['declaree', 'en_diagnostic', 'en_intervention'])->count(),
                 'echeances' => MaintenancePreventive::where('vehicule_id', $v->id)->where(fn($q) => $q->whereNull('statut')->orWhere('statut', '!=', 'realisee'))

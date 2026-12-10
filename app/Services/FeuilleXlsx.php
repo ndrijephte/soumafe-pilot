@@ -8,6 +8,8 @@ class FeuilleXlsx
     private array $fusions = [];
     private array $largeurs = [];
     private array $hauteurs = [];
+    private array $listes = [];
+    private int $figees = 0;
 
     public function __construct(public string $nom) {}
 
@@ -57,6 +59,23 @@ class FeuilleXlsx
         return $this;
     }
 
+    /**
+     * Liste déroulante sur une plage (« E5:E300 »). $source : valeurs, ou plage d'un autre onglet (« 'Référentiels'!$B$5:$B$9 »).
+     * $stricte = false : la liste propose, la saisie libre reste permise (nouvelle story, nom absent de la liste).
+     */
+    public function liste(string $plage, array|string $source, bool $stricte = true, ?string $aide = null): static
+    {
+        $this->listes[] = [$plage, is_array($source) ? '"' . implode(',', $source) . '"' : $source, $stricte, $aide];
+        return $this;
+    }
+
+    /** Fige les $n premières lignes (en-tête toujours visible au défilement). */
+    public function figer(int $n): static
+    {
+        $this->figees = $n;
+        return $this;
+    }
+
     /** Largeurs en caractères, par colonne (index 0). */
     public function largeurs(array $largeurs): static
     {
@@ -68,7 +87,8 @@ class FeuilleXlsx
     {
         $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
         // Impression ajustée à la largeur de la page ; quadrillage d'Excel masqué (seules les bordures des tableaux restent)
-        $x .= '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="16"/>';
+        $volet = $this->figees ? '<pane ySplit="' . $this->figees . '" topLeftCell="A' . ($this->figees + 1) . '" activePane="bottomLeft" state="frozen"/>' : '';
+        $x .= '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">' . $volet . '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/>';
         if ($this->largeurs) {
             $x .= '<cols>';
             foreach ($this->largeurs as $i => $l) $x .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . (float) $l . '" customWidth="1"/>';
@@ -101,6 +121,16 @@ class FeuilleXlsx
             $x .= '<mergeCells count="' . count($this->fusions) . '">';
             foreach ($this->fusions as $f) $x .= "<mergeCell ref=\"{$f}\"/>";
             $x .= '</mergeCells>';
+        }
+        if ($this->listes) {
+            $e = fn($v) => htmlspecialchars((string) $v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+            $x .= '<dataValidations count="' . count($this->listes) . '">';
+            foreach ($this->listes as [$plage, $formule, $stricte, $aide]) {
+                $x .= '<dataValidation type="list" allowBlank="1" showErrorMessage="' . ($stricte ? 1 : 0) . '"'
+                    . ($aide ? ' showInputMessage="1" prompt="' . $e(mb_substr($aide, 0, 250)) . '"' : '')
+                    . ' sqref="' . $plage . '"><formula1>' . $e($formule) . '</formula1></dataValidation>';
+            }
+            $x .= '</dataValidations>';
         }
         $x .= '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>';
         $x .= '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';

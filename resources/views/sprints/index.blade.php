@@ -95,6 +95,7 @@ dialog input:focus,dialog select:focus{outline:none;border-color:var(--accent);b
 
 @if(session('succes'))<div class="alerte ok">{{ session('succes') }}</div> @endif
 @if(session('erreur'))<div class="alerte ko">{{ session('erreur') }}</div> @endif
+@include('sprints._apercu_import')
 @if(session('erreurs_import') && count(session('erreurs_import')))<div class="alerte" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e"><strong>Remarques de l'import :</strong><ul style="margin:4px 0 0 18px">@foreach(session('erreurs_import') as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
 @if($errors->any())<div class="alerte ko">{{ $errors->first() }}</div> @endif
 

@@ -170,6 +170,7 @@ dialog input:focus,dialog select:focus{outline:none;border-color:var(--accent);b
 
 @if(session('succes'))<div class="alerte ok">{{ session('succes') }}</div>@endif
 @if(session('erreur'))<div class="alerte ko">{{ session('erreur') }}</div>@endif
+@include('sprints._apercu_import')
 
 @include('scrum._fiche', ['sprint' => $sprint])
 
@@ -722,50 +723,43 @@ dialog input:focus,dialog select:focus{outline:none;border-color:var(--accent);b
 
 
 {{-- Dialog import xlsx --}}
-<dialog id="dlg-import">
+<dialog id="dlg-import" style="width:640px">
+<style>
+#dlg-import .imp-aide{background:var(--fond);border:1px solid var(--bord);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+#dlg-import .imp-aide-t{font-weight:600;color:#1e293b;margin-bottom:6px;font-size:12px}
+#dlg-import .imp-aide table{width:100%;font-size:11px;border-collapse:collapse;background:#fff}
+#dlg-import .imp-aide th{background:#e2e8f0;padding:3px 6px;text-align:left;border:1px solid var(--bord);font-weight:600}
+#dlg-import .imp-aide td{padding:3px 6px;border:1px solid var(--bord);vertical-align:top}
+#dlg-import .imp-vide{color:#94a3b8;text-align:center}
+#dlg-import .imp-aide ul{margin:8px 0 0 16px;font-size:11px;color:#475569;line-height:1.5}
+</style>
     <h3 style="color:var(--bleu);margin-bottom:4px">Importer le Sprint Planning (.xlsx)</h3>
     <div style="font-size:12px;color:var(--gris);margin-bottom:14px;line-height:1.6">
         <p style="margin-bottom:8px">Les t&acirc;ches seront rattach&eacute;es au <strong>Sprint {{ $sprint->numero }}</strong>.
             <a href="{{ route('sprints.planning.modele', $sprint) }}" style="color:var(--accent);font-weight:600;margin-left:6px">⤓ T&eacute;l&eacute;charger le mod&egrave;le d'import</a></p>
-        <div style="background:var(--fond);border:1px solid var(--bord);border-radius:8px;padding:10px 12px;margin-bottom:8px">
-            <div style="font-weight:700;color:#1e293b;margin-bottom:4px;font-size:12px">Format attendu du fichier Excel :</div>
-            <table style="width:100%;font-size:11px;border-collapse:collapse">
-                <thead><tr style="background:#e2e8f0">
-                    <th style="padding:4px 6px;text-align:left;border:1px solid var(--bord)">N&deg;</th>
-                    <th style="padding:4px 6px;text-align:left;border:1px solid var(--bord)">Colonne</th>
-                    <th style="padding:4px 6px;text-align:left;border:1px solid var(--bord)">Obligatoire</th>
-                    <th style="padding:4px 6px;text-align:left;border:1px solid var(--bord)">Exemple</th>
-                </tr></thead>
+        <div class="imp-aide">
+            <div class="imp-aide-t">Une ligne par t&acirc;che, regroup&eacute;es par fonctionnalit&eacute; puis par user story</div>
+            <table>
+                <thead><tr><th>Fonctionnalit&eacute;</th><th>User story</th><th>Pts</th><th>T&acirc;che</th><th>Assign&eacute; &agrave;</th></tr></thead>
                 <tbody>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">1</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">Intitul&eacute;</td><td style="padding:3px 6px;border:1px solid var(--bord);color:var(--ko)">Oui</td><td style="padding:3px 6px;border:1px solid var(--bord)">Int&eacute;gration page login</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">2</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">Assign&eacute; &agrave;</td><td style="padding:3px 6px;border:1px solid var(--bord);color:var(--ko)">Oui</td><td style="padding:3px 6px;border:1px solid var(--bord)">YAPO Kouadio</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">3</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">Priorit&eacute;</td><td style="padding:3px 6px;border:1px solid var(--bord)">Non</td><td style="padding:3px 6px;border:1px solid var(--bord)">Haute / Moyenne / Basse</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">4</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">&Eacute;ch&eacute;ance</td><td style="padding:3px 6px;border:1px solid var(--bord);color:var(--ko)">Oui</td><td style="padding:3px 6px;border:1px solid var(--bord)">01/08/2026</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">5</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">Date d&eacute;but</td><td style="padding:3px 6px;border:1px solid var(--bord)">Non</td><td style="padding:3px 6px;border:1px solid var(--bord)">28/07/2026</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">6</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">Points</td><td style="padding:3px 6px;border:1px solid var(--bord)">Non</td><td style="padding:3px 6px;border:1px solid var(--bord)">3</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">7</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">Projet</td><td style="padding:3px 6px;border:1px solid var(--bord)">Non</td><td style="padding:3px 6px;border:1px solid var(--bord)">CROU Connect</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">8</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">User story</td><td style="padding:3px 6px;border:1px solid var(--bord)">Non</td><td style="padding:3px 6px;border:1px solid var(--bord)">US 1.2 - En tant que…</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">9</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">Module</td><td style="padding:3px 6px;border:1px solid var(--bord)">Non</td><td style="padding:3px 6px;border:1px solid var(--bord)">Gestion des paiements</td></tr>
-                    <tr><td style="padding:3px 6px;border:1px solid var(--bord)">10</td><td style="padding:3px 6px;border:1px solid var(--bord);font-weight:600">Epic</td><td style="padding:3px 6px;border:1px solid var(--bord)">Non</td><td style="padding:3px 6px;border:1px solid var(--bord)">Paiement en ligne</td></tr>
+                    <tr><td>R&eacute;affectation</td><td>En tant que chef du service logement, je veux&hellip;</td><td>3</td><td>Cr&eacute;er la table des r&eacute;affectations</td><td>YAPO Rodrigue</td></tr>
+                    <tr><td class="imp-vide">&#8595;</td><td class="imp-vide">&#8595;</td><td></td><td>Concevoir l'&eacute;cran de r&eacute;affectation</td><td>KOUASSI Ange</td></tr>
+                    <tr><td class="imp-vide">&#8595;</td><td>US 8.12</td><td></td><td>Afficher le r&eacute;sultat (MOBILE)</td><td>KOUDJODJI Koffi</td></tr>
                 </tbody>
             </table>
-            <div style="margin-top:6px;font-size:10.5px;color:#64748b">
-                &bull; La ligne d'en-t&ecirc;te est d&eacute;tect&eacute;e automatiquement (premi&egrave;re ligne contenant &laquo; T&acirc;che &raquo; ou &laquo; Intitul&eacute; &raquo;).<br>
-                &bull; <strong>User story</strong> : num&eacute;ro (&laquo; US 1.2 &raquo;) ou intitul&eacute;. Une story absente du Product Backlog y est cr&eacute;&eacute;e avec son module et son epic ; toutes sont rattach&eacute;es au sprint.<br>
-                &bull; Le <strong>Sprint Planning export&eacute;</strong> (archive Scrum) se r&eacute;importe tel quel : lignes &laquo; MODULE &raquo;, &laquo; Epic &raquo;, &laquo; US x.y &raquo; et leurs t&acirc;ches.<br>
-                &bull; Sans &eacute;ch&eacute;ance, une t&acirc;che prend la date de fin du sprint.<br>
-                &bull; L'ordre des colonnes est <strong>libre</strong> - le syst&egrave;me reconna&icirc;t les noms.<br>
-                &bull; Si &laquo; Assign&eacute; &agrave; &raquo; ne correspond &agrave; aucun collaborateur, la t&acirc;che est attribu&eacute;e &agrave; la personne qui importe.<br>
-                &bull; R&eacute;import : une ligne dont l'intitul&eacute; et l'assign&eacute; existent d&eacute;j&agrave; dans le sprint met la t&acirc;che &agrave; jour au lieu de la dupliquer.<br>
-                &bull; Si &laquo; Projet &raquo; est vide, le projet du sprint sera utilis&eacute;.
-            </div>
+            <ul>
+                <li>Fonctionnalit&eacute; et story s'&eacute;crivent sur la <b>premi&egrave;re t&acirc;che</b> du groupe ; les cases vides (ou fusionn&eacute;es) en dessous en h&eacute;ritent.</li>
+                <li>Story : num&eacute;ro du backlog, ou texte complet d'une story nouvelle (ajout&eacute;e au Product Backlog et rattach&eacute;e au sprint). &laquo; &mdash; &raquo; : hors story.</li>
+                <li>Colonnes facultatives : Date d&eacute;but, &Eacute;ch&eacute;ance (d&eacute;faut : fin du sprint), Priorit&eacute;, Statut. Ordre des colonnes libre.</li>
+                <li>R&eacute;import sans doublon : une t&acirc;che d&eacute;j&agrave; pr&eacute;sente (m&ecirc;me intitul&eacute;, m&ecirc;me assign&eacute;) est compl&eacute;t&eacute;e, pas recr&eacute;&eacute;e.</li>
+            </ul>
         </div>
     </div>
     <form method="POST" action="{{ route('sprints.importer') }}" enctype="multipart/form-data">@csrf
         <input type="hidden" name="sprint_id" value="{{ $sprint->id }}">
         <label>Fichier Excel (.xlsx) <span class="req">*</span></label>
         <input type="file" name="fichier" accept=".xlsx" required style="padding:8px;border:1px dashed var(--bord);border-radius:8px;background:var(--fond);margin-top:4px">
-        <label style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:9px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;font-size:12px;color:#92400e;cursor:pointer;font-weight:400"><input type="checkbox" name="simulation" value="1" style="width:auto;margin-top:2px"><span><b>Simulation</b> : voir le résultat (sprints, tâches, doublons évités, remarques) sans rien enregistrer. Recommandé avant un import en production.</span></label>
+        <label style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:9px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;font-size:12px;color:#92400e;cursor:pointer;font-weight:400"><input type="checkbox" name="simulation" value="1" style="width:auto;margin-top:2px"><span><b>Simulation</b> : afficher l'aperçu (stories reconnues ou créées, tâches de chacune, remarques) sans rien enregistrer. Recommandé avant l'import réel.</span></label>
         <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
             <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
             <button class="btn">Importer</button>

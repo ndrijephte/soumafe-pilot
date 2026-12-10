@@ -39,49 +39,87 @@ class ArchiveScrum
     }
 
     /** En-têtes reconnus par l'import du Sprint Planning (SprintController::importerTaches). */
-    public const ENTETES_PLANNING = ['Intitulé', 'User story', 'Assigné à', 'Date début', 'Échéance', 'Points', 'Priorité', 'Statut'];
+    public const ENTETES_PLANNING = ['Fonctionnalité', 'User story', 'Points story', 'Tâche', 'Assigné à', 'Date début', 'Échéance', 'Priorité', 'Statut'];
 
     /**
-     * Modèle d'import du Sprint Planning d'un sprint : onglet de saisie (en-têtes seuls, rien n'y est importé par erreur),
-     * onglet d'aide, et référentiels du sprint (user stories proposables, équipe). $lignes : lignes de saisie pré-remplies.
+     * Modèle d'import du Sprint Planning d'un sprint : une ligne par tâche, regroupées par fonctionnalité puis par user story.
+     * Fonctionnalité, story et points story ne s'écrivent que sur la première tâche du groupe (les lignes vides en héritent).
+     * Listes déroulantes alimentées par l'onglet « Référentiels » (stories du backlog, fonctionnalités, équipe).
      */
     public static function modelePlanning(Sprint $sprint, array $lignes = []): X
     {
         $a = new self();
-        $f = $a->c->feuille('Sprint Planning')->largeurs([60, 16, 26, 13, 13, 9, 11, 12]);
-        $f->ligne([mb_strtoupper($sprint->projet->libelle)], X::TITRE)->fusionner(0, 7);
-        $f->ligne(["SPRINT {$sprint->numero} - PLANNING"], X::SOUS_TITRE)->fusionner(0, 7)->vide();
-        $f->ligne(self::ENTETES_PLANNING, X::ENTETE);
+        $nb = count(self::ENTETES_PLANNING);
+        $f = $a->c->feuille('Sprint Planning')->largeurs([26, 52, 9, 58, 24, 12, 12, 11, 11]);
+        $aide = $a->c->feuille('Aide')->largeurs([18, 14, 80]);
+        $ref = $a->c->feuille('Référentiels')->largeurs([12, 70, 30, 12, 10]);
+
+        $periode = $sprint->date_debut->format('d/m/Y') . ' → ' . $sprint->date_fin->format('d/m/Y');
+        $f->ligne([mb_strtoupper($sprint->projet->libelle)], X::TITRE)->fusionner(0, $nb - 1);
+        $f->ligne(["SPRINT {$sprint->numero} - PLANNING · {$periode}"], X::SOUS_TITRE)->fusionner(0, $nb - 1);
+        $f->ligne(["Une ligne par tâche. Fonctionnalité, user story et points story s'écrivent sur la première tâche du groupe seulement : "
+            . "les lignes laissées vides en dessous en héritent. Story : numéro du backlog (liste) ou texte complet d'une story nouvelle. Détails : onglet « Aide »."])
+            ->fusionner(0, $nb - 1)->hauteur(34);
+        $f->ligne(self::ENTETES_PLANNING, X::ENTETE)->figer(4);
         foreach ($lignes as $l) $f->ligne($l, X::CELLULE);
+        // Zone de saisie bordée, pour guider la saisie
+        for ($i = count($lignes); $i < 60; $i++) $f->ligne(array_fill(0, $nb, ''), X::CELLULE);
 
-        $d = $sprint->date_debut->format('d/m/Y');
-        $aide = $a->c->feuille('Aide')->largeurs([18, 14, 70]);
-        $aide->ligne(["Remplir l'onglet « Sprint Planning » : une ligne par tâche"], X::TITRE)->fusionner(0, 2)->vide();
-        $aide->ligne(['Colonne', 'Obligatoire', 'Contenu'], X::ENTETE);
-        foreach ([
-            ['Intitulé', 'Oui', 'Libellé de la tâche.'],
-            ['User story', 'Non', "Numéro de la story (ex. US-001), à prendre dans l'onglet « Référentiels ». Une story DoR = Non, achevée ou engagée dans un autre sprint ouvert n'est pas rattachée : la tâche est importée hors user story."],
-            ['Assigné à', 'Oui', "NOM Prénom d'un membre (onglet « Référentiels »). Un nom inconnu attribue la tâche à la personne qui importe."],
-            ['Date début', 'Non', "Date (jj/mm/aaaa). Par défaut : la date de l'import."],
-            ['Échéance', 'Non', 'Date (jj/mm/aaaa). Par défaut : la fin du sprint, le ' . $sprint->date_fin->format('d/m/Y') . '.'],
-            ['Points', 'Non', 'Effort de la tâche (nombre).'],
-            ['Priorité', 'Non', 'Haute, Moyenne ou Basse. Par défaut : Moyenne.'],
-            ['Statut', 'Non', 'À faire, En cours, Terminé ; codes D, E, T, TT acceptés. Par défaut : À faire.'],
-        ] as $l) $aide->ligne($l, X::CELLULE);
-        $aide->vide()->ligne(['Réimport', '', "Une ligne dont l'intitulé et l'assigné existent déjà dans le sprint met la tâche à jour (user story, champs vides) au lieu d'en créer une nouvelle : le statut et les valeurs saisies ne changent pas."], X::CELLULE);
-        $aide->ligne(['Exemple', '', "Écran de connexion · US-001 · KOUASSI Ange · {$d} · " . $sprint->date_fin->format('d/m/Y') . ' · 3 · Haute · À faire'], X::CELLULE);
-
-        $ref = $a->c->feuille('Référentiels')->largeurs([12, 70, 26, 12, 10]);
+        // Référentiels : stories proposables, fonctionnalités connues, équipe
         $ref->ligne(['User stories proposables pour ce sprint'], X::TITRE)->fusionner(0, 4)->vide();
-        $ref->ligne(['N°', 'User story', 'Module', 'Statut', 'Dans le sprint'], X::ENTETE);
+        $ref->ligne(['N°', 'User story', 'Fonctionnalité (module)', 'Statut', 'Dans le sprint'], X::ENTETE);
         $dans = $sprint->userStories()->get();
         $stories = UserStory::trierParNumero($dans->merge(UserStory::where('projet_id', $sprint->projet_id)->disponibles()->get())->unique('id'));
+        $d1 = $ref->numero();
         foreach ($stories as $us) $ref->ligne([$us->numero, $us->intitule, $us->module, $us->statutLibelle(), $dans->contains('id', $us->id) ? 'Oui' : 'Non'], X::CELLULE);
-        if ($stories->isEmpty()) $ref->ligne(['Aucune user story prête (DoR = Oui) dans le Product Backlog.'])->fusionner(0, 4);
+        $d2 = $ref->numero() - 1;
+        if ($stories->isEmpty()) $ref->ligne(['Aucune user story prête (DoR = Oui) dans le Product Backlog : écrivez le texte des stories nouvelles dans le planning.'])->fusionner(0, 4);
+
+        $ref->vide()->ligne(['Fonctionnalités du projet'], X::LIBELLE)->fusionner(0, 4);
+        $modules = UserStory::where('projet_id', $sprint->projet_id)->whereNotNull('module')->where('module', '!=', '')->distinct()->orderBy('module')->pluck('module');
+        $m1 = $ref->numero();
+        foreach ($modules as $m) $ref->ligne(['', $m], X::CELLULE);
+        $m2 = $ref->numero() - 1;
+
         $ref->vide()->ligne(['Équipe du sprint'], X::LIBELLE)->fusionner(0, 4);
         $ref->ligne(['', 'Assigné à (à recopier tel quel)', 'Rôle'], X::ENTETE);
         $roles = $sprint->projet->collaborateurs()->where('actif', true)->get()->keyBy('user_id');
+        $e1 = $ref->numero();
         foreach (ScrumService::membres($sprint) as $u) $ref->ligne(['', $u->nomComplet(), $roles[$u->id]?->roleLibelle() ?? ''], X::CELLULE);
+        $e2 = $ref->numero() - 1;
+
+        // Listes déroulantes (lignes 5 à 400) : libres pour la fonctionnalité, la story et l'assigné, strictes pour priorité et statut
+        $plage = fn($col) => "{$col}5:{$col}400";
+        if ($m2 >= $m1) $f->liste($plage('A'), "'Référentiels'!\$B\${$m1}:\$B\${$m2}", false, 'Fonctionnalité existante, ou nouvelle : à écrire sur la première tâche du groupe.');
+        if ($d2 >= $d1) $f->liste($plage('B'), "'Référentiels'!\$A\${$d1}:\$A\${$d2}", false, 'Numéro d\'une story du backlog, ou texte complet d\'une story nouvelle (ajoutée au backlog à l\'import). « — » : tâche hors story.');
+        $f->liste($plage('C'), array_map('strval', UserStory::POINTS), false, 'Story points de la story (1, 2, 3, 5, 8, 13), sur sa première ligne.');
+        if ($e2 >= $e1) $f->liste($plage('E'), "'Référentiels'!\$B\${$e1}:\$B\${$e2}", false, 'Membre de l\'équipe ; plusieurs : « NOM1 et NOM2 » (une tâche chacun).');
+        $f->liste($plage('H'), ['Haute', 'Moyenne', 'Basse'], true);
+        $f->liste($plage('I'), ['À faire', 'En cours', 'Terminé'], true);
+
+        $aide->ligne(["Remplir l'onglet « Sprint Planning » : une ligne par tâche"], X::TITRE)->fusionner(0, 2)->vide();
+        $aide->ligne(['Colonne', 'Obligatoire', 'Contenu'], X::ENTETE);
+        foreach ([
+            ['Fonctionnalité', 'Non', "Processus ou fonctionnalité (devient le module de la story). À écrire sur la première tâche ; une nouvelle fonctionnalité ferme la story précédente. Cellules fusionnées acceptées."],
+            ['User story', 'Non', "Numéro d'une story du backlog (liste, onglet « Référentiels »), ou texte complet d'une story nouvelle : elle est ajoutée au Product Backlog avec sa fonctionnalité et rattachée au sprint. "
+                . "À écrire sur la première tâche ; les lignes vides en dessous en héritent. « — » : tâche hors user story."],
+            ['Points story', 'Non', 'Story points (' . implode(', ', UserStory::POINTS) . '), sur la ligne de la story. Une valeur intermédiaire est arrondie à la suivante.'],
+            ['Tâche', 'Oui', 'Libellé de la tâche, une seule action vérifiable (ex. « Développer le contrôleur… », « Concevoir l\'écran… (MOBILE) »).'],
+            ['Assigné à', 'Oui', "Membre de l'équipe (liste). Plusieurs : « NOM1 et NOM2 » crée une tâche par personne. Un nom inconnu attribue la tâche à la personne qui importe (signalé)."],
+            ['Date début', 'Non', "Date (jj/mm/aaaa). Par défaut : la date de l'import."],
+            ['Échéance', 'Non', 'Date (jj/mm/aaaa). Par défaut : la fin du sprint, le ' . $sprint->date_fin->format('d/m/Y') . '.'],
+            ['Priorité', 'Non', 'Haute, Moyenne ou Basse. Par défaut : Moyenne.'],
+            ['Statut', 'Non', 'À faire, En cours ou Terminé. Par défaut : À faire.'],
+        ] as $l) $aide->ligne($l, X::CELLULE);
+        $aide->vide()->ligne(['Simulation', '', "Cochez « Simulation » dans la fenêtre d'import : l'aperçu montre les stories reconnues ou créées et leurs tâches, sans rien enregistrer."], X::CELLULE);
+        $aide->ligne(['Réimport', '', "Une ligne dont la tâche et l'assigné existent déjà dans le sprint complète la tâche (story, champs vides) au lieu de la dupliquer : le statut et les valeurs saisies ne changent pas."], X::CELLULE);
+        $aide->vide()->ligne(['Exemple'], X::LIBELLE);
+        $aide->ligne(['Fonctionnalité', 'User story', 'Tâche · Assigné à'], X::ENTETE);
+        foreach ([
+            ['Réaffectation', "En tant que chef du service logement, je veux réaffecter un étudiant…", 'Créer la table des réaffectations · YAPO Rodrigue'],
+            ['', '', "Concevoir l'écran de réaffectation · KOUASSI Ange Élisée"],
+            ['', 'US 8.12', 'Afficher le résultat (MOBILE) · KOUDJODJI Koffi'],
+        ] as $l) $aide->ligne($l, X::CELLULE);
         return $a->c;
     }
 

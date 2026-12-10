@@ -39,7 +39,7 @@ class ImportConsolide
         'taches_crees' => 0, 'taches_maj' => 0, 'lignes_ignorees' => 0,
         'dailys_crees' => 0, 'entrees_daily' => 0,
         'reviews_crees' => 0, 'retros_crees' => 0,
-        'erreurs' => [],
+        'erreurs' => [], 'apercu' => [], 'stories_nouvelles' => [],
     ];
 
     public function __construct(private Projet $projet)
@@ -435,10 +435,15 @@ class ImportConsolide
     {
         $lignes = $this->lecteur->lignesFeuille($onglet);
         [$entete, $cols] = $this->entete($lignes, [
-            'num' => ['n', 'no', 'num', 'numero'], 'tache' => ['tache'], 'story' => ['user story', 'story'], 'assigne' => ['attribution', 'assigne', 'responsable'],
+            // « Points story » avant « User story » et « Points » : l'en-tête le plus précis l'emporte
+            'spoints' => ['points story', 'story point', 'points us', 'points de la story'],
+            'num' => ['n', 'no', 'num', 'numero'], 'tache' => ['tache'], 'story' => ['user stor', 'users stor', 'story', 'stories'],
+            'module' => ['fonctionnalit', 'processus', 'module'], 'assigne' => ['attribution', 'assigne', 'responsable'],
             'debut' => ['debut'], 'fin' => ['date de fin', 'fin', 'echeance'], 'statut' => ['statut', 'etat'], 'points' => ['point'],
         ], 'tache');
         if ($entete === null) { $this->erreur("{$onglet} : colonne « Tâches » introuvable."); return; }
+        $groupe = $this->planningGroupe($lignes, $entete, $cols);
+        $moduleCourant = null;
 
         $cle = fn($intitule, $userId) => self::norm($intitule) . '|' . $userId;
         $toutes = $sprint->taches()->get();
@@ -463,10 +468,21 @@ class ImportConsolide
                 $storyGroupe = $this->story($get('num'), $get('story') ?: $intitule);
                 continue;
             }
+            // Fonctionnalité (cellule fusionnée : écrite sur la première ligne seulement) ; une nouvelle fonctionnalité ferme la story en cours
+            if ($get('module') !== '' && self::norm($get('module')) !== self::norm((string) $moduleCourant)) {
+                $moduleCourant = preg_replace('/\s+/u', ' ', $get('module'));
+                $storyGroupe = null;
+            }
+            // Story écrite sur la ligne : reconnue dans le backlog, sinon créée ; les lignes suivantes laissées vides en héritent
+            $pointsStory = $get('spoints') !== '' ? $get('spoints') : ($groupe ? $get('points') : '');
+            if ($get('story') !== '' && $intitule !== '' && $get('assigne') !== '') {
+                $storyGroupe = $this->storyOuCreee($get('story'), $moduleCourant, $pointsStory);
+            }
             if ($intitule === '' || preg_match('/^(total|l[ée]gende|statuts?\s*:)/iu', $intitule)) continue;
             // Ligne de regroupement non fusionnée (processus, story sans tâche) : ni attribution, ni date, ni statut
             if ($get('assigne') === '' && $get('debut') === '' && $get('statut') === '') {
-                $storyGroupe = $this->story($get('story')) ?? $this->story($intitule) ?? $this->storyParIntitule($get('story')) ?? $storyGroupe;
+                $storyGroupe = $this->story($get('story')) ?? $this->story($intitule) ?? $this->storyParIntitule($get('story'))
+                    ?? ($get('story') !== '' ? $this->storyOuCreee($get('story'), $moduleCourant, $pointsStory) : $storyGroupe);
                 continue;
             }
             // Une tâche planifiée a toujours une attribution ; sans elle, c'est un total, une observation ou une note de recette
@@ -474,8 +490,9 @@ class ImportConsolide
 
             if (in_array(self::norm($get('assigne')), ['attribution', 'assigne'], true)) continue; // en-tête répété
 
-            $us = $this->story($get('story')) ?? $storyGroupe;
+            $us = $storyGroupe;
             if ($us && !$this->engager($sprint, $us)) $us = null;
+            if ($us) $this->apercu($us, $intitule, $get('assigne'));
             $nAssigne = self::norm($get('assigne'));
             $pourTous = $equipe->isNotEmpty() && preg_match('/^((toute?s?\s+)?(l.?\s*)?equipe(\s+(technique|projet|de\s+dev\w*|dev\w*|scrum))?|tous|toutes)$/', $nAssigne);
             // « RODRIGUE ET KOFFI » : une tâche par collaborateur ; nom non reconnu : tâche confiée à la personne qui importe (signalé)
@@ -509,7 +526,7 @@ class ImportConsolide
                     'type' => 'T1', 'intitule' => $intitule, 'priorite' => 'moyenne', 'statut' => $statut, 'teste' => $teste,
                     'date_debut' => $debut->toDateString(), 'echeance' => $fin->toDateString(),
                     'date_fin_reelle' => $statut === 'termine' ? $fin->toDateString() : null,
-                    'points' => $rangUser === 0 && is_numeric($get('points')) ? max(0, min(255, (int) $get('points'))) : null,
+                    'points' => $rangUser === 0 && !$groupe && is_numeric($get('points')) ? max(0, min(255, (int) $get('points'))) : null,
                 ]);
                 $this->rapport['taches_crees']++;
             }
@@ -518,6 +535,72 @@ class ImportConsolide
             $this->rapport['lignes_ignorees'] += $ignorees;
             $this->erreur("{$onglet} : {$ignorees} ligne(s) sans attribution ignorée(s) (totaux, observations, notes).");
         }
+    }
+
+    /**
+     * Planning « groupé » : la user story n'est écrite que sur la première de ses tâches (cellules fusionnées ou laissées vides).
+     * Les points de cette ligne sont alors ceux de la story. Sans colonne User story, ou story répétée sur chaque ligne : non groupé.
+     */
+    private function planningGroupe(array $lignes, int $entete, array $cols): bool
+    {
+        if (!isset($cols['story']) || isset($cols['spoints'])) return false;
+        // Points fusionnés sur plusieurs tâches : ce sont ceux de la story
+        if (isset($cols['points']) && isset($this->lecteur->colonnesFusionneesVerticalement[$cols['points']])) return true;
+        $vue = false;
+        foreach ($lignes as $num => $c) {
+            if ($num <= $entete || self::fusionnee($c)) continue;
+            $tache = trim((string) ($c[$cols['tache']] ?? ''));
+            $story = trim((string) ($c[$cols['story']] ?? ''));
+            if ($tache === '' || trim((string) ($c[$cols['assigne'] ?? -1] ?? '')) === '') continue;
+            if ($story !== '') $vue = true;
+            elseif ($vue) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Story d'une ligne de planning : reconnue dans le Product Backlog (numéro ou intitulé), sinon ajoutée au backlog
+     * avec sa fonctionnalité (module) et ses story points. Un texte trop court pour être une story (« — », « RAS ») est ignoré.
+     */
+    private function storyOuCreee(string $texte, ?string $module, $points): ?UserStory
+    {
+        $texte = trim(preg_replace('/[ \t]+/u', ' ', $texte));
+        if (preg_match('/^(—|–|-|aucune?|sans|n\/?a|ras|hors\s+story)$/iu', $texte)) return null;
+        $us = $this->story($texte) ?? $this->storyParIntitule($texte);
+        $points = UserStory::normaliserPoints($points);
+        if ($us) {
+            $maj = array_filter(['module' => $us->module ? null : $module, 'effort_estime' => $us->effort_estime ? null : $points]);
+            if ($maj) { $us->update($maj); $this->rapport['stories_maj']++; }
+            return $us;
+        }
+        if (mb_strlen($texte) < 12 && !preg_match('/\bUS[\s\-_]*\d/iu', $texte)) return null;
+        $numero = null;
+        $intitule = $texte;
+        if (preg_match('/^\s*(US[\s\-_]*[A-Z]?\d+(?:[.\-]\d+)*)\s*[—–:\-]*\s*(.*)$/sui', $texte, $m)) {
+            $numero = strtoupper(preg_replace('/\s+/', ' ', trim($m[1])));
+            $intitule = trim($m[2]) !== '' ? trim($m[2]) : $texte;
+        }
+        $us = $this->projet->userStories()->create([
+            'numero' => $numero && !isset($this->stories[self::cle($numero)]) ? $numero : UserStory::prochainNumero($this->projet, $module),
+            'module' => $module ? Str::limit($module, 150, '') : null,
+            'intitule' => $intitule,
+            'effort_estime' => $points,
+            'dor' => true, // inscrite au planning du sprint : engagée, donc prête
+            'priorite' => 'moyenne', 'statut' => 'a_faire', 'origine' => 'import',
+        ]);
+        $this->stories[self::cle($us->numero)] = $us;
+        $this->rapport['stories_crees']++;
+        $this->rapport['stories_nouvelles'][$us->id] = true;
+        return $us;
+    }
+
+    /** Aperçu de l'import : tâches regroupées par user story (affiché après une simulation). */
+    private function apercu(UserStory $us, string $tache, string $assigne): void
+    {
+        $l = &$this->rapport['apercu'][$us->id];
+        $l ??= ['numero' => $us->numero, 'story' => $us->intitule, 'module' => $us->module, 'points' => $us->effort_estime,
+            'nouvelle' => isset($this->rapport['stories_nouvelles'][$us->id]), 'taches' => []];
+        $l['taches'][] = ['intitule' => $tache, 'assigne' => $assigne];
     }
 
     private function storyParIntitule(string $texte): ?UserStory

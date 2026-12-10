@@ -619,6 +619,13 @@ class SprintController extends Controller
         return redirect()->route('sprints.index')->with('succes', "Sprint {$numero} ({$projetLib}) supprimé.");
     }
 
+    /** En-têtes reconnus par l'import des tâches (clés normalisées par LecteurXlsx : minuscules, espaces → « _ »). */
+    private const COLS_INTITULE = ['intitulé', 'intitule', 'tâche', 'tache', 'tâches', 'taches', 'libellé', 'libelle', 'intitulé_de_la_tâche'];
+    private const COLS_STORY = ['user_story', 'user story', 'user_stories', 'users_stories', 'users_story', 'story', 'stories', 'us'];
+    private const COLS_MODULE = ['fonctionnalité', 'fonctionnalite', 'fonctionnalités', 'fonctionnalites', 'module', 'module_/_fonctionnalité',
+        'processus_/_fonctionnalités', 'processus_/_fonctionnalites', 'processus_/_fonctionnalité', 'processus'];
+    private const COLS_ASSIGNE = ['assigné', 'assigne', 'assigné_à', 'assigne_a', 'assigné à', 'collaborateur', 'responsable', 'attribution'];
+
     /** Import xlsx de tâches rattachées à un projet/sprint. */
     public function importerTaches(Request $r)
     {
@@ -710,6 +717,16 @@ class SprintController extends Controller
             $existantes = $sprintImport ? $sprintImport->taches()->orderBy('id')->get()->groupBy(fn($t) => $cleTache($t->intitule, $t->user_id)) : collect();
             $majTaches = 0;
             $inconnus = [];
+            // Planning groupé : fonctionnalité et user story écrites sur la première de leurs tâches seulement (cellules fusionnées
+            // ou laissées vides) ; les lignes suivantes en héritent, et les points de la ligne d'une story sont ses story points.
+            $groupe = false; $vue = false;
+            foreach ($data as $row) {
+                if (trim($this->chercher($row, self::COLS_INTITULE) ?? '') === '' || trim($this->chercher($row, self::COLS_ASSIGNE) ?? '') === '') continue;
+                if (trim($this->chercher($row, self::COLS_STORY) ?? '') !== '') $vue = true;
+                elseif ($vue) { $groupe = true; break; }
+            }
+            $moduleHerite = null; $epicHerite = null; $storyHeritee = null;
+            $apercu = [];
 
             foreach ($data as $idx => $row) {
                 $numLigne = $idx + $ligneEntete + 1;
@@ -721,11 +738,25 @@ class SprintController extends Controller
                     if (preg_match('/^total\b/iu', $premiere)) continue;
 
                     $numero = trim($this->chercher($row, ['n°', 'n', 'no', 'num', 'numero', 'numéro']) ?? '');
-                    $colStory = trim($this->chercher($row, ['user_story', 'user story', 'story', 'us']) ?? '');
-                    $colModule = trim($this->chercher($row, ['module', 'module_/_fonctionnalité', 'fonctionnalité', 'fonctionnalite']) ?? '');
+                    $colStory = trim(preg_replace('/[ \t]+/u', ' ', $this->chercher($row, self::COLS_STORY) ?? ''));
+                    $colModule = trim(preg_replace('/\s+/u', ' ', $this->chercher($row, self::COLS_MODULE) ?? ''));
                     $colEpic = trim($this->chercher($row, ['epic', 'epic_module', 'epic_/_module', 'epic/module']) ?? '');
-                    $intitule = trim($this->chercher($row, ['intitulé', 'intitule', 'tâche', 'tache', 'tâches', 'taches', 'libellé', 'libelle']) ?? '');
-                    $points = trim($this->chercher($row, ['points', 'story_points', 'pts']) ?? '');
+                    $intitule = trim($this->chercher($row, self::COLS_INTITULE) ?? '');
+                    $points = trim($this->chercher($row, ['points', 'points_tâche', 'points_tache', 'pts']) ?? '');
+                    $pointsStory = trim($this->chercher($row, ['points_story', 'story_points', 'points_us', 'points_de_la_story']) ?? '');
+                    // Héritage : une fonctionnalité nouvelle ferme la story en cours ; une case vide reprend la valeur du dessus
+                    if ($colModule !== '' && mb_strtolower($colModule) !== mb_strtolower((string) $moduleHerite)) { $moduleHerite = $colModule; $storyHeritee = null; }
+                    if ($colEpic !== '') $epicHerite = $colEpic;
+                    if ($colStory !== '') {
+                        $storyHeritee = preg_match('/^(—|–|-|aucune?|sans|n\/?a|ras|hors\s+story)$/iu', $colStory) ? null : $colStory;
+                        if ($groupe && $pointsStory === '') $pointsStory = $points;
+                    } elseif ($groupe) {
+                        $colStory = (string) $storyHeritee;
+                    }
+                    if ($colStory !== '' && $storyHeritee === null) $colStory = '';
+                    $colModule = $colModule ?: (string) $moduleHerite;
+                    $colEpic = $colEpic ?: (string) $epicHerite;
+                    if ($groupe) $points = '';
 
                     // Ligne de user story (format exporté) : « US 9.1 » dans la colonne N°
                     if ($sprintImport && preg_match('/^US[\s\-_]*[A-Z]?\d+(?:[.\-]\d+)*$/iu', $numero)) {
@@ -737,7 +768,7 @@ class SprintController extends Controller
                     if (empty($intitule) || \App\Services\ImportConsolide::pasUneTache($intitule)) { $ignores++; continue; }
 
                     $projetStr = trim($this->chercher($row, ['projet']) ?? '');
-                    $assigneStr = trim($this->chercher($row, ['assigné', 'assigne', 'assigné_à', 'assigne_a', 'assigné à', 'collaborateur', 'responsable', 'attribution']) ?? '');
+                    $assigneStr = trim($this->chercher($row, self::COLS_ASSIGNE) ?? '');
                     $dateDebutStr = trim($this->chercher($row, ['date_début', 'date_debut', 'date début', 'date_de_début', 'date_de_debut', 'début', 'debut', 'date', 'début_prévu', 'debut_prevu']) ?? '');
                     $echeanceStr = trim($this->chercher($row, ['échéance', 'echeance', 'date_fin', 'date fin', 'date_de_fin', 'fin', 'deadline', 'date_échéance', 'date_echeance']) ?? '');
 
@@ -778,11 +809,15 @@ class SprintController extends Controller
                     // User story de la tâche : colonne « User story », sinon la story de la ligne « US » qui précède (tâche « x.y.n »)
                     $story = null;
                     if ($sprintImport && $colStory !== '') {
-                        $story = $this->storyImport($sprintImport, $colStory, $colStory, $colModule ?: $moduleCourant, $colEpic ?: $epicCourant, null, $storiesCreees);
+                        $story = $this->storyImport($sprintImport, $colStory, $colStory, $colModule ?: $moduleCourant, $colEpic ?: $epicCourant, is_numeric($pointsStory) ? (int) $pointsStory : null, $storiesCreees);
                     } elseif ($storyCourante && preg_match('/^\d+(?:\.\d+)+$/', $numero)) {
                         $story = $storyCourante;
                     }
                     if ($story) $storiesRattachees[$story->id] = true;
+                    $cleApercu = $story?->id ?? 0;
+                    $apercu[$cleApercu] ??= ['numero' => $story?->numero, 'story' => $story?->intitule ?? 'Hors user story', 'module' => $story?->module,
+                        'points' => $story?->effort_estime, 'nouvelle' => $story && $story->wasRecentlyCreated, 'taches' => []];
+                    $apercu[$cleApercu]['taches'][] = ['intitule' => $intitule, 'assigne' => $assigneStr];
 
                     // Collaborateurs assignés : « M. KOUASSI ET M. YAPO » donne une tâche à chacun
                     $userIds = $this->assignes($assigneStr, $sprintImport, $inconnus) ?: [$r->user()->id];
@@ -874,6 +909,7 @@ class SprintController extends Controller
             if ($importees || $majTaches || $rattachees) \App\Models\AuditLog::log('import_taches', 'taches', $sprintImport ? "Sprint {$sprintImport->numero}" : 'Hors sprint', $msg);
             if ($inconnus) $msg .= '. Attribution non reconnue (tâche confiée à vous-même) : ' . implode(', ', array_keys($inconnus));
             if ($this->storiesNonPretes) $msg .= '. Non rattachées au sprint (DoR = Non, achevée ou engagée ailleurs) : ' . implode(', ', array_keys($this->storiesNonPretes)) . ' ; leurs tâches restent hors user story';
+            if ($r->boolean('simulation') && $apercu) session()->flash('apercu_import', array_values($apercu));
             if (!empty($erreurs)) {
                 $msg .= '. Erreurs : ' . implode(' | ', array_slice($erreurs, 0, 3));
                 return back()->with('erreur', $msg);
@@ -943,7 +979,10 @@ class SprintController extends Controller
         }
         $resume = \App\Services\ImportConsolide::resume($rapport);
         \App\Models\AuditLog::log('import_consolide', 'projet', $projet->code, $resume);
-        return redirect()->route('sprints.index')
+        if ($r->boolean('simulation') && $rapport['apercu']) session()->flash('apercu_import', array_values($rapport['apercu']));
+        // Planning d'un seul sprint importé depuis sa page : retour à cette page
+        $retour = $r->sprint_id && $rapport['sprints_crees'] === 0 ? back() : redirect()->route('sprints.index');
+        return $retour
             ->with('succes', "Classeur importé dans {$projet->libelle} : {$resume}.")
             ->with('erreurs_import', $rapport['erreurs']);
     }

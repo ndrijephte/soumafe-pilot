@@ -8,6 +8,8 @@ namespace App\Services;
 class LecteurXlsx
 {
     private array $sharedStrings = [];
+    /** Dernier onglet lu par lignesFeuille : colonnes ayant une fusion verticale (cellule répétée sur plusieurs lignes). */
+    public array $colonnesFusionneesVerticalement = [];
     private \ZipArchive $zip;
 
     public function __construct(private string $chemin)
@@ -136,11 +138,13 @@ class LecteurXlsx
         }
 
         // Cellules fusionnées : propager la valeur de la cellule haut-gauche
+        $this->colonnesFusionneesVerticalement = [];
         foreach ($xml->mergeCells->mergeCell ?? [] as $m) {
             if (!preg_match('/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/', (string) $m['ref'], $p)) continue;
             [$c1, $r1, $c2, $r2] = [$this->colToIndex($p[1] . '1'), (int) $p[2], $this->colToIndex($p[3] . '1'), (int) $p[4]];
             $v = $lignes[$r1][$c1] ?? null;
             if ($v === null) continue;
+            if ($r2 > $r1) for ($c = $c1; $c <= $c2; $c++) $this->colonnesFusionneesVerticalement[$c] = true;
             for ($r = $r1; $r <= $r2; $r++) {
                 for ($c = $c1; $c <= $c2; $c++) $lignes[$r][$c] ??= $v;
             }

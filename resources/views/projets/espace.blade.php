@@ -112,6 +112,17 @@
 .pb-tbl td:last-child{border-right:0}
 .pb-tbl tbody tr:hover td{background:#f8fafc}
 .us-num{font-weight:700;color:var(--accent);white-space:nowrap}
+/* User stories nouvelles (depuis la clôture du dernier sprint, pas encore revues) */
+.us-neuve{display:block;width:max-content;margin-top:4px;padding:1px 7px;border-radius:9px;background:#e0f2fe;color:#0369a1;font-size:10px;font-weight:600}
+.pb-tbl tr.us.neuve>td{background:#f6fbff}
+.nb-neuves{margin-left:6px;padding:1px 8px;border-radius:10px;background:#0284c7;color:#fff;font-size:10.5px;font-weight:600}
+.neuves-bandeau{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:9px 14px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;font-size:12.5px;color:#0c4a6e}
+.neuves-bandeau>span:nth-child(2){flex:1 1 420px;min-width:0}
+.neuves-bandeau .pt{width:8px;height:8px;border-radius:50%;background:#0284c7;flex:none}
+.neuves-bandeau .src{color:#0369a1;font-size:11.5px}
+.neuves-bandeau .act{margin-left:auto;display:flex;gap:14px}
+.neuves-bandeau .lien{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#0369a1;cursor:pointer}
+.neuves-bandeau.actif{background:#e0f2fe;border-color:#7dd3fc}
 .td-profil{color:#334155}.td-pts{font-weight:700;color:#1f4e79}
 .us-txt{display:block;color:#1e293b;line-height:1.4}
 .us-meta{display:flex;gap:2px 10px;flex-wrap:wrap;margin-top:3px;font-size:11px;color:var(--gris)}
@@ -222,7 +233,7 @@ dialog textarea{resize:vertical}
 @endif
 
 <div class="ep-tabs" role="tablist">
-    <button class="ep-tab" data-onglet="backlog" onclick="ongletEp('backlog')">Product Backlog <span class="nb">{{ $stories->count() }}</span></button>
+    <button class="ep-tab" data-onglet="backlog" onclick="ongletEp('backlog')">Product Backlog <span class="nb">{{ $stories->count() }}</span>@if($nouvelles->isNotEmpty())<span class="nb-neuves" title="{{ $nouvelles->count() }} user story(s) nouvelle(s) depuis {{ $nouvellesDepuis }}">{{ $nouvelles->count() }} nouvelle{{ $nouvelles->count() > 1 ? 's' : '' }}</span>@endif</button>
     <button class="ep-tab" data-onglet="sprints" onclick="ongletEp('sprints')">Sprints <span class="nb">{{ $projet->sprints->count() }}</span></button>
     <button class="ep-tab" data-onglet="equipe" onclick="ongletEp('equipe')">Équipe <span class="nb">{{ $actifs->count() }}</span></button>
 </div>
@@ -237,16 +248,29 @@ dialog textarea{resize:vertical}
             <button class="btn sec" onclick="document.getElementById('dlg-import-consolide').showModal()">Import consolidé</button>
             <button class="btn" onclick="ouvrirStory()">+ User story</button>
             @endif
+            @if($peutAlimenter && $stories->isNotEmpty())<button class="btn sec" onclick="ouvrirRevue()" title="État des lieux : décider pour chaque story ouverte (prête, à affiner, validée, archivée, engagée dans le sprint)">Revue du backlog</button>@endif
             @if($stories->isNotEmpty())<a class="btn sec" href="{{ route('projets.backlog.export', $projet) }}" title="Exporter le Product Backlog (.xlsx)">Exporter</a>@endif
         </div>
     </div>
     @if(session('remarques_import'))
     <div class="alerte" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e"><strong>Remarques d'import :</strong><ul style="margin:4px 0 0 18px">@foreach(session('remarques_import') as $rq)<li>{{ $rq }}</li>@endforeach</ul></div>
     @endif
+    @if($peutAlimenter && $stories->isNotEmpty())@include('projets._revue_backlog')@endif
     @if($stories->isEmpty())
     <div class="carte" style="text-align:center;color:var(--gris);padding:30px">Le backlog est vide. Ajoutez la première user story du projet.</div>
     @else
     @include('projets._tableau_backlog', ['bilan' => $bilanProjet, 'tableau' => $tableau])
+    @if($nouvelles->isNotEmpty())
+    <div class="neuves-bandeau" id="neuves-bandeau">
+        <span class="pt" aria-hidden="true"></span>
+        <span><b>{{ $nouvelles->count() }} user stor{{ $nouvelles->count() > 1 ? 'ies nouvelles' : 'y nouvelle' }}</b> dans le Product Backlog depuis {{ $nouvellesDepuis }}
+            <span class="src">({{ $nouvelles->groupBy(fn($us) => $us->module ?: 'Sans fonctionnalité')->map->count()->map(fn($n, $m) => "{$m} : {$n}")->take(4)->join(' · ') }}{{ $nouvelles->pluck('module')->unique()->count() > 4 ? ' · …' : '' }})</span></span>
+        <span class="act">
+            <button type="button" class="lien" id="fb-neuves-btn" onclick="basculerNouvelles()">Afficher seulement les nouvelles</button>
+            @if($peutAlimenter)<button type="button" class="lien" onclick="ouvrirRevue()">Passer en revue</button>@endif
+        </span>
+    </div>
+    @endif
     <div class="filtre">
         <select id="fb-module" onchange="filtrerBacklog()"><option value="">Toutes les fonctionnalités</option>@foreach($modules as $m)<option>{{ $m }}</option>@endforeach</select>
         <select id="fb-statut" onchange="filtrerBacklog()"><option value="">Tous les statuts</option>@foreach(\App\Models\UserStory::STATUTS as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select>
@@ -291,13 +315,13 @@ dialog textarea{resize:vertical}
             <thead><tr><th>@if($selection)<input type="checkbox" class="tout-coche" onchange="toutTableau(this)" title="Cocher les stories affichées de ce tableau" aria-label="Cocher les user stories affichées de ce tableau">@endif</th><th>ID</th><th>Profil / Acteur</th><th>User Story</th><th>MoSCoW</th><th title="Story points">Pts</th><th title="Definition of Ready">DoR</th><th>Statut</th><th>Exécution</th><th></th></tr></thead>
             <tbody>
         @foreach($ep['stories'] as $us)
-            <tr class="us" data-us data-statut="{{ $us->statut }}" data-moscow="{{ $us->priorite_moscow }}" data-dor="{{ $us->dor ? '1' : '0' }}" data-texte="{{ mb_strtolower($us->numero . ' ' . $us->module . ' ' . $us->epic . ' ' . $us->profil . ' ' . $us->intitule . ' ' . \App\Services\TexteRiche::texte($us->exigences)) }}">
+            <tr class="us{{ $nouvelles->has($us->id) ? ' neuve' : '' }}" data-us data-neuve="{{ $nouvelles->has($us->id) ? 1 : 0 }}" data-statut="{{ $us->statut }}" data-moscow="{{ $us->priorite_moscow }}" data-dor="{{ $us->dor ? '1' : '0' }}" data-texte="{{ mb_strtolower($us->numero . ' ' . $us->module . ' ' . $us->epic . ' ' . $us->profil . ' ' . $us->intitule . ' ' . \App\Services\TexteRiche::texte($us->exigences)) }}">
                 @php $puisable = $us->dor && !$us->estFinie() && !$us->sprints->contains(fn($sp) => $sp->statut !== 'termine'); @endphp
                 <td class="td-coche">@if($selection)
                     <input type="checkbox" class="us-coche" value="{{ $us->id }}" data-num="{{ $us->numero }}" data-puisable="{{ $puisable ? 1 : 0 }}" aria-label="Sélectionner {{ $us->numero }}"
                         @if(!$peutAlimenter && !$puisable) disabled title="{{ $us->dor ? 'Déjà terminée ou engagée dans un sprint ouvert' : 'DoR = Non : cette user story ne peut pas entrer dans un sprint' }}" @endif>
                 @endif</td>
-                <td class="us-num">{{ $us->numero }}</td>
+                <td class="us-num">{{ $us->numero }}@if($nouvelles->has($us->id))<span class="us-neuve" title="Ajoutée le {{ $us->created_at->format('d/m/Y à H:i') }}{{ match($us->origine) { 'import' => ' par import', 'review' => ' après une Review', default => '' } }}{{ $us->sprints->isNotEmpty() ? ' · engagée en Sprint ' . $us->sprints->pluck('numero')->sort()->join(', ') : '' }}">Nouvelle</span>@endif</td>
                 <td class="td-profil">{{ $us->profil ?: '-' }}</td>
                 <td class="td-story">
                     <span class="us-txt">{{ $us->intitule }}</span>
@@ -738,6 +762,14 @@ function validerGroupe(){
 }
 document.getElementById('dlg-groupe')?.addEventListener('close', () => { document.querySelectorAll('#f-groupe [data-off]').forEach(i => { i.disabled = false; }); const f = document.getElementById('f-groupe'); if (f) { f.module.disabled = !f.changer_module.checked; f.epic.disabled = !f.changer_epic.checked; } });
 
+let fbNeuves = false;
+function basculerNouvelles(){
+    fbNeuves = !fbNeuves;
+    const b = document.getElementById('fb-neuves-btn');
+    if (b) b.textContent = fbNeuves ? 'Afficher tout le backlog' : 'Afficher seulement les nouvelles';
+    document.getElementById('neuves-bandeau')?.classList.toggle('actif', fbNeuves);
+    filtrerBacklog();
+}
 function filtrerBacklog(){
     const mod = document.getElementById('fb-module').value, st = document.getElementById('fb-statut').value, ms = document.getElementById('fb-moscow').value, dr = document.getElementById('fb-dor').value, q = document.getElementById('fb-q').value.toLowerCase().trim();
     let n = 0, tot = 0;
@@ -745,7 +777,7 @@ function filtrerBacklog(){
         let vis = 0;
         bloc.querySelectorAll('[data-us]').forEach(us => {
             tot++;
-            const ok = (!mod || bloc.dataset.module === mod) && (!st || us.dataset.statut === st) && (!ms || us.dataset.moscow === ms) && (!dr || us.dataset.dor === dr) && (!q || us.dataset.texte.includes(q));
+            const ok = (!fbNeuves || us.dataset.neuve === '1') && (!mod || bloc.dataset.module === mod) && (!st || us.dataset.statut === st) && (!ms || us.dataset.moscow === ms) && (!dr || us.dataset.dor === dr) && (!q || us.dataset.texte.includes(q));
             us.style.display = ok ? '' : 'none'; if (ok) { vis++; n++; }
         });
         bloc.style.display = vis ? '' : 'none';

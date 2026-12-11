@@ -26,12 +26,18 @@ class ProjetScrumController extends Controller
         // Les stories archivées restent dans l'historique des sprints, hors du Product Backlog
         [$archivees, $stories] = $toutes->partition(fn($us) => $us->estArchivee());
         $stories = $stories->values();
+        // Nouvelles : ajoutées depuis la clôture du dernier sprint (à défaut, depuis 14 jours) et pas encore passées en revue
+        $dernierClos = $projet->sprints->where('statut', 'termine')->sortByDesc('date_fin')->first();
+        $nouvellesDepuis = $dernierClos ? $dernierClos->date_fin->copy()->endOfDay() : now()->subDays(14)->startOfDay();
+        $nouvelles = $stories->filter(fn($us) => !$us->revue_le && $us->created_at && $us->created_at->gt($nouvellesDepuis))->keyBy('id');
         $membresIds = $projet->collaborateurs->where('actif', true)->pluck('user_id');
         $disponibles = User::where('actif', true)->whereNotIn('id', $membresIds)->orderBy('name')->get();
 
         return view('projets.espace', [
             'projet' => $projet,
             'stories' => $stories,
+            'nouvelles' => $nouvelles,
+            'nouvellesDepuis' => $dernierClos ? "la clôture du Sprint {$dernierClos->numero} (" . $dernierClos->date_fin->format('d/m/Y') . ')' : 'les 14 derniers jours',
             'archivees' => $archivees->sortByDesc('archivee_le')->values(),
             'modules' => $stories->pluck('module')->filter()->unique()->values(),
             'epics' => $stories->filter(fn($s) => $s->epic)->groupBy(fn($s) => $s->module ?: '')->map(fn($g) => $g->pluck('epic')->unique()->values()),
@@ -342,6 +348,60 @@ class ProjetScrumController extends Controller
     }
 
     /** Une story archivée revient dans le Product Backlog. */
+    /**
+     * Revue du Product Backlog (état des lieux avant un sprint) : décision sur une story encore ouverte.
+     *  - prete : d'actualité et prête (DoR = Oui), proposée à la sélection du prochain sprint ;
+     *  - affiner : d'actualité mais à préciser (DoR = Non) ;
+     *  - validee : déjà réalisée, acceptée (elle sort de la sélection) ;
+     *  - archivee : plus d'actualité, archivée avec son motif (conservée, restaurable) ;
+     *  - sprint : engagée dans le sprint choisi (Sprint Backlog, puis Sprint Planning).
+     */
+    public function revueUserStory(Request $r, UserStory $userStory)
+    {
+        $projet = $userStory->projet;
+        abort_unless($projet->peutAlimenterBacklog($r->user()), 403);
+        $v = $r->validate([
+            'decision' => ['required', Rule::in(array_keys(UserStory::DECISIONS_REVUE))],
+            'motif' => 'required_if:decision,archivee|nullable|string|min:5|max:500',
+            'sprint_id' => ['required_if:decision,sprint', 'nullable', Rule::exists('sprints', 'id')->where('projet_id', $projet->id)],
+        ], ['motif.required_if' => 'Indiquez pourquoi la story n\'est plus d\'actualité.', 'motif.min' => 'Le motif doit compter au moins 5 caractères.']);
+        $refus = fn(string $m) => $r->expectsJson() ? response()->json(['message' => $m], 422) : back()->with('erreur', $m);
+        if ($userStory->estArchivee()) return $refus("{$userStory->numero} est déjà archivée.");
+        $ouvert = $userStory->sprints()->where('sprints.statut', '!=', 'termine')->first();
+        if ($ouvert && $v['decision'] !== 'validee') return $refus("{$userStory->numero} est déjà engagée dans le Sprint {$ouvert->numero}.");
+
+        $trace = ['revue_le' => now(), 'revue_decision' => $v['decision'], 'revue_par' => $r->user()->id];
+        $message = DB::transaction(function () use ($v, $userStory, $trace, $projet, $r) {
+            switch ($v['decision']) {
+                case 'prete':
+                    $userStory->update(['dor' => true] + $trace);
+                    return "{$userStory->numero} : prête, proposée à la sélection du prochain sprint.";
+                case 'affiner':
+                    $userStory->update(['dor' => false] + $trace);
+                    return "{$userStory->numero} : à affiner (DoR = Non).";
+                case 'validee':
+                    $userStory->update(['statut' => 'acceptee'] + $trace);
+                    foreach ($userStory->sprints()->where('sprints.statut', '!=', 'termine')->get() as $sp) $userStory->sprints()->updateExistingPivot($sp->id, ['statut_sprint' => 'termine']);
+                    return "{$userStory->numero} : validée (acceptée), retirée de la sélection.";
+                case 'archivee':
+                    $userStory->update(['archivee_le' => now(), 'archive_motif' => trim($v['motif'])] + $trace);
+                    AuditLog::log('archivage_user_story', 'projet', $projet->code, "{$userStory->numero} - Revue du backlog - Motif : {$v['motif']}");
+                    return "{$userStory->numero} : archivée (restaurable depuis « User stories archivées »).";
+                case 'sprint':
+                    $sprint = \App\Models\Sprint::with('projet')->findOrFail($v['sprint_id']);
+                    abort_unless(\App\Services\CeremoniesScrum::peutPuiser($r->user(), $sprint) && $sprint->statut !== 'termine', 403);
+                    $userStory->update(['dor' => true] + $trace);
+                    $sprint->userStories()->syncWithoutDetaching([$userStory->id => ['statut_sprint' => 'a_faire']]);
+                    \App\Services\AvancementScrum::synchroniser($userStory->id);
+                    AuditLog::log('puiser_backlog', 'sprints', "{$projet->code} - Sprint {$sprint->numero}", $userStory->numero);
+                    return "{$userStory->numero} : engagée dans le Sprint {$sprint->numero}.";
+            }
+        });
+        if ($v['decision'] !== 'archivee') AuditLog::log('revue_backlog', 'projet', $projet->code, $message);
+        if ($r->expectsJson()) return response()->json(['message' => $message, 'decision' => $v['decision'], 'libelle' => UserStory::DECISIONS_REVUE[$v['decision']]]);
+        return redirect()->route('projets.espace', [$projet, 'onglet' => 'backlog', 'revue' => 1])->with('succes', $message);
+    }
+
     public function restaurerUserStory(Request $r, UserStory $userStory)
     {
         $projet = $userStory->projet;

@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\{BelongsTo, BelongsToMany, HasMany};
 class UserStory extends Model
 {
     protected $table = 'user_stories';
-    protected $fillable = ['projet_id', 'numero', 'module', 'intitule', 'exigences', 'taches_techniques', 'priorite', 'statut', 'effort_estime', 'origine', 'criteres_acceptation', 'priorite_moscow', 'points_effort', 'epic', 'profil', 'dor', 'source_cr_id', 'avancement', 'avancement_note', 'avancement_par', 'avancement_le', 'archivee_le', 'archive_motif'];
-    protected $casts = ['criteres_acceptation' => 'array', 'avancement_le' => 'datetime', 'dor' => 'boolean', 'contenu_modifie_le' => 'datetime', 'archivee_le' => 'datetime'];
+    protected $fillable = ['projet_id', 'numero', 'module', 'intitule', 'exigences', 'taches_techniques', 'priorite', 'statut', 'effort_estime', 'origine', 'criteres_acceptation', 'priorite_moscow', 'points_effort', 'epic', 'profil', 'dor', 'source_cr_id', 'avancement', 'avancement_note', 'avancement_par', 'avancement_le', 'archivee_le', 'archive_motif', 'revue_le', 'revue_decision', 'revue_par'];
+    protected $casts = ['criteres_acceptation' => 'array', 'avancement_le' => 'datetime', 'dor' => 'boolean', 'contenu_modifie_le' => 'datetime', 'archivee_le' => 'datetime', 'revue_le' => 'datetime'];
 
     /** Contenu suivi : sa modification est datée et signalée aux développeurs d'un sprint en cours. */
     public const CHAMPS_SUIVIS = [
@@ -96,6 +96,9 @@ class UserStory extends Model
             }
         }
     }
+
+    /** Décisions de la revue du Product Backlog (état des lieux avant un sprint). */
+    public const DECISIONS_REVUE = ['prete' => 'Prête', 'affiner' => 'À affiner', 'validee' => 'Validée', 'archivee' => 'Archivée', 'sprint' => 'Engagée'];
 
     public function estArchivee(): bool { return $this->archivee_le !== null; }
     public function scopeActives($q) { return $q->whereNull('user_stories.archivee_le'); }

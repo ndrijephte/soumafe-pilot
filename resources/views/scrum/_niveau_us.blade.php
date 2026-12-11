@@ -34,7 +34,35 @@
 .niv .pop button{font-size:11.5px;padding:4px 10px;border-radius:6px;cursor:pointer;font-family:inherit}
 .niv .pop .ok{background:#2e74b5;color:#fff;border:none}
 .niv .pop .raz{background:none;border:none;color:#64748b;text-decoration:underline;padding:0}
+.niv details[open] .pop{position:fixed;z-index:1000}
 </style>
+@endpush
+@push('scripts')
+<script>
+// Volet « Déclarer » : position fixe au-dessus de tout (un bloc à overflow masqué ou la ligne suivante ne le recouvrent plus),
+// sous le bouton, ou au-dessus s'il manque de place ; il suit le défilement et un seul reste ouvert
+(function () {
+    const placer = d => {
+        const pop = d.querySelector('.pop'), r = d.querySelector('summary').getBoundingClientRect();
+        const h = pop.offsetHeight, w = pop.offsetWidth;
+        const bas = r.bottom + 6 + h <= window.innerHeight - 8 || r.top - 6 - h < 8;
+        pop.style.top = (bas ? r.bottom + 6 : r.top - 6 - h) + 'px';
+        pop.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
+    };
+    const ouverts = () => document.querySelectorAll('.niv details[open]');
+    document.addEventListener('toggle', e => {
+        const d = e.target;
+        if (!(d instanceof HTMLDetailsElement) || !d.closest('.niv') || !d.open) return;
+        ouverts().forEach(o => { if (o !== d) o.open = false; });
+        placer(d);
+    }, true);
+    const suivre = () => ouverts().forEach(placer);
+    window.addEventListener('scroll', suivre, true);
+    window.addEventListener('resize', suivre);
+    document.addEventListener('click', e => { if (!e.target.closest('.niv details')) ouverts().forEach(o => o.open = false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') ouverts().forEach(o => o.open = false); });
+})();
+</script>
 @endpush
 @endonce
 <span class="niv {{ $pctN >= 100 ? 'fini' : '' }}" title="{{ $titreN }}">

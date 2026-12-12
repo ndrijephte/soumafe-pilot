@@ -129,14 +129,16 @@ dialog input,dialog select,dialog textarea{width:100%;padding:7px 10px;border:1p
     }
 @endphp
 
+{{-- Zone rafraîchie sur place après chaque modification (sans rechargement de la page) --}}
+<div id="pl-zone">
 @if(session('succes'))
-<div style="background:#f0fdf4;border:1px solid #bbf7d0;color:var(--ok);padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:13px;display:flex;align-items:center;gap:8px">
+<div data-pl-msg="ok" style="background:#f0fdf4;border:1px solid #bbf7d0;color:var(--ok);padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:13px;display:flex;align-items:center;gap:8px">
     {!! $ic('<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',16) !!}
     {{ session('succes') }}
 </div>
 @endif
 @if($errors->any())
-<div style="background:#fef2f2;border:1px solid #fecaca;color:var(--ko);padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:13px">
+<div data-pl-msg="ko" style="background:#fef2f2;border:1px solid #fecaca;color:var(--ko);padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:13px">
     @foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach
 </div>
 @endif
@@ -644,11 +646,58 @@ dialog input,dialog select,dialog textarea{width:100%;padding:7px 10px;border:1p
     </form>
 </dialog>
 @endif
+</div>
 
 @endsection
 
 @push('scripts')
+<style>
+#pl-zone.pl-maj{opacity:.6;pointer-events:none;transition:opacity .15s}
+.pl-toast{position:fixed;right:22px;bottom:22px;z-index:2000;max-width:420px;padding:10px 14px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(15,23,42,.15);background:#f0fdf4;border:1px solid #bbf7d0;color:var(--ok);transition:opacity .3s}
+.pl-toast.ko{background:#fef2f2;border-color:#fecaca;color:var(--ko)}
+</style>
 <script>
+/*
+ * Modifications sur place : chaque formulaire du planning est envoyé en arrière-plan, puis seule la zone du planning
+ * est remplacée par la version à jour (même type de réunion, même période). Pas de rechargement, la position est gardée.
+ */
+(function () {
+    function toast(texte, ko) {
+        if (!texte) return;
+        document.querySelectorAll('.pl-toast').forEach(t => t.remove());
+        const t = document.createElement('div');
+        t.className = 'pl-toast' + (ko ? ' ko' : '');
+        t.setAttribute('role', 'status');
+        t.textContent = texte;
+        document.body.append(t);
+        setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 300); }, ko ? 6000 : 3000);
+    }
+    document.addEventListener('submit', async function (e) {
+        const f = e.target, zone = document.getElementById('pl-zone');
+        if (e.defaultPrevented || !zone || !zone.contains(f) || (f.method || '').toLowerCase() !== 'post') return;
+        e.preventDefault();
+        const donnees = new FormData(f, e.submitter);
+        f.closest('dialog')?.close();
+        zone.classList.add('pl-maj');
+        try {
+            const r = await fetch(f.action, {method: 'POST', body: donnees, headers: {'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'});
+            if (!r.ok) throw new Error(r.status === 419 ? 'Session expirée : rechargez la page.' : (r.status === 403 ? "Action non autorisée." : 'Enregistrement impossible (' + r.status + ').'));
+            const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+            const nouvelle = doc.getElementById('pl-zone');
+            if (!nouvelle) throw new Error('Réponse inattendue : rechargez la page.');
+            // Messages : affichés en bulle, la mise en page ne bouge pas
+            const ok = nouvelle.querySelector('[data-pl-msg="ok"]'), ko = nouvelle.querySelector('[data-pl-msg="ko"]');
+            ok?.remove(); ko?.remove();
+            zone.innerHTML = nouvelle.innerHTML;
+            if (r.redirected && new URL(r.url).pathname === location.pathname) history.replaceState(null, '', r.url);
+            if (ko) toast(ko.textContent.trim().replace(/\s+/g, ' '), true); else toast(ok?.textContent.trim(), false);
+        } catch (err) {
+            toast(err.message, true);
+        } finally {
+            zone.classList.remove('pl-maj');
+        }
+    });
+})();
 function ouvrirAbsence(affId, nom, role, date) {
     document.getElementById('form-absence').action = '/planning/' + affId + '/absence';
     document.getElementById('abs-info').textContent = nom + ' - ' + role + ' le ' + date;

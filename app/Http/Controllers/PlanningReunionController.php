@@ -207,7 +207,7 @@ class PlanningReunionController extends Controller
             ['actif' => true]
         );
 
-        return redirect()->route('planning.index', ['type' => $r->type_reunion_id])->with('succes', 'Participant ajouté.');
+        return $this->retour((int) $r->type_reunion_id, 'Participant ajouté.');
     }
 
     public function retirerParticipant(Request $r, ParticipantReunion $participant)
@@ -216,7 +216,7 @@ class PlanningReunionController extends Controller
         $r->validate(['motif_suppression' => 'required|string|min:5']);
         $typeId = $participant->type_reunion_id;
         $participant->delete();
-        return redirect()->route('planning.index', ['type' => $typeId])->with('succes', 'Participant retiré.');
+        return $this->retour((int) $typeId, 'Participant retiré.');
     }
 
     /* ===== GESTION TYPES & RÔLES ===== */
@@ -251,7 +251,7 @@ class PlanningReunionController extends Controller
             'ordre' => $ordre,
         ]);
 
-        return redirect()->route('planning.index', ['type' => $r->type_reunion_id])->with('succes', 'Rôle ajouté.');
+        return $this->retour((int) $r->type_reunion_id, 'Rôle ajouté.');
     }
 
     /* ===== SUPPRIMER UN RÔLE ===== */
@@ -272,7 +272,7 @@ class PlanningReunionController extends Controller
         $role->delete();
 
         AuditLog::log('suppression', 'planning', $libelle, "Rôle supprimé. Motif: {$r->motif_suppression}");
-        return redirect()->route('planning.index', ['type' => $typeId])->with('succes', 'Rôle supprimé.');
+        return $this->retour((int) $typeId, 'Rôle supprimé.');
     }
 
     /* ===== MODIFIER UN TYPE (heure, libellé) ===== */
@@ -286,7 +286,7 @@ class PlanningReunionController extends Controller
 
         $type->update($r->only('libelle', 'heure'));
         AuditLog::log('modification', 'planning', $type->libelle, 'Type modifié' . ($r->heure ? " - Heure: {$r->heure}" : ''));
-        return redirect()->route('planning.index', ['type' => $type->id])->with('succes', 'Type de réunion modifié.');
+        return $this->retour($type->id, 'Type de réunion modifié.');
     }
 
     /* ===== MODIFIER UNE AFFECTATION (changer le collaborateur) ===== */
@@ -313,10 +313,7 @@ class PlanningReunionController extends Controller
             ]);
         }
 
-        return redirect()->route('planning.index', [
-            'type' => $affectation->type_reunion_id,
-            'semaine' => $affectation->date_reunion->startOfMonth()->format('Y-m-d'),
-        ])->with('succes', "Affectation modifiée: {$nouveau}.");
+        return $this->retour($affectation->type_reunion_id, "Affectation modifiée : {$nouveau}.", $affectation->date_reunion);
     }
 
     /* ===== SUPPRIMER UNE INSTANCE DE RÉUNION ===== */
@@ -345,10 +342,7 @@ class PlanningReunionController extends Controller
         AuditLog::log('suppression', 'planning', $typeName,
             "Réunion du {$date} supprimée. Motif: {$r->motif_suppression}");
 
-        return redirect()->route('planning.index', [
-            'type' => $typeId,
-            'semaine' => $first->date_reunion->startOfMonth()->format('Y-m-d'),
-        ])->with('succes', 'Réunion supprimée.');
+        return $this->retour($typeId, 'Réunion supprimée.', $first->date_reunion);
     }
 
     /* ===== SIGNALER ABSENCE / REMPLACEMENT ===== */
@@ -371,9 +365,24 @@ class PlanningReunionController extends Controller
             $affectation->update(['statut' => 'absent']);
         }
 
-        return redirect()->route('planning.index', [
-            'type' => $affectation->type_reunion_id,
-            'semaine' => $affectation->date_reunion->startOfWeek()->format('Y-m-d'),
-        ])->with('succes', 'Absence enregistrée.');
+        return $this->retour($affectation->type_reunion_id, 'Absence enregistrée.', $affectation->date_reunion);
+    }
+
+    /**
+     * Retour au planning après une modification : même type de réunion et même période (semaine du Daily Scrum,
+     * mois des réunions ponctuelles). Sans date de référence, la période affichée avant l'action est conservée.
+     */
+    private function retour(int $typeId, string $message, $date = null)
+    {
+        $type = TypeReunion::find($typeId);
+        $ponctuel = $type && $type->recurrence !== 'quotidien';
+        if ($date) {
+            $d = \Carbon\Carbon::parse($date);
+            $semaine = ($ponctuel ? $d->startOfMonth() : $d->startOfWeek())->format('Y-m-d');
+        } else {
+            parse_str((string) parse_url(url()->previous(), PHP_URL_QUERY), $q);
+            $semaine = (int) ($q['type'] ?? 0) === $typeId && !empty($q['semaine']) ? $q['semaine'] : null;
+        }
+        return redirect()->route('planning.index', array_filter(['type' => $typeId, 'semaine' => $semaine]))->with('succes', $message);
     }
 }

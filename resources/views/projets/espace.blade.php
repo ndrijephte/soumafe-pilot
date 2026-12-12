@@ -123,6 +123,14 @@
 .neuves-bandeau .act{margin-left:auto;display:flex;gap:14px}
 .neuves-bandeau .lien{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#0369a1;cursor:pointer}
 .neuves-bandeau.actif{background:#e0f2fe;border-color:#7dd3fc}
+/* À reprendre : non réalisées dans un sprint clôturé, sans décision depuis */
+.us-reprendre{display:block;width:max-content;margin-top:4px;padding:1px 6px;border-radius:9px;background:#fef3c7;color:#92400e;font-size:10px;font-weight:600}
+.pb-tbl tr.us.reprendre>td{background:#fffcf3}
+.nb-reprendre{margin-left:6px;padding:1px 8px;border-radius:10px;background:#d97706;color:#fff;font-size:10.5px;font-weight:600}
+.neuves-bandeau.repr{background:#fffbeb;border-color:#fde68a;color:#78350f}
+.neuves-bandeau.repr .pt{background:#d97706}
+.neuves-bandeau.repr .src,.neuves-bandeau.repr .lien{color:#92400e}
+.neuves-bandeau.repr.actif{background:#fef3c7;border-color:#fcd34d}
 .td-profil{color:#334155}.td-pts{font-weight:700;color:#1f4e79}
 .us-txt{display:block;color:#1e293b;line-height:1.4}
 .us-meta{display:flex;gap:2px 10px;flex-wrap:wrap;margin-top:3px;font-size:11px;color:var(--gris)}
@@ -233,7 +241,7 @@ dialog textarea{resize:vertical}
 @endif
 
 <div class="ep-tabs" role="tablist">
-    <button class="ep-tab" data-onglet="backlog" onclick="ongletEp('backlog')">Product Backlog <span class="nb">{{ $stories->count() }}</span>@if($nouvelles->isNotEmpty())<span class="nb-neuves" title="{{ $nouvelles->count() }} user story(s) nouvelle(s) depuis {{ $nouvellesDepuis }}">{{ $nouvelles->count() }} nouvelle{{ $nouvelles->count() > 1 ? 's' : '' }}</span>@endif</button>
+    <button class="ep-tab" data-onglet="backlog" onclick="ongletEp('backlog')">Product Backlog <span class="nb">{{ $stories->count() }}</span>@if($nouvelles->isNotEmpty())<span class="nb-neuves" title="{{ $nouvelles->count() }} user story(s) nouvelle(s) depuis {{ $nouvellesDepuis }}">{{ $nouvelles->count() }} nouvelle{{ $nouvelles->count() > 1 ? 's' : '' }}</span>@endif @if($aReprendre->isNotEmpty())<span class="nb-reprendre" title="{{ $aReprendre->count() }} user story(s) non réalisée(s) dans un sprint clôturé, à statuer">{{ $aReprendre->count() }} à reprendre</span>@endif</button>
     <button class="ep-tab" data-onglet="sprints" onclick="ongletEp('sprints')">Sprints <span class="nb">{{ $projet->sprints->count() }}</span></button>
     <button class="ep-tab" data-onglet="equipe" onclick="ongletEp('equipe')">Équipe <span class="nb">{{ $actifs->count() }}</span></button>
 </div>
@@ -260,13 +268,25 @@ dialog textarea{resize:vertical}
     <div class="carte" style="text-align:center;color:var(--gris);padding:30px">Le backlog est vide. Ajoutez la première user story du projet.</div>
     @else
     @include('projets._tableau_backlog', ['bilan' => $bilanProjet, 'tableau' => $tableau])
+    @if($aReprendre->isNotEmpty())
+    @php $parSprint = $aReprendre->countBy()->sortKeysDesc(); @endphp
+    <div class="neuves-bandeau repr" id="repr-bandeau">
+        <span class="pt" aria-hidden="true"></span>
+        <span><b>{{ $aReprendre->count() }} user stor{{ $aReprendre->count() > 1 ? 'ies non réalisées' : 'y non réalisée' }}</b> dans un sprint clôturé, revenue{{ $aReprendre->count() > 1 ? 's' : '' }} au Product Backlog : à statuer (reprendre, valider ou archiver)
+            <span class="src">({{ $parSprint->map(fn($n, $num) => "Sprint {$num} : {$n}")->join(' · ') }})</span></span>
+        <span class="act">
+            <button type="button" class="lien" id="fb-repr-btn" onclick="basculerFocus('repr')">Afficher seulement celles-ci</button>
+            @if($peutAlimenter)<button type="button" class="lien" onclick="ouvrirRevue()">Passer en revue</button>@endif
+        </span>
+    </div>
+    @endif
     @if($nouvelles->isNotEmpty())
     <div class="neuves-bandeau" id="neuves-bandeau">
         <span class="pt" aria-hidden="true"></span>
         <span><b>{{ $nouvelles->count() }} user stor{{ $nouvelles->count() > 1 ? 'ies nouvelles' : 'y nouvelle' }}</b> dans le Product Backlog depuis {{ $nouvellesDepuis }}
             <span class="src">({{ $nouvelles->groupBy(fn($us) => $us->module ?: 'Sans fonctionnalité')->map->count()->map(fn($n, $m) => "{$m} : {$n}")->take(4)->join(' · ') }}{{ $nouvelles->pluck('module')->unique()->count() > 4 ? ' · …' : '' }})</span></span>
         <span class="act">
-            <button type="button" class="lien" id="fb-neuves-btn" onclick="basculerNouvelles()">Afficher seulement les nouvelles</button>
+            <button type="button" class="lien" id="fb-neuves-btn" onclick="basculerFocus('neuve')">Afficher seulement les nouvelles</button>
             @if($peutAlimenter)<button type="button" class="lien" onclick="ouvrirRevue()">Passer en revue</button>@endif
         </span>
     </div>
@@ -315,13 +335,13 @@ dialog textarea{resize:vertical}
             <thead><tr><th>@if($selection)<input type="checkbox" class="tout-coche" onchange="toutTableau(this)" title="Cocher les stories affichées de ce tableau" aria-label="Cocher les user stories affichées de ce tableau">@endif</th><th>ID</th><th>Profil / Acteur</th><th>User Story</th><th>MoSCoW</th><th title="Story points">Pts</th><th title="Definition of Ready">DoR</th><th>Statut</th><th>Exécution</th><th></th></tr></thead>
             <tbody>
         @foreach($ep['stories'] as $us)
-            <tr class="us{{ $nouvelles->has($us->id) ? ' neuve' : '' }}" data-us data-neuve="{{ $nouvelles->has($us->id) ? 1 : 0 }}" data-statut="{{ $us->statut }}" data-moscow="{{ $us->priorite_moscow }}" data-dor="{{ $us->dor ? '1' : '0' }}" data-texte="{{ mb_strtolower($us->numero . ' ' . $us->module . ' ' . $us->epic . ' ' . $us->profil . ' ' . $us->intitule . ' ' . \App\Services\TexteRiche::texte($us->exigences)) }}">
+            <tr class="us{{ $nouvelles->has($us->id) ? ' neuve' : '' }}{{ $aReprendre->has($us->id) ? ' reprendre' : '' }}" data-us data-neuve="{{ $nouvelles->has($us->id) ? 1 : 0 }}" data-repr="{{ $aReprendre->has($us->id) ? 1 : 0 }}" data-statut="{{ $us->statut }}" data-moscow="{{ $us->priorite_moscow }}" data-dor="{{ $us->dor ? '1' : '0' }}" data-texte="{{ mb_strtolower($us->numero . ' ' . $us->module . ' ' . $us->epic . ' ' . $us->profil . ' ' . $us->intitule . ' ' . \App\Services\TexteRiche::texte($us->exigences)) }}">
                 @php $puisable = $us->dor && !$us->estFinie() && !$us->sprints->contains(fn($sp) => $sp->statut !== 'termine'); @endphp
                 <td class="td-coche">@if($selection)
                     <input type="checkbox" class="us-coche" value="{{ $us->id }}" data-num="{{ $us->numero }}" data-puisable="{{ $puisable ? 1 : 0 }}" aria-label="Sélectionner {{ $us->numero }}"
                         @if(!$peutAlimenter && !$puisable) disabled title="{{ $us->dor ? 'Déjà terminée ou engagée dans un sprint ouvert' : 'DoR = Non : cette user story ne peut pas entrer dans un sprint' }}" @endif>
                 @endif</td>
-                <td class="us-num">{{ $us->numero }}@if($nouvelles->has($us->id))<span class="us-neuve" title="Ajoutée le {{ $us->created_at->format('d/m/Y à H:i') }}{{ match($us->origine) { 'import' => ' par import', 'review' => ' après une Review', default => '' } }}{{ $us->sprints->isNotEmpty() ? ' · engagée en Sprint ' . $us->sprints->pluck('numero')->sort()->join(', ') : '' }}">Nouvelle</span>@endif</td>
+                <td class="us-num">{{ $us->numero }}@if($nouvelles->has($us->id))<span class="us-neuve" title="Ajoutée le {{ $us->created_at->format('d/m/Y à H:i') }}{{ match($us->origine) { 'import' => ' par import', 'review' => ' après une Review', default => '' } }}{{ $us->sprints->isNotEmpty() ? ' · engagée en Sprint ' . $us->sprints->pluck('numero')->sort()->join(', ') : '' }}">Nouvelle</span>@endif @if($aReprendre->has($us->id))<span class="us-reprendre" title="Non réalisée au Sprint {{ $aReprendre[$us->id] }} (clôturé) : à reprendre dans un sprint, valider ou archiver lors de la revue du backlog">Non réalisée</span>@endif</td>
                 <td class="td-profil">{{ $us->profil ?: '-' }}</td>
                 <td class="td-story">
                     <span class="us-txt">{{ $us->intitule }}</span>
@@ -762,12 +782,15 @@ function validerGroupe(){
 }
 document.getElementById('dlg-groupe')?.addEventListener('close', () => { document.querySelectorAll('#f-groupe [data-off]').forEach(i => { i.disabled = false; }); const f = document.getElementById('f-groupe'); if (f) { f.module.disabled = !f.changer_module.checked; f.epic.disabled = !f.changer_epic.checked; } });
 
-let fbNeuves = false;
-function basculerNouvelles(){
-    fbNeuves = !fbNeuves;
-    const b = document.getElementById('fb-neuves-btn');
-    if (b) b.textContent = fbNeuves ? 'Afficher tout le backlog' : 'Afficher seulement les nouvelles';
-    document.getElementById('neuves-bandeau')?.classList.toggle('actif', fbNeuves);
+// Focus : seulement les nouvelles (« neuve ») ou seulement les non réalisées d'un sprint clôturé (« repr »)
+let fbFocus = '';
+function basculerFocus(type){
+    fbFocus = fbFocus === type ? '' : type;
+    const nb = document.getElementById('fb-neuves-btn'), rb = document.getElementById('fb-repr-btn');
+    if (nb) nb.textContent = fbFocus === 'neuve' ? 'Afficher tout le backlog' : 'Afficher seulement les nouvelles';
+    if (rb) rb.textContent = fbFocus === 'repr' ? 'Afficher tout le backlog' : 'Afficher seulement celles-ci';
+    document.getElementById('neuves-bandeau')?.classList.toggle('actif', fbFocus === 'neuve');
+    document.getElementById('repr-bandeau')?.classList.toggle('actif', fbFocus === 'repr');
     filtrerBacklog();
 }
 function filtrerBacklog(){
@@ -777,7 +800,7 @@ function filtrerBacklog(){
         let vis = 0;
         bloc.querySelectorAll('[data-us]').forEach(us => {
             tot++;
-            const ok = (!fbNeuves || us.dataset.neuve === '1') && (!mod || bloc.dataset.module === mod) && (!st || us.dataset.statut === st) && (!ms || us.dataset.moscow === ms) && (!dr || us.dataset.dor === dr) && (!q || us.dataset.texte.includes(q));
+            const ok = (!fbFocus || (fbFocus === 'neuve' ? us.dataset.neuve : us.dataset.repr) === '1') && (!mod || bloc.dataset.module === mod) && (!st || us.dataset.statut === st) && (!ms || us.dataset.moscow === ms) && (!dr || us.dataset.dor === dr) && (!q || us.dataset.texte.includes(q));
             us.style.display = ok ? '' : 'none'; if (ok) { vis++; n++; }
         });
         bloc.style.display = vis ? '' : 'none';

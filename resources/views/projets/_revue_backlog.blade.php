@@ -7,6 +7,8 @@
     $depuis = $dernierClos?->date_fin?->copy()->endOfDay();
     // Ouvertes : ni achevées, ni engagées dans un sprint ouvert (celles-là se suivent dans leur sprint)
     $aRevoir = $stories->filter(fn($us) => !$us->estFinie() && !$us->sprints->contains(fn($s) => $s->statut !== 'termine'))->values();
+    // Les non réalisées d'un sprint clôturé d'abord : leur sort se décide ici
+    if (isset($aReprendre)) $aRevoir = $aRevoir->sortBy(fn($us) => $aReprendre->has($us->id) ? 0 : 1)->values();
     $revue = fn($us) => $us->revue_le && (!$depuis || $us->revue_le->gt($depuis));
     $nbRevues = $aRevoir->filter($revue)->count();
     $ciblesRevue = $sprintsCibles->where('statut', '!=', 'termine')->values();
@@ -45,7 +47,7 @@
         <tbody>
         @foreach($aRevoir as $us)
             <tr data-id="{{ $us->id }}" data-url="{{ route('user-stories.revue', $us) }}" data-revue="{{ $revue($us) ? 1 : 0 }}" data-q="{{ mb_strtolower($us->numero . ' ' . $us->intitule . ' ' . $us->module . ' ' . $us->epic) }}" @if($revue($us)) hidden @endif>
-                <td class="rv-num">{{ $us->numero }}@if(isset($nouvelles) && $nouvelles->has($us->id))<span class="us-neuve">Nouvelle</span>@endif</td>
+                <td class="rv-num">{{ $us->numero }}@if(isset($nouvelles) && $nouvelles->has($us->id))<span class="us-neuve">Nouvelle</span>@endif @if(isset($aReprendre) && $aReprendre->has($us->id))<span class="us-reprendre" title="Non réalisée au Sprint {{ $aReprendre[$us->id] }} (clôturé)">Non réalisée</span>@endif</td>
                 <td>
                     <div class="rv-int">{{ \Illuminate\Support\Str::limit($us->intitule, 220) }}</div>
                     <div class="rv-mod">{{ $us->module ?: 'Sans fonctionnalité' }}{{ $us->epic ? ' · ' . $us->epic : '' }}{{ $us->statut !== 'a_faire' ? ' · ' . $us->statutLibelle() : '' }}{{ $us->sprints->isNotEmpty() ? ' · déjà vue en Sprint ' . $us->sprints->pluck('numero')->sort()->join(', ') : '' }}</div>

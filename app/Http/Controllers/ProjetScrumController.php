@@ -21,7 +21,7 @@ class ProjetScrumController extends Controller
         ])]);
 
         $toutes = UserStory::trierParNumero(
-            $projet->userStories()->with(['sprints:id,numero,statut,date_debut'])->withCount(['taches', 'taches as taches_terminees_count' => fn($t) => $t->where('statut', 'termine')])->get()
+            $projet->userStories()->with(['sprints:id,numero,statut,date_debut,date_fin'])->withCount(['taches', 'taches as taches_terminees_count' => fn($t) => $t->where('statut', 'termine')])->get()
         )->values();
         // Les stories archivées restent dans l'historique des sprints, hors du Product Backlog
         [$archivees, $stories] = $toutes->partition(fn($us) => $us->estArchivee());
@@ -30,6 +30,14 @@ class ProjetScrumController extends Controller
         $dernierClos = $projet->sprints->where('statut', 'termine')->sortByDesc('date_fin')->first();
         $nouvellesDepuis = $dernierClos ? $dernierClos->date_fin->copy()->endOfDay() : now()->subDays(14)->startOfDay();
         $nouvelles = $stories->filter(fn($us) => !$us->revue_le && $us->created_at && $us->created_at->gt($nouvellesDepuis))->keyBy('id');
+        // À reprendre : non réalisées dans un sprint clôturé, revenues au backlog, sans décision depuis cette clôture
+        $aReprendre = $stories->mapWithKeys(function ($us) {
+            if ($us->estFinie() || $us->sprints->contains(fn($s) => $s->statut !== 'termine')) return [];
+            $clos = $us->sprints->where('statut', 'termine')->sortByDesc('numero')->first();
+            if (!$clos) return [];
+            $fin = $clos->date_fin?->copy()->endOfDay();
+            return (!$us->revue_le || ($fin && $us->revue_le->lte($fin))) ? [$us->id => $clos->numero] : [];
+        });
         $membresIds = $projet->collaborateurs->where('actif', true)->pluck('user_id');
         $disponibles = User::where('actif', true)->whereNotIn('id', $membresIds)->orderBy('name')->get();
 
@@ -37,6 +45,7 @@ class ProjetScrumController extends Controller
             'projet' => $projet,
             'stories' => $stories,
             'nouvelles' => $nouvelles,
+            'aReprendre' => $aReprendre,
             'nouvellesDepuis' => $dernierClos ? "la clôture du Sprint {$dernierClos->numero} (" . $dernierClos->date_fin->format('d/m/Y') . ')' : 'les 14 derniers jours',
             'archivees' => $archivees->sortByDesc('archivee_le')->values(),
             'modules' => $stories->pluck('module')->filter()->unique()->values(),

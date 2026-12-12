@@ -32,6 +32,9 @@ final class AvancementScrum
         $taches = Tache::where('user_story_id', $us->id)->get(['id', 'statut', 'sprint_id']);
         // Non achevée et sans sprint ouvert : elle revient au Product Backlog, prête pour un prochain sprint
         $ouvert = $us->sprints->contains(fn($s) => $s->statut !== 'termine');
+        // Validée lors de la revue du backlog : la décision tient face aux tâches restées non terminées
+        // dans les sprints passés ; seule une reprise dans un sprint ouvert la remet au calcul.
+        if (!$ouvert && $us->revue_decision === 'validee' && $us->estFinie()) return;
         $actives = $taches->where('statut', '!=', 'reporte');
         if ($retrait && $actives->isEmpty()) {
             foreach ($us->sprints as $sprint) if ($sprint->pivot->statut_sprint !== 'a_faire') $us->sprints()->updateExistingPivot($sprint->id, ['statut_sprint' => 'a_faire']);

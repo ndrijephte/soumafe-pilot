@@ -30,7 +30,10 @@
         </div>
         <div class="crv-actions">
             <a href="{{ route('comptes-rendus.index') }}">&larr; Comptes rendus</a>
-            @if($peutRediger)
+            @if($peutRediger && $cr->type === 'demo_sprint' && $cr->sprint_id)
+            <a href="{{ route('comptes-rendus.evaluation', $cr) }}" class="principal">Évaluation rapide</a>
+            <a href="{{ route('comptes-rendus.edit', $cr) }}">Mise en forme</a>
+            @elseif($peutRediger)
             <a href="{{ route('comptes-rendus.edit', $cr) }}" class="principal">Modifier</a>
             @elseif($cr->type === 'demo_sprint' && $cr->estBrouillon() && $cr->sprint && \App\Services\ScrumService::membres($cr->sprint)->contains('id', auth()->id()))
             <a href="{{ route('comptes-rendus.edit', $cr) }}" class="principal">Compléter mes tâches</a>

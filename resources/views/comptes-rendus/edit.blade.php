@@ -469,6 +469,16 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
 
     @if($redaction)@include('comptes-rendus._redaction', ['editeur' => true])@endif
 
+    {{-- Rapport de review : niveau 2 (mise en forme) ; l'évaluation rapide fait foi pour les chiffres --}}
+    @if($cr->type === 'demo_sprint' && $cr->sprint_id)
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        @include('comptes-rendus._niveaux', ['niveau' => 2])
+        <span style="font-size:12.5px;color:#64748b">{{ \App\Services\EvaluationReview::publiee($cr)
+            ? "Évaluation publiée : la mise en forme ne change plus les tâches ni les statuts. Corrigez-les dans l'évaluation rapide, puis republiez."
+            : "Pressé ? L'évaluation rapide suffit : verdicts, tâches livrées, analyse, publication en un clic. Ce qui y est saisi est repris ici." }}</span>
+    </div>
+    @endif
+
     {{-- Sommaire : accès direct aux sections, pastille verte quand la section est validée --}}
     @if($cr->type !== 'demo_sprint')<nav class="cr-sommaire" id="cr-sommaire" aria-label="Sections du compte rendu"></nav>@endif
 

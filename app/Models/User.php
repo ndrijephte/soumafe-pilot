@@ -10,9 +10,9 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'prenom', 'email', 'password', 'pole_id', 'profil_mesure', 'role', 'titre_poste', 'actif', 'date_depart', 'delegation_parc'];
+    protected $fillable = ['name', 'prenom', 'email', 'password', 'pole_id', 'profil_mesure', 'role', 'titre_poste', 'actif', 'date_depart', 'delegation_parc', 'acces_ressources'];
     protected $hidden = ['password', 'remember_token'];
-    protected $casts = ['email_verified_at' => 'datetime', 'password' => 'hashed', 'actif' => 'boolean', 'date_depart' => 'date', 'delegation_parc' => 'boolean'];
+    protected $casts = ['email_verified_at' => 'datetime', 'password' => 'hashed', 'actif' => 'boolean', 'date_depart' => 'date', 'delegation_parc' => 'boolean', 'acces_ressources' => 'boolean'];
 
     /** Désactiver un compte date le départ du collaborateur ; le réactiver l'efface. */
     protected static function booted(): void
@@ -63,6 +63,17 @@ class User extends Authenticatable
     public function estAdmin(): bool { return in_array($this->role, ['administrateur', 'charge_operations'], true); }
     public function aRole(string ...$roles): bool { return in_array($this->role, $roles, true); }
     public function estPilote(): bool { return $this->aRole('administrateur', 'direction', 'charge_operations'); }
+
+    /**
+     * Accès au centre de ressources, réglé par le pilote : exception de la personne, sinon droit de son rôle.
+     * Les pilotes y ont toujours accès (ils en gèrent les droits).
+     */
+    public function accesRessources(): bool
+    {
+        if ($this->estPilote()) return true;
+        if ($this->acces_ressources !== null) return (bool) $this->acces_ressources;
+        return Role::accesRessources($this->role);
+    }
 
     /** Vérifie si l'utilisateur est responsable d'un projet donné. */
     public function estResponsableProjet(?int $projetId = null): bool

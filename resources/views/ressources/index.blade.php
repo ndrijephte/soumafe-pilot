@@ -3,6 +3,7 @@
 @section('titre', 'Ressources documentaires')
 @push('styles')
 @include('admin._ui')
+@include('ressources._acces_styles')
 <style>
 .rs-filtres{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:12px 14px;margin-bottom:14px}
 .rs-ligne{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -36,21 +37,14 @@ mark{background:#fef3c7;color:inherit;border-radius:2px;padding:0 1px}
 .rs-visionneuse iframe,.rs-visionneuse img{display:block;width:100%;height:calc(90vh - 52px);border:0;object-fit:contain;background:#eef2f7}
 .pagination{margin-top:12px}
 /* Verrou d'un document */
-.rs-verrou{display:inline-flex;vertical-align:-2px;margin-left:6px;color:#b45309;cursor:help}
-.rs-acces{margin-top:14px;border:1px solid var(--bord);border-radius:10px;padding:10px 12px;background:#f8fafc}
-.rs-acces-choix{display:flex;gap:8px;flex-wrap:wrap}
-.rs-acces-choix label{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--bord);border-radius:999px;background:#fff;font-size:12.5px;cursor:pointer;color:#334155}
-.rs-acces-choix label:has(input:checked){border-color:var(--accent);background:#eef5fc;color:var(--accent);font-weight:600}
-.rs-acces-choix input{accent-color:var(--accent);margin:0}
-.rs-qui{margin-top:10px}
-.rs-qui[hidden]{display:none}
-.rs-qui .sous{font-size:11.5px;font-weight:600;color:var(--gris);margin:8px 0 5px;text-transform:uppercase;letter-spacing:.03em}
-.rs-coches{display:flex;flex-wrap:wrap;gap:6px 14px}
-.rs-coches.personnes{max-height:150px;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;padding:2px}
-.rs-coches label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#334155;cursor:pointer;min-width:0}
-.rs-coches label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rs-coches input{accent-color:var(--accent);margin:0;flex:none}
-.rs-qui .note{font-size:11.5px;color:var(--gris);margin:8px 0 0}
+.rs-acces-info p{font-size:12.5px;color:#334155;margin:0}
+.rs-table td.coche,.rs-table th.coche{width:30px;padding-right:0}
+.rs-table input[type=checkbox]{accent-color:var(--accent)}
+.rs-sel{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:7px 12px;background:#eef5fc;border:1px solid #c7dcf1;border-radius:10px;font-size:12.5px;color:var(--bleu)}
+.rs-sel[hidden]{display:none}
+.rs-sel .ib{background:#fff}
+.rs-droits{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--bord);border-radius:9px;background:#fff;color:#334155;font-size:12.5px;font-weight:600;text-decoration:none}
+.rs-droits:hover{border-color:var(--accent);color:var(--accent)}
 </style>
 @endpush
 @section('contenu')
@@ -81,6 +75,7 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
 <div class="crumb">Procédures, modèles, notes et productions de la solution (comptes rendus validés)</div>
 
 @if(session('succes'))<div class="ad-alerte ok">{{ session('succes') }}</div>@endif
+@if(session('erreur'))<div class="ad-alerte ko">{{ session('erreur') }}</div>@endif
 @if($errors->any())<div class="ad-alerte ko">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
 {{-- Recherche et filtres (appliqués au changement) --}}
@@ -92,6 +87,7 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
             <button type="submit" name="source" value="{{ $val }}" class="{{ $f['source'] === $val ? 'actif' : '' }}" data-sans-icone>{{ $lib }}</button>
             @endforeach
         </div>
+        @if($estPilote)<a class="rs-droits" href="{{ route('ressources.droits') }}" title="Accès au module, visibilité par catégorie">{!! $icVerrou !!} Droits d'accès</a>@endif
         @if($peutDeposer)<button type="button" class="btn-p" data-sans-icone onclick="rsDeposer()">{!! $icPlus !!} Déposer un document</button>@endif
     </div>
     <div class="rs-ligne">
@@ -109,12 +105,20 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
 
 <div class="ad-barre"><span class="compte">{{ $pagine->total() }} document{{ $pagine->total() > 1 ? 's' : '' }}{{ $filtresActifs ? ' trouvé' . ($pagine->total() > 1 ? 's' : '') : '' }}</span></div>
 
+@if($estPilote)
+<div class="rs-sel" id="rs-sel" hidden>
+    <span><b id="rs-sel-nb">0</b> document(s) coché(s)</span>
+    <button type="button" class="ib" data-sans-icone onclick="rsVisibiliteGroupe()" title="Changer la visibilité des documents cochés" aria-label="Changer la visibilité">{!! $icVerrou !!}</button>
+    <button type="button" class="ib" data-sans-icone onclick="rsDecocher()" title="Tout décocher" aria-label="Tout décocher">{!! $ic('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 14) !!}</button>
+</div>
+@endif
 <div class="ad-panneau">
 <table class="ad-table rs-table">
-    <thead><tr><th>Document</th><th>Catégorie</th><th>Format</th><th>Date</th><th>Projet</th><th>Auteur</th><th class="act"></th></tr></thead>
+    <thead><tr>@if($estPilote)<th class="coche"><input type="checkbox" id="rs-tout" onchange="rsToutCocher(this)" title="Cocher les documents de la page" aria-label="Cocher les documents de la page"></th>@endif<th>Document</th><th>Catégorie</th><th>Format</th><th>Date</th><th>Projet</th><th>Auteur</th><th class="act"></th></tr></thead>
     <tbody>
     @forelse($pagine as $l)
     <tr>
+        @if($estPilote)<td class="coche"><input type="checkbox" class="rs-coche" value="{{ $l['id'] }}" data-genre="{{ $l['genre'] }}" onchange="rsSelection()" aria-label="Cocher {{ $l['titre'] }}"></td>@endif
         <td>
             @if($l['genre'] === 'production')
                 <a class="rs-titre" href="{{ $l['ouvrir'] }}">{!! $surligner($l['titre']) !!}</a><span class="rs-prod" title="Produit dans la solution">Compte rendu validé</span>
@@ -141,14 +145,14 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
                 <a class="ib" href="{{ $l['telecharger'] }}" title="Télécharger" aria-label="Télécharger">{!! $icTelecharger !!}</a>
                 @if($l['modifiable'])
                 @php $d = $l['modele']; @endphp
-                <button type="button" class="ib" data-sans-icone title="Modifier" aria-label="Modifier" data-doc="{{ json_encode(['id' => $d->id, 'titre' => $d->titre, 'categorie' => $d->categorie, 'description' => $d->description, 'projet_id' => $d->projet_id, 'date' => $d->date_document->toDateString(), 'fichier' => $d->nom_original, 'acces' => $d->acces ?? 'tous', 'acces_roles' => $d->acces_roles ?? [], 'acces_users' => $d->acces_users ?? []]) }}" onclick="rsModifier(JSON.parse(this.dataset.doc))">{!! $icEdit !!}</button>
+                <button type="button" class="ib" data-sans-icone title="Modifier" aria-label="Modifier" data-doc="{{ json_encode(['id' => $d->id, 'titre' => $d->titre, 'categorie' => $d->categorie, 'description' => $d->description, 'projet_id' => $d->projet_id, 'date' => $d->date_document->toDateString(), 'fichier' => $d->nom_original, 'acces' => $d->mode(), 'acces_roles' => $d->acces_roles ?? [], 'acces_users' => $d->acces_users ?? []]) }}" onclick="rsModifier(JSON.parse(this.dataset.doc))">{!! $icEdit !!}</button>
                 <form method="POST" action="{{ route('ressources.destroy', $d) }}" style="display:inline" onsubmit="return demanderMotifSuppression(this,'ce document')">@csrf @method('DELETE')<input type="hidden" name="motif_suppression" class="motif-suppr-input"><button class="ib ko" data-sans-icone title="Retirer des ressources" aria-label="Supprimer">{!! $icTrash !!}</button></form>
                 @endif
             @endif
         </td>
     </tr>
     @empty
-    <tr><td colspan="7"><div class="ad-vide">{{ $filtresActifs ? 'Aucun document ne correspond à la recherche.' : 'Aucun document pour le moment.' }}@if($peutDeposer && !$filtresActifs) Déposez le premier : procédure, modèle, note de service…@endif</div></td></tr>
+    <tr><td colspan="{{ $estPilote ? 8 : 7 }}"><div class="ad-vide">{{ $filtresActifs ? 'Aucun document ne correspond à la recherche.' : 'Aucun document pour le moment.' }}@if($peutDeposer && !$filtresActifs) Déposez le premier : procédure, modèle, note de service…@endif</div></td></tr>
     @endforelse
     </tbody>
 </table>
@@ -159,7 +163,7 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
 @if($peutDeposer)
 <dialog id="dlg-rs" class="fm-dlg">
     <div class="fm-tete"><span class="fm-ic">{!! $icDoc !!}</span>
-        <div><h3 id="rsTitre">Déposer un document</h3><p>Retrouvable par son nom, sa catégorie, sa date et son projet. Vous choisissez qui peut le voir.</p></div>
+        <div><h3 id="rsTitre">Déposer un document</h3><p>Retrouvable par son nom, sa catégorie, sa date et son projet.{{ $estPilote ? " Vous choisissez qui peut le voir." : " Sa visibilité suit la règle du pilote pour la catégorie." }}</p></div>
     </div>
     <form method="POST" action="{{ route('ressources.store') }}" enctype="multipart/form-data" id="rs-form">
         @csrf
@@ -186,27 +190,34 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
         </select>
         <label class="fm-lab" for="rs-desc">Description <span class="fac">facultatif — aide à retrouver le document</span></label>
         <textarea name="description" id="rs-desc" class="fm-champ" rows="3" maxlength="2000" placeholder="Objet, version, à qui il s'adresse…"></textarea>
-        <div class="rs-acces">
-            <div class="fm-lab" style="margin-top:0">Qui peut voir ce document ?</div>
-            <div class="rs-acces-choix" role="radiogroup">
-                <label><input type="radio" name="acces" value="tous" checked onchange="rsAcces()"> Tous les collaborateurs</label>
-                <label><input type="radio" name="acces" value="restreint" onchange="rsAcces()"> {!! $icVerrou !!} Accès restreint</label>
-            </div>
-            <div class="rs-qui" id="rs-qui" hidden>
-                <div class="sous">Rôles autorisés</div>
-                <div class="rs-coches">
-                    @foreach($rolesAcces as $ro)<label><input type="checkbox" name="acces_roles[]" value="{{ $ro->code }}"><span>{{ $ro->libelle }}</span></label>@endforeach
-                </div>
-                <div class="sous">Personnes autorisées</div>
-                <div class="rs-coches personnes">
-                    @foreach($personnesAcces as $pe)@if($pe->id !== auth()->id())<label><input type="checkbox" name="acces_users[]" value="{{ $pe->id }}"><span>{{ $pe->nomComplet() }}</span></label>@endif @endforeach
-                </div>
-                <p class="note">Vous (déposant), les administrateurs et les chargés des opérations le voyez toujours. Sans aucune case cochée, le document vous reste réservé.</p>
-            </div>
+        @if($estPilote)
+        @include('ressources._acces')
+        @else
+        <div class="rs-acces rs-acces-info">
+            <div class="fm-lab" style="margin-top:0">Qui pourra le voir ?</div>
+            <p id="rs-vis-cat">Choisissez une catégorie : sa visibilité est fixée par le pilote.</p>
         </div>
+        @endif
         <div class="fm-pied">
             <button type="button" class="btn-s" data-sans-icone onclick="this.closest('dialog').close()">Annuler</button>
             <button class="btn-p" id="rs-valider">Déposer</button>
+        </div>
+    </form>
+</dialog>
+@endif
+
+@if($estPilote)
+<dialog id="dlg-rs-groupe" class="fm-dlg">
+    <div class="fm-tete"><span class="fm-ic">{!! $ic('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', 18) !!}</span>
+        <div><h3>Visibilité des documents cochés</h3><p id="rs-groupe-nb"></p></div>
+    </div>
+    <form method="POST" action="{{ route('ressources.acces') }}" id="rs-groupe">
+        @csrf @method('PATCH')
+        <div id="rs-groupe-ids"></div>
+        @include('ressources._acces', ['titreAcces' => 'Qui peut les voir ?'])
+        <div class="fm-pied">
+            <button type="button" class="btn-s" data-sans-icone onclick="this.closest('dialog').close()">Annuler</button>
+            <button class="btn-p">Appliquer</button>
         </div>
     </form>
 </dialog>
@@ -282,13 +293,26 @@ function rsOuvrir(d) {
     rsRemplirAcces(d);
     document.getElementById('dlg-rs').showModal();
 }
-function rsAcces() {
-    var restreint = document.querySelector('#rs-form input[name=acces][value=restreint]').checked;
-    document.getElementById('rs-qui').hidden = !restreint;
+// Visibilité : choix du pilote, ou rappel de la règle de la catégorie pour le déposant
+var rsVisCat = @json($visibiliteCategories);
+function rsAcces(f) {
+    f = f || document.getElementById('rs-form');
+    var r = f.querySelector('input[name=acces][value=restreint]');
+    if (!r) { rsInfoCategorie(); return; }
+    f.querySelector('.rs-qui').hidden = !r.checked;
+    var h = f.querySelector('input[name=acces][value=herite]'), n = f.querySelector('.rs-note-herite');
+    if (n) n.hidden = !(h && h.checked);
 }
+function rsInfoCategorie() {
+    var p = document.getElementById('rs-vis-cat'), c = document.getElementById('rs-cat').value;
+    if (p) p.textContent = c ? (rsVisCat[c] || 'Tous les collaborateurs') + ' (règle du pilote pour « ' + c + ' »).' : 'Choisissez une catégorie : sa visibilité est fixée par le pilote.';
+}
+document.getElementById('rs-cat')?.addEventListener('change', rsInfoCategorie);
 function rsRemplirAcces(d) {
     var f = document.getElementById('rs-form');
-    f.querySelector('input[name=acces][value=' + (d.acces === 'restreint' ? 'restreint' : 'tous') + ']').checked = true;
+    var m = f.querySelector('input[name=acces][value=' + (['tous', 'restreint'].indexOf(d.acces) >= 0 ? d.acces : 'herite') + ']');
+    if (!m) { rsInfoCategorie(); return; }
+    m.checked = true;
     var roles = (d.acces_roles || []).map(String), users = (d.acces_users || []).map(String);
     f.querySelectorAll('input[name="acces_roles[]"]').forEach(function (c) { c.checked = roles.indexOf(c.value) >= 0; });
     f.querySelectorAll('input[name="acces_users[]"]').forEach(function (c) { c.checked = users.indexOf(c.value) >= 0; });
@@ -300,6 +324,25 @@ function rsModifier(d) { rsOuvrir(d); }
 // Erreur de validation : la fenêtre se rouvre avec la saisie
 rsOuvrir({titre: @js(old('titre')), categorie: @js(old('categorie')), date: @js(old('date_document')), projet_id: @js(old('projet_id')), description: @js(old('description')), acces: @js(old('acces')), acces_roles: @js(old('acces_roles', [])), acces_users: @js(old('acces_users', []))});
 @endif
+@endif
+@if($estPilote)
+function rsCoches() { return [].slice.call(document.querySelectorAll('.rs-coche:checked')); }
+function rsSelection() {
+    var n = rsCoches().length;
+    document.getElementById('rs-sel').hidden = !n;
+    document.getElementById('rs-sel-nb').textContent = n;
+}
+function rsToutCocher(c) { document.querySelectorAll('.rs-coche').forEach(function (x) { x.checked = c.checked; }); rsSelection(); }
+function rsDecocher() { document.getElementById('rs-tout').checked = false; rsToutCocher({checked: false}); }
+function rsVisibiliteGroupe() {
+    var ids = rsCoches(), f = document.getElementById('rs-groupe'), box = document.getElementById('rs-groupe-ids');
+    box.innerHTML = '';
+    ids.forEach(function (c) { var i = document.createElement('input'); i.type = 'hidden'; i.name = c.dataset.genre === 'production' ? 'crs[]' : 'ids[]'; i.value = c.value; box.appendChild(i); });
+    f.reset();
+    document.getElementById('rs-groupe-nb').textContent = ids.length + ' document(s) : le choix remplace leur visibilité actuelle.';
+    rsAcces(f);
+    document.getElementById('dlg-rs-groupe').showModal();
+}
 @endif
 </script>
 @endpush

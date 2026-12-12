@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{AuditLog, CategorieDocumentaire, CompteRendu, Projet, RessourceDocumentaire, Role, User};
+use App\Models\{AuditLog, CategorieDocumentaire, CategorieProduction, CompteRendu, Projet, RessourceDocumentaire, Role, User};
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\{Schema, Storage};
@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 class RessourceController extends Controller
 {
     private const DISQUE = 'local';
+    /** Rôles pilotes : ils voient toutes les ressources et en gèrent les droits. */
+    public const ROLES_PILOTES = ['administrateur', 'direction', 'charge_operations'];
     public const EXTENSIONS = 'pdf,doc,docx,odt,rtf,xls,xlsx,ods,csv,ppt,pptx,odp,txt,jpg,jpeg,png,webp,zip';
     public const TAILLE_MAX_KO = 20480;
     /** Familles de formats proposées au filtre. */
@@ -21,6 +23,7 @@ class RessourceController extends Controller
 
     public function index(Request $r)
     {
+        $this->module($r);
         $user = $r->user();
         $f = [
             'q' => trim((string) $r->get('q')),
@@ -68,10 +71,13 @@ class RessourceController extends Controller
         $auteurs = User::whereIn('id', RessourceDocumentaire::whereNotNull('depose_par')->distinct()->pluck('depose_par')
             ->merge(CompteRendu::where('statut', 'confirme')->distinct()->pluck('redacteur_id')))->orderBy('name')->get();
         $peutDeposer = !$user->aRole('invite');
-        // Administrateurs et chargés des opérations voient tout : seuls les autres rôles se cochent
-        $rolesAcces = Role::whereNotIn('code', ['administrateur', 'charge_operations'])->orderBy('libelle')->get(['code', 'libelle']);
-        $personnesAcces = User::where('actif', true)->orderBy('name')->get();
-        return view('ressources.index', compact('pagine', 'f', 'categories', 'categoriesFiltre', 'projets', 'auteurs', 'peutDeposer', 'rolesAcces', 'personnesAcces'));
+        $estPilote = $user->estPilote();
+        // Les pilotes voient tout : seuls les autres rôles se cochent
+        $rolesAcces = Role::whereNotIn('code', self::ROLES_PILOTES)->orderBy('libelle')->get(['code', 'libelle']);
+        $personnesAcces = User::where('actif', true)->whereNotIn('role', self::ROLES_PILOTES)->orderBy('name')->get();
+        // Visibilité de chaque catégorie, affichée au déposant quand il la choisit
+        $visibiliteCategories = $categories->mapWithKeys(fn($c) => [$c => ($rg = CategorieDocumentaire::regle($c)) ? 'Accès restreint : ' . RessourceDocumentaire::qui($rg['roles'], $rg['users']) : 'Tous les collaborateurs']);
+        return view('ressources.index', compact('pagine', 'f', 'categories', 'categoriesFiltre', 'projets', 'auteurs', 'peutDeposer', 'estPilote', 'rolesAcces', 'personnesAcces', 'visibiliteCategories'));
     }
 
     /** Documents déposés, mis à la forme commune des lignes. */
@@ -87,7 +93,7 @@ class RessourceController extends Controller
             'ouvrir' => $d->estApercu() ? route('ressources.apercu', $d) : null,
             'telecharger' => route('ressources.telecharger', $d),
             'modifiable' => $user->estPilote() || (int) $d->depose_par === (int) $user->id,
-            'restreint' => $d->estRestreint(), 'acces' => $d->estRestreint() ? $d->libelleAcces() : null,
+            'restreint' => $d->estRestreint(), 'acces' => $d->libelleAcces(),
             'modele' => $d,
         ]);
     }
@@ -105,7 +111,7 @@ class RessourceController extends Controller
                 ->orWhereHas('sprint.projet', fn($p) => $p->where('responsable_projet_id', $user->id)
                     ->orWhereHas('collaborateurs', fn($c) => $c->where('user_id', $user->id)->where('actif', true))));
         }
-        return $q->get()->map(function ($cr) {
+        return $q->get()->filter(fn($cr) => $cr->verrouPermet($user))->map(function ($cr) {
             $reunion = $cr->estReunion();
             $projet = $cr->sprint?->projet;
             $d = $cr->getDonnees();
@@ -119,12 +125,14 @@ class RessourceController extends Controller
                 'telecharger' => route('comptes-rendus.telecharger', $cr),
                 'pdf' => route('comptes-rendus.imprimer', [$cr, 'print' => 1]),
                 'modifiable' => false,
+                'restreint' => $cr->estRestreint(), 'acces' => $cr->libelleAcces(),
             ];
         });
     }
 
     public function store(Request $r)
     {
+        $this->module($r);
         abort_if($r->user()->aRole('invite'), 403);
         $v = $this->valider($r, true);
         $fichier = $r->file('fichier');
@@ -134,7 +142,7 @@ class RessourceController extends Controller
             'projet_id' => $v['projet_id'] ?? null, 'date_document' => $v['date_document'],
             'fichier' => $chemin, 'nom_original' => $fichier->getClientOriginalName(),
             'mime' => $fichier->getMimeType(), 'taille' => $fichier->getSize(), 'depose_par' => $r->user()->id,
-        ] + $this->acces($v));
+        ] + ($r->user()->estPilote() ? $this->acces($v) : ['acces' => 'herite', 'acces_roles' => null, 'acces_users' => null]));
         AuditLog::log('depot', 'ressources', $doc->titre, "{$doc->categorie} · {$doc->nom_original}" . ($doc->estRestreint() ? ' · ' . $doc->libelleAcces() : ''));
         return redirect()->route('ressources.index')->with('succes', "« {$doc->titre} » est disponible dans les ressources.");
     }
@@ -144,7 +152,8 @@ class RessourceController extends Controller
         $this->autoriserModification($r, $ressource);
         $v = $this->valider($r, false);
         $accesAvant = $ressource->libelleAcces();
-        $ressource->update(collect($v)->only(['titre', 'categorie', 'description', 'projet_id', 'date_document'])->all() + ['projet_id' => $v['projet_id'] ?? null] + $this->acces($v));
+        // Seul le pilote change le verrou ; le déposant modifie les informations du document
+        $ressource->update(collect($v)->only(['titre', 'categorie', 'description', 'projet_id', 'date_document'])->all() + ['projet_id' => $v['projet_id'] ?? null] + ($r->user()->estPilote() ? $this->acces($v) : []));
         if ($ressource->libelleAcces() !== $accesAvant) AuditLog::log('modification', 'ressources', $ressource->titre, 'visibilité : ' . $ressource->libelleAcces());
         if ($r->hasFile('fichier')) { // nouvelle version du fichier
             $ancien = $ressource->fichier;
@@ -185,17 +194,25 @@ class RessourceController extends Controller
         return Storage::disk(self::DISQUE)->download($ressource->fichier, $ressource->nom_original);
     }
 
+    /** Accès au module, réglé par le pilote. */
+    private function module(Request $r): void
+    {
+        abort_unless($r->user()->accesRessources(), 403, "L'accès aux ressources documentaires ne vous est pas ouvert. Adressez-vous au pilote.");
+    }
+
     private function autoriserLecture(Request $r, RessourceDocumentaire $d): void
     {
+        $this->module($r);
         abort_unless($d->visiblePar($r->user()), 403, "Ce document est en accès restreint : vous n'êtes pas autorisé à le consulter.");
     }
 
-    /** Verrou choisi dans le formulaire : tous, ou restreint à des rôles et/ou des personnes. */
+    /** Verrou choisi par le pilote : selon la catégorie, tous, ou restreint à des rôles et/ou des personnes. */
     private function acces(array $v): array
     {
-        $restreint = ($v['acces'] ?? 'tous') === 'restreint';
+        $mode = $v['acces'] ?? 'herite';
+        $restreint = $mode === 'restreint';
         return [
-            'acces' => $restreint ? 'restreint' : 'tous',
+            'acces' => array_key_exists($mode, RessourceDocumentaire::MODES) ? $mode : 'herite',
             'acces_roles' => $restreint ? array_values(array_unique($v['acces_roles'] ?? [])) : null,
             'acces_users' => $restreint ? array_values(array_unique(array_map('intval', $v['acces_users'] ?? []))) : null,
         ];
@@ -207,6 +224,106 @@ class RessourceController extends Controller
         abort_unless($r->user()->estPilote() || (int) $d->depose_par === (int) $r->user()->id, 403, 'Seul le déposant ou un pilote peut modifier ce document.');
     }
 
+    /* ─── Droits de visualisation, gérés par le pilote ─── */
+
+    private function pilote(Request $r): void
+    {
+        abort_unless($r->user()->estPilote(), 403, 'Seul le pilote gère les droits des ressources.');
+    }
+
+    /** Verrou appliqué en une fois à une sélection de documents. */
+    public function accesGroupe(Request $r)
+    {
+        $this->pilote($r);
+        $v = $r->validate([
+            'ids' => 'nullable|array', 'ids.*' => 'integer|exists:ressources_documentaires,id',
+            'crs' => 'nullable|array', 'crs.*' => 'integer|exists:comptes_rendus,id',
+            'acces' => 'required|in:herite,tous,restreint',
+            'acces_roles' => 'nullable|array', 'acces_roles.*' => 'string|exists:roles,code',
+            'acces_users' => 'nullable|array', 'acces_users.*' => 'integer|exists:users,id',
+        ]);
+        // Documents déposés et productions internes (comptes rendus validés)
+        $docs = RessourceDocumentaire::whereIn('id', $v['ids'] ?? [])->get()
+            ->concat(CompteRendu::whereIn('id', $v['crs'] ?? [])->where('statut', 'confirme')->get());
+        if ($docs->isEmpty()) return back()->with('erreur', 'Cochez au moins un document.');
+        foreach ($docs as $d) $d->forceFill($this->acces($v))->save();
+        $libelle = $docs->first()?->libelleAcces();
+        AuditLog::log('modification', 'ressources', $docs->count() . ' document(s)', 'visibilité : ' . ($v['acces'] === 'herite' ? 'selon la catégorie' : $libelle));
+        return back()->with('succes', "Visibilité mise à jour pour {$docs->count()} document(s).");
+    }
+
+    /** Page des droits : accès au module (rôles, personnes) et visibilité par catégorie. */
+    public function droits(Request $r)
+    {
+        $this->pilote($r);
+        $roles = Role::orderBy('libelle')->get();
+        $personnes = User::where('actif', true)->orderBy('name')->get();
+        $categories = CategorieDocumentaire::orderBy('libelle')->get();
+        $nbParCategorie = RessourceDocumentaire::selectRaw('categorie, count(*) n')->groupBy('categorie')->pluck('n', 'categorie');
+        $verrouilles = RessourceDocumentaire::where('acces', '!=', 'herite')->count()
+            + CompteRendu::where('statut', 'confirme')->where('acces', '!=', 'herite')->count();
+        $productions = CategorieProduction::orderBy('libelle')->get();
+        $parType = CompteRendu::where('statut', 'confirme')->selectRaw('type, count(*) n')->groupBy('type')->pluck('n', 'type');
+        foreach (CategorieProduction::TYPES as $lib => $types) $nbParCategorie[$lib] = collect($types)->sum(fn($t) => $parType[$t] ?? 0);
+        $rolesAcces = $roles->whereNotIn('code', self::ROLES_PILOTES)->values();
+        $personnesAcces = $personnes->whereNotIn('role', self::ROLES_PILOTES)->values();
+        return view('ressources.droits', compact('roles', 'personnes', 'categories', 'productions', 'nbParCategorie', 'verrouilles', 'rolesAcces', 'personnesAcces'));
+    }
+
+    /** Accès au module : par rôle, puis exception par personne (selon le rôle / autorisé / refusé). */
+    public function enregistrerModule(Request $r)
+    {
+        $this->pilote($r);
+        $v = $r->validate([
+            'roles' => 'nullable|array', 'roles.*' => 'string|exists:roles,code',
+            'personnes' => 'nullable|array', 'personnes.*' => 'nullable|in:role,oui,non',
+        ]);
+        $ouverts = $v['roles'] ?? [];
+        foreach (Role::whereNotIn('code', self::ROLES_PILOTES)->get() as $role) {
+            $role->update(['acces_ressources' => in_array($role->code, $ouverts, true)]);
+        }
+        foreach ($v['personnes'] ?? [] as $id => $choix) {
+            $u = User::find($id);
+            if (!$u || $u->estPilote()) continue;
+            $val = match ($choix) { 'oui' => true, 'non' => false, default => null };
+            if ($u->acces_ressources !== $val) $u->forceFill(['acces_ressources' => $val])->save();
+        }
+        Role::oublierAcces();
+        $fermes = Role::where('acces_ressources', false)->pluck('libelle')->join(', ');
+        AuditLog::log('modification', 'ressources', 'Accès au module', $fermes !== '' ? "fermé à : {$fermes}" : 'ouvert à tous les rôles');
+        return back()->with('succes', 'Accès au module Ressources enregistré.');
+    }
+
+    /** Règle de visibilité d'une catégorie : aucune case cochée = tous les collaborateurs. */
+    public function regleCategorie(Request $r, CategorieDocumentaire $categorie)
+    {
+        return $this->appliquerRegle($r, $categorie);
+    }
+
+    /** Règle d'une catégorie de productions internes (comptes rendus de réunion, rapports de review). */
+    public function regleProduction(Request $r, CategorieProduction $categorie)
+    {
+        return $this->appliquerRegle($r, $categorie);
+    }
+
+    private function appliquerRegle(Request $r, CategorieDocumentaire|CategorieProduction $categorie)
+    {
+        $this->pilote($r);
+        $v = $r->validate([
+            'acces' => 'required|in:tous,restreint',
+            'acces_roles' => 'nullable|array', 'acces_roles.*' => 'string|exists:roles,code',
+            'acces_users' => 'nullable|array', 'acces_users.*' => 'integer|exists:users,id',
+        ]);
+        $restreint = $v['acces'] === 'restreint';
+        $roles = $restreint ? array_values(array_unique($v['acces_roles'] ?? [])) : [];
+        $users = $restreint ? array_values(array_unique(array_map('intval', $v['acces_users'] ?? []))) : [];
+        if ($restreint && !$roles && !$users) return back()->with('erreur', 'Cochez au moins un rôle ou une personne, ou choisissez « Tous les collaborateurs ».');
+        $categorie->update(['acces_roles' => $roles ?: null, 'acces_users' => $users ?: null]);
+        CategorieDocumentaire::oublierRegles();
+        AuditLog::log('modification', 'ressources', "Catégorie {$categorie->libelle}", 'visibilité : ' . $categorie->libelleAcces());
+        return back()->with('succes', "Visibilité de la catégorie « {$categorie->libelle} » enregistrée.");
+    }
+
     private function valider(Request $r, bool $creation): array
     {
         return $r->validate([
@@ -216,7 +333,7 @@ class RessourceController extends Controller
             'description' => 'nullable|string|max:2000',
             'projet_id' => 'nullable|exists:projets,id',
             'date_document' => 'required|date',
-            'acces' => 'nullable|in:tous,restreint',
+            'acces' => 'nullable|in:herite,tous,restreint',
             'acces_roles' => 'nullable|array', 'acces_roles.*' => 'string|exists:roles,code',
             'acces_users' => 'nullable|array', 'acces_users.*' => 'integer|exists:users,id',
         ], [

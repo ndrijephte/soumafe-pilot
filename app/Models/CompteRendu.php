@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CompteRendu extends Model
 {
-    use HasFactory;
+    use HasFactory, Concerns\VerrouRessource;
 
     protected $table = 'comptes_rendus';
 
@@ -16,11 +16,47 @@ class CompteRendu extends Model
         'date_reunion', 'heure_debut', 'heure_fin', 'lieu', 'statut',
         'donnees_json', 'fichier_path',
         'format', 'assigne_a', 'fichier_joint', 'modifie_par',
+        'acces', 'acces_roles', 'acces_users',
     ];
 
     protected $casts = [
         'date_reunion' => 'date',
+        'acces_roles' => 'array',
+        'acces_users' => 'array',
     ];
+
+    /* --- Visibilité (production interne présentée dans les ressources, verrou fixé par le pilote) --- */
+
+    public function categorieRessource(): ?string
+    {
+        foreach (CategorieProduction::TYPES as $libelle => $types) if (in_array($this->type, $types, true)) return $libelle;
+        return null;
+    }
+
+    public function auteurRessource(): ?int { return $this->redacteur_id; }
+
+    /** Le verrou ne vaut qu'une fois le compte rendu validé : avant, sa rédaction suit ses propres règles. */
+    public function lisiblePar(User $u): bool
+    {
+        return !$this->estConfirme() || !\Illuminate\Support\Facades\Schema::hasColumn('comptes_rendus', 'acces') || $this->verrouPermet($u) || $this->estCoRedacteur($u);
+    }
+
+    /** Requête : écarte les comptes rendus validés que le verrou cache à cet utilisateur. */
+    public function scopeLisiblesPar($q, User $u)
+    {
+        if ($u->estPilote() || !\Illuminate\Support\Facades\Schema::hasColumn('comptes_rendus', 'acces')) return $q;
+        $typesOuverts = collect(CategorieProduction::TYPES)->filter(function ($types, $libelle) use ($u) {
+            $rg = CategorieDocumentaire::regle($libelle);
+            return $rg === null || in_array($u->role, $rg['roles'], true) || in_array((int) $u->id, $rg['users'], true);
+        })->flatten()->all();
+        $typesRegles = collect(CategorieProduction::TYPES)->flatten()->all();
+        return $q->where(fn($w) => $w->where('statut', '!=', 'confirme')->orWhereNull('statut')
+            ->orWhere('redacteur_id', $u->id)
+            ->orWhere('acces', 'tous')
+            ->orWhere(fn($x) => $x->where('acces', 'restreint')->where(fn($y) => $y->whereJsonContains('acces_roles', $u->role)->orWhereJsonContains('acces_users', (int) $u->id)))
+            ->orWhere(fn($x) => $x->where(fn($m) => $m->where('acces', 'herite')->orWhereNull('acces'))->where(fn($t) => $t->whereNotIn('type', $typesRegles)->orWhereIn('type', $typesOuverts ?: ['-'])))
+            ->when(\Illuminate\Support\Facades\Schema::hasTable('compte_rendu_contributeurs'), fn($w) => $w->orWhereHas('coRedacteurs', fn($c) => $c->where('users.id', $u->id))));
+    }
 
     /* --- Relations --- */
 

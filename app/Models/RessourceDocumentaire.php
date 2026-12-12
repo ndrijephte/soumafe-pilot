@@ -8,30 +8,22 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** Document déposé dans le centre de ressources documentaires. */
 class RessourceDocumentaire extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes, Concerns\VerrouRessource;
 
     protected $table = 'ressources_documentaires';
     protected $fillable = ['titre', 'categorie', 'description', 'projet_id', 'date_document', 'fichier', 'nom_original', 'mime', 'taille', 'depose_par', 'acces', 'acces_roles', 'acces_users'];
     protected $casts = ['date_document' => 'date', 'acces_roles' => 'array', 'acces_users' => 'array'];
 
-    /** Document verrouillé : visible seulement par les rôles et personnes choisis. */
-    public function estRestreint(): bool { return ($this->acces ?? 'tous') === 'restreint'; }
+    /** Verrou fixé par le pilote : « herite » (règle de la catégorie, par défaut), « tous » ou « restreint ». */
+    public const MODES = ['herite' => 'Selon la catégorie', 'tous' => 'Tous les collaborateurs', 'restreint' => 'Accès restreint'];
 
-    /** Le déposant et les administrateurs voient toujours le document ; sinon selon le verrou. */
+    public function categorieRessource(): ?string { return $this->categorie; }
+    public function auteurRessource(): ?int { return $this->depose_par; }
+
+    /** Les pilotes voient tout ; les autres selon l'accès au module, puis le verrou (le déposant voit toujours son document). */
     public function visiblePar(User $u): bool
     {
-        if (!$this->estRestreint() || $u->estAdmin() || (int) $this->depose_par === (int) $u->id) return true;
-        return in_array($u->role, $this->acces_roles ?? [], true) || in_array((int) $u->id, array_map('intval', $this->acces_users ?? []), true);
-    }
-
-    /** Qui peut voir le document, en clair (infobulle du cadenas). */
-    public function libelleAcces(): string
-    {
-        if (!$this->estRestreint()) return 'Visible par tous les collaborateurs';
-        $roles = Role::whereIn('code', $this->acces_roles ?? [])->pluck('libelle');
-        $noms = User::whereIn('id', $this->acces_users ?? [])->get()->map(fn($u) => $u->nomComplet());
-        $qui = $roles->concat($noms)->filter()->join(', ');
-        return 'Accès restreint : ' . ($qui !== '' ? $qui . ', ' : '') . 'le déposant et les administrateurs';
+        return $u->estPilote() || ($u->accesRessources() && $this->verrouPermet($u));
     }
 
     public function projet(): BelongsTo { return $this->belongsTo(Projet::class); }

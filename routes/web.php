@@ -170,6 +170,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/comptes-rendus/scribe-du-jour', [CompteRenduController::class, 'scribe'])->name('comptes-rendus.scribe');
     Route::get('/comptes-rendus/{cr}', [CompteRenduController::class, 'show'])->name('comptes-rendus.show');
     Route::get('/comptes-rendus/{cr}/editer', [CompteRenduController::class, 'edit'])->name('comptes-rendus.edit');
+    // Rapport de review, niveau 1 : évaluation rapide (tableau des activités), aperçu de l'impact, publication
+    Route::get('/comptes-rendus/{cr}/evaluation', [CompteRenduController::class, 'evaluation'])->name('comptes-rendus.evaluation');
+    Route::put('/comptes-rendus/{cr}/evaluation', [CompteRenduController::class, 'enregistrerEvaluation'])->name('comptes-rendus.evaluation.enregistrer');
+    Route::post('/comptes-rendus/{cr}/evaluation/apercu', [CompteRenduController::class, 'apercuEvaluation'])->name('comptes-rendus.evaluation.apercu');
+    Route::post('/comptes-rendus/{cr}/evaluation/publier', [CompteRenduController::class, 'publierEvaluation'])->name('comptes-rendus.evaluation.publier');
     Route::put('/comptes-rendus/{cr}', [CompteRenduController::class, 'update'])->name('comptes-rendus.update');
     Route::post('/comptes-rendus/{cr}/confirmer', [CompteRenduController::class, 'confirmer'])->name('comptes-rendus.confirmer');
     Route::post('/comptes-rendus/{cr}/transmettre', [CompteRenduController::class, 'transmettre'])->name('comptes-rendus.transmettre');
@@ -237,6 +242,11 @@ Route::middleware(['auth'])->group(function () {
     // Centre de ressources documentaires
     Route::get('/ressources', [\App\Http\Controllers\RessourceController::class, 'index'])->name('ressources.index');
     Route::post('/ressources', [\App\Http\Controllers\RessourceController::class, 'store'])->name('ressources.store');
+    Route::get('/ressources/droits', [\App\Http\Controllers\RessourceController::class, 'droits'])->name('ressources.droits');
+    Route::put('/ressources/droits/module', [\App\Http\Controllers\RessourceController::class, 'enregistrerModule'])->name('ressources.droits.module');
+    Route::put('/ressources/droits/categories/{categorie}', [\App\Http\Controllers\RessourceController::class, 'regleCategorie'])->name('ressources.droits.categorie');
+    Route::put('/ressources/droits/productions/{categorie}', [\App\Http\Controllers\RessourceController::class, 'regleProduction'])->name('ressources.droits.production');
+    Route::patch('/ressources/acces', [\App\Http\Controllers\RessourceController::class, 'accesGroupe'])->name('ressources.acces');
     Route::put('/ressources/{ressource}', [\App\Http\Controllers\RessourceController::class, 'update'])->name('ressources.update');
     Route::delete('/ressources/{ressource}', [\App\Http\Controllers\RessourceController::class, 'destroy'])->name('ressources.destroy');
     Route::get('/ressources/{ressource}/apercu', [\App\Http\Controllers\RessourceController::class, 'apercu'])->name('ressources.apercu');

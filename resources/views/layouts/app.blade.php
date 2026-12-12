@@ -17,13 +17,33 @@
         body{background:var(--fond);color:#1e293b;display:flex;min-height:100vh}
         aside{width:230px;background:linear-gradient(180deg,#16385C 0%,#1F4E79 55%,#2E74B5 100%);color:#fff;padding:18px 0;position:fixed;top:0;bottom:0;overflow-y:auto;transition:width .25s ease, transform .25s ease;display:flex;flex-direction:column;z-index:20}
         aside h1{font-size:15px}
-        .marque{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:2px 16px 14px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:10px}
-        .cercle-logo{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;flex:none}
-        .cercle-logo img{height:34px;width:auto}
+        .marque{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding:0 16px 12px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:6px}
+        .cercle-logo{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;flex:none}
+        .cercle-logo img{height:29px;width:auto}
         .sub2{font-size:9.5px;opacity:.7}
-        aside a,aside .lien-off{display:flex;align-items:center;gap:10px;padding:10px 18px;color:#dbe7f5;text-decoration:none;font-size:13.5px;cursor:pointer}
-        aside a:hover{background:rgba(255,255,255,.08)}
-        aside a.actif{background:var(--accent);color:#fff;border-left:4px solid #fff;padding-left:14px}
+        aside a,aside .lien-off{display:flex;align-items:center;gap:11px;margin:1px 10px;padding:8px 12px;border-radius:8px;color:#dbe7f5;text-decoration:none;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
+        aside a:hover{background:rgba(255,255,255,.08);color:#fff}
+        aside a.actif{background:rgba(255,255,255,.17);color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+        aside a .ic{opacity:.85}
+        aside a.actif .ic{opacity:1}
+        .nav{display:flex;flex-direction:column;padding-bottom:8px}
+        aside{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
+        /* Groupes du menu : un intitulé discret, un filet en barre réduite */
+        /* Groupes repliables : intitulé discret + chevron, ouverture en douceur (hauteur animée par la grille) */
+        .nav-groupe{margin-top:6px}
+        .nav-titre{display:flex;align-items:center;gap:8px;width:calc(100% - 20px);margin:0 10px 1px;padding:7px 12px;border:0;border-radius:7px;background:none;font:inherit;font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(219,231,245,.55);cursor:pointer;text-align:left;transition:color .15s,background .15s}
+        .nav-titre:hover{color:#fff;background:rgba(255,255,255,.06)}
+        .nav-titre:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:-2px}
+        .nav-nom{flex:1}
+        .nav-chev{flex:none;opacity:.75;transition:transform .22s ease}
+        .nav-nb{display:none;min-width:17px;padding:0 5px;border-radius:9px;background:rgba(255,255,255,.12);color:#dbe7f5;font-size:9.5px;letter-spacing:0;line-height:15px;text-align:center}
+        .nav-groupe.replie .nav-chev{transform:rotate(-90deg)}
+        .nav-groupe.replie .nav-nb{display:inline-block}
+        .nav-groupe.replie:has(a.actif) .nav-nb{background:#fff;color:var(--bleu)}
+        .nav-liste{display:grid;grid-template-rows:1fr;transition:grid-template-rows .24s ease,opacity .2s ease}
+        .nav-liste>div{overflow:hidden;min-height:0}
+        .nav-groupe.replie .nav-liste{grid-template-rows:0fr;opacity:0}
+        @media (prefers-reduced-motion:reduce){.nav-liste,.nav-chev{transition:none}}
         aside .lien-off{opacity:.38;cursor:default}
         .ic{flex:none}
         .bas-barre{margin-top:auto;border-top:1px solid rgba(255,255,255,.15);padding-top:8px}
@@ -48,8 +68,12 @@
         body.reduit aside{width:64px}
         body.reduit main{margin-left:64px}
         body.reduit .txt,body.reduit .titres{display:none}
-        body.reduit aside a,body.reduit aside .lien-off{justify-content:center;padding:12px 0}
-        body.reduit aside a.actif{padding-left:0;border-left:4px solid #fff}
+        body.reduit aside a,body.reduit aside .lien-off{justify-content:center;margin:1px 8px;padding:10px 0}
+        /* Barre réduite : les intitulés deviennent des filets, tous les groupes restent dépliés */
+        body.reduit .nav-groupe{margin-top:0}
+        body.reduit .nav-titre{width:auto;font-size:0;padding:0;height:1px;margin:9px 16px;border-radius:0;background:rgba(255,255,255,.14);pointer-events:none}
+        body.reduit .nav-groupe .nav-titre>*{display:none}
+        body.reduit .nav-groupe .nav-liste{grid-template-rows:1fr;opacity:1}
         body.reduit .marque{padding:2px 0 14px}
         body.reduit .cercle-logo{width:44px;height:44px}
         body.reduit .cercle-logo img{height:26px}
@@ -82,7 +106,12 @@
             body.reduit aside{transform:translateX(-100%);width:230px}
             body.reduit aside.ouvert{transform:translateX(0)}
             body.reduit .txt,body.reduit .titres{display:inline}
-            body.reduit aside a,body.reduit aside .lien-off{justify-content:flex-start;padding:10px 18px}
+            body.reduit aside a,body.reduit aside .lien-off{justify-content:flex-start;margin:1px 10px;padding:8px 12px}
+            body.reduit .nav-groupe{margin-top:6px}
+            body.reduit .nav-titre{width:calc(100% - 20px);font-size:10px;padding:7px 12px;height:auto;margin:0 10px 1px;border-radius:7px;background:none;pointer-events:auto}
+            body.reduit .nav-titre>.nav-nom,body.reduit .nav-titre>.nav-chev{display:inline}
+            body.reduit .nav-groupe.replie .nav-nb{display:inline-block}
+            body.reduit .nav-groupe.replie .nav-liste{grid-template-rows:0fr;opacity:0}
             .hamburger{display:flex;align-items:center}
             .recherche{max-width:none}
         }
@@ -115,49 +144,93 @@
             <div class="sub2">Suivi activités · projets · opérations</div>
         </div>
     </div>
+    <nav class="nav">
     <a href="{{ route('dashboard') }}" data-tip="Tableau de bord" class="{{ request()->routeIs('dashboard') ? 'actif' : '' }}">
         {!! $svg('<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>') !!}<span class="txt">Tableau de bord</span></a>
     @unless($u?->aRole('direction'))
     <a href="{{ route('taches.index') }}" data-tip="Mes activités" class="{{ request()->routeIs('taches.index') || request()->routeIs('taches.show') || request()->routeIs('saisie.*') ? 'actif' : '' }}">
         {!! $svg('<rect x="3" y="3" width="18" height="18" rx="4"/><polyline points="8 12 11 15 16 9"/>') !!}<span class="txt">Mes activités</span></a>
     @endunless
+    <div class="nav-groupe" data-groupe="pilotage">
+    <button type="button" class="nav-titre" aria-expanded="true" onclick="replierGroupe(this)" title="Replier / déplier"><span class="nav-nom">Pilotage</span><span class="nav-nb" aria-hidden="true"></span><svg class="nav-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+    <div class="nav-liste"><div>
     <a href="{{ route('sprints.index') }}" data-tip="Projets / Sprints" class="{{ request()->routeIs('sprints.*') || request()->routeIs('taches.pilote') ? 'actif' : '' }}">
         {!! $svg('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>') !!}<span class="txt">Projets / Sprints</span></a>
     <a href="{{ route('scrum.rapports') }}" data-tip="Daily Scrum" class="{{ request()->routeIs('scrum.rapports') || request()->routeIs('scrum.dailies') || request()->routeIs('scrum.daily') || request()->routeIs('scrum.d.*') ? 'actif' : '' }}">
         {!! $svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>') !!}<span class="txt">Daily Scrum</span></a>
+    <a href="{{ route('objectifs.index') }}" data-tip="Objectifs" class="{{ request()->routeIs('objectifs.*') ? 'actif' : '' }}">
+        {!! $svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>') !!}<span class="txt">Objectifs</span></a>
     @if($u?->estPilote())
     <a href="{{ route('arbitrages.index') }}" data-tip="Arbitrages" class="{{ request()->routeIs('arbitrages.*') ? 'actif' : '' }}">
         {!! $svg('<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>') !!}<span class="txt">Arbitrages</span></a>
-    @endif
-    {{-- Export déplacé dans Reporting --}}
-    <a href="{{ route('objectifs.index') }}" data-tip="Objectifs" class="{{ request()->routeIs('objectifs.*') ? 'actif' : '' }}">
-        {!! $svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>') !!}<span class="txt">Objectifs</span></a>
-    <a href="{{ route('comptes-rendus.index') }}" data-tip="Comptes rendus" class="{{ request()->routeIs('comptes-rendus.*') ? 'actif' : '' }}">
-        {!! $svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M9 15h6M9 11h6M9 7h2"/><polyline points="14 2 14 8 20 8"/>') !!}<span class="txt">Comptes rendus</span></a>
-    <a href="{{ route('ressources.index') }}" data-tip="Ressources documentaires" class="{{ request()->routeIs('ressources.*') ? 'actif' : '' }}">
-        {!! $svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/>') !!}<span class="txt">Ressources</span></a>
-    @if($u?->estPilote())
     <a href="{{ route('reporting.index') }}" data-tip="Reporting" class="{{ request()->routeIs('reporting.*') ? 'actif' : '' }}">
         {!! $svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>') !!}<span class="txt">Reporting</span></a>
     @endif
+    </div></div>
+    </div>
+    <div class="nav-groupe" data-groupe="equipe">
+    <button type="button" class="nav-titre" aria-expanded="true" onclick="replierGroupe(this)" title="Replier / déplier"><span class="nav-nom">Équipe</span><span class="nav-nb" aria-hidden="true"></span><svg class="nav-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+    <div class="nav-liste"><div>
     <a href="{{ route('planning.index') }}" data-tip="Planning" class="{{ request()->routeIs('planning.*') ? 'actif' : '' }}">
         {!! $svg('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>') !!}<span class="txt">Planning réunions</span></a>
+    <a href="{{ route('comptes-rendus.index') }}" data-tip="Comptes rendus" class="{{ request()->routeIs('comptes-rendus.*') ? 'actif' : '' }}">
+        {!! $svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M9 15h6M9 11h6M9 7h2"/><polyline points="14 2 14 8 20 8"/>') !!}<span class="txt">Comptes rendus</span></a>
+    @if($u?->accesRessources())
+    <a href="{{ route('ressources.index') }}" data-tip="Ressources documentaires" class="{{ request()->routeIs('ressources.*') ? 'actif' : '' }}">
+        {!! $svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7M9 11h5"/>') !!}<span class="txt">Ressources</span></a>
+    @endif
     <a href="{{ route('pointage.index') }}" data-tip="Pointage" class="{{ request()->routeIs('pointage.*') ? 'actif' : '' }}">
         {!! $svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>') !!}<span class="txt">Pointage</span></a>
-    @if($u?->estPilote() || \App\Models\Observation::where('suivi_par', $u?->id)->exists())
+    @php $voitSuivi = $u?->estPilote() || \App\Models\Observation::where('suivi_par', $u?->id)->exists(); $voitParc = $u?->peutGererParc(); @endphp
+    </div></div>
+    </div>
+    @if($voitSuivi || $voitParc)
+    <div class="nav-groupe" data-groupe="operations">
+    <button type="button" class="nav-titre" aria-expanded="true" onclick="replierGroupe(this)" title="Replier / déplier"><span class="nav-nom">Opérations</span><span class="nav-nb" aria-hidden="true"></span><svg class="nav-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+    <div class="nav-liste"><div>
+    @if($voitSuivi)
     <a href="{{ route('observations.index') }}" data-tip="Suivi Production" class="{{ request()->routeIs('observations.*') ? 'actif' : '' }}">
         {!! $svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>') !!}<span class="txt">Suivi Production</span></a>
     @endif
-    @if($u?->peutGererParc())
+    @if($voitParc)
     <a href="{{ route('parc.index') }}" data-tip="Parc auto" class="{{ request()->routeIs('parc.*') || request()->routeIs('reporting.parc') ? 'actif' : '' }}">
         {!! $svg('<rect x="1" y="6" width="22" height="12" rx="3"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M5 10h14"/>') !!}<span class="txt">Parc automobile</span></a>
     @endif
+    </div></div>
+    </div>
+    @endif
     @if($u?->estAdmin())
+    <div class="nav-groupe" data-groupe="administration">
+    <button type="button" class="nav-titre" aria-expanded="true" onclick="replierGroupe(this)" title="Replier / déplier"><span class="nav-nom">Administration</span><span class="nav-nb" aria-hidden="true"></span><svg class="nav-chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>
+    <div class="nav-liste"><div>
     <a href="{{ route('admin.utilisateurs.index') }}" data-tip="Administration" class="{{ request()->is('admin*') && !request()->routeIs('admin.audit.*') ? 'actif' : '' }}">
         {!! $svg('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>') !!}<span class="txt">Administration</span></a>
     <a href="{{ route('admin.audit.index') }}" data-tip="Journal d'audit" class="{{ request()->routeIs('admin.audit.*') ? 'actif' : '' }}">
         {!! $svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>') !!}<span class="txt">Journal d'audit</span></a>
+    </div></div>
+    </div>
     @endif
+    </nav>
+    <script>
+    // Groupes repliés mémorisés ; celui de la page en cours reste ouvert
+    (function () {
+        var r = {}; try { r = JSON.parse(localStorage.getItem('menu_replie') || '{}'); } catch (e) {}
+        document.querySelectorAll('.nav-groupe').forEach(function (g) {
+            g.querySelector('.nav-nb').textContent = g.querySelectorAll('.nav-liste a').length;
+            if (r[g.dataset.groupe] && !g.querySelector('a.actif')) g.classList.add('replie');
+            g.querySelector('.nav-titre').setAttribute('aria-expanded', g.classList.contains('replie') ? 'false' : 'true');
+        });
+    })();
+    function replierGroupe(b) {
+        if (document.body.classList.contains('reduit') && innerWidth > 900) return;
+        var g = b.closest('.nav-groupe'), r = {};
+        try { r = JSON.parse(localStorage.getItem('menu_replie') || '{}'); } catch (e) {}
+        var replie = g.classList.toggle('replie');
+        b.setAttribute('aria-expanded', replie ? 'false' : 'true');
+        if (replie) r[g.dataset.groupe] = 1; else delete r[g.dataset.groupe];
+        localStorage.setItem('menu_replie', JSON.stringify(r));
+    }
+    </script>
     <div class="bas-barre">
         <a class="reduire" data-tip="Agrandir" onclick="basculer()">
             {!! $svg('<polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/>') !!}<span class="txt">Réduire</span></a>

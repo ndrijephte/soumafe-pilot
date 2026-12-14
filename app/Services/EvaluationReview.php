@@ -372,6 +372,6 @@ class EvaluationReview
     public static function journaliser(CompteRendu $cr, User $u, array $res): void
     {
         AuditLog::log('evaluation_review', 'sprints', ($cr->sprint?->projet?->code ?? '') . ' - Sprint ' . ($cr->sprint?->numero ?? ''),
-            'Évaluation rapide publiée par ' . $u->nomComplet() . (($t = RapportReview::resumeSynchro($res)) ? ' : ' . $t : ''));
+            'Évaluation rapide appliquée par ' . $u->nomComplet() . (($t = RapportReview::resumeSynchro($res)) ? ' : ' . $t : ''));
     }
 }

@@ -12,6 +12,7 @@
 .audit-bas .cnx input{margin:0}
 .audit-bas .btn{background:var(--accent);color:#fff;border:none;padding:7px 16px;border-radius:8px;font-size:13px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .audit-bas .btn.sec{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+.audit-bas .exp{display:inline-flex;align-items:center;gap:6px}
 .audit-bas .compte{margin-left:auto;font-size:12px;color:var(--gris)}
 .audit-tbl{width:100%;border-collapse:collapse;font-size:13px}
 .audit-tbl th{text-align:left;color:var(--gris);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--bord);font-size:11px;text-transform:uppercase;white-space:nowrap}
@@ -106,6 +107,7 @@
         @if($filtre)<a href="{{ route('admin.audit.index') }}" class="btn sec">Effacer</a>@endif
         <label class="cnx"><input type="checkbox" name="connexions" value="1" @checked(request()->boolean('connexions')) onchange="this.form.submit()"> Afficher aussi les connexions et déconnexions</label>
         <span class="compte">{{ number_format($logs->total(), 0, ',', ' ') }} entrée(s)</span>
+        @if($logs->total())<a href="{{ route('admin.audit.export', request()->except('page')) }}" class="btn sec exp" title="Exporter les {{ number_format($logs->total(), 0, ',', ' ') }} entrées affichées, avec les filtres appliqués (.xlsx)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exporter</a>@endif
     </div>
 </form>
 
@@ -127,14 +129,7 @@
     <tbody>
         @foreach($logs as $log)
         @php
-            $d = trim((string) $log->details);
-            $cible = (string) $log->cible;
-            // Cible trop longue pour sa colonne : le journal l'a recopiée en entier en tête du détail → on la remet à sa place
-            if (str_ends_with($cible, '…') && str_starts_with($d, mb_substr($cible, 0, -1))) {
-                [$cible, $d] = array_pad(explode("
-", $d, 2), 2, '');
-                $d = trim($d);
-            }
+            [$cible, $d] = $J::cibleDetail($log);
             // Une modification « A : x → y ; B : … » se lit mieux en liste
             $parts = str_contains($d, ' → ') && str_contains($d, ' ; ') ? array_map('trim', explode(' ; ', $d)) : null;
             $long = !$parts && mb_strlen($d) > 180;

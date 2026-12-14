@@ -11,6 +11,9 @@ class FeuilleXlsx
     private array $listes = [];
     private int $figees = 0;
     private array $statuts = [];
+    private array $liens = [];
+    private ?string $filtre = null;
+    private ?string $couleur = null;
 
     public function __construct(public string $nom) {}
 
@@ -100,6 +103,27 @@ class FeuilleXlsx
         return array_values(array_unique(array_merge($plages, $this->statuts)));
     }
 
+    /** Lien interne d'une cellule (« C5 ») vers un autre onglet du classeur. */
+    public function lien(string $ref, string $onglet, ?string $infobulle = null): static
+    {
+        $this->liens[] = [$ref, "'" . str_replace("'", "''", $onglet) . "'!A1", $infobulle];
+        return $this;
+    }
+
+    /** Filtres d'Excel sur une plage, ligne d'en-tête comprise (« A4:H200 »). */
+    public function filtrer(string $plage): static
+    {
+        $this->filtre = $plage;
+        return $this;
+    }
+
+    /** Couleur de l'onglet (hexadécimal, sans #). */
+    public function couleurOnglet(string $hex): static
+    {
+        $this->couleur = $hex;
+        return $this;
+    }
+
     /** Fige les $n premières lignes (en-tête toujours visible au défilement). */
     public function figer(int $n): static
     {
@@ -119,7 +143,7 @@ class FeuilleXlsx
         $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
         // Impression ajustée à la largeur de la page ; quadrillage d'Excel masqué (seules les bordures des tableaux restent)
         $volet = $this->figees ? '<pane ySplit="' . $this->figees . '" topLeftCell="A' . ($this->figees + 1) . '" activePane="bottomLeft" state="frozen"/>' : '';
-        $x .= '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">' . $volet . '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/>';
+        $x .= '<sheetPr>' . ($this->couleur ? "<tabColor rgb=\"FF{$this->couleur}\"/>" : '') . '<pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">' . $volet . '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/>';
         if ($this->largeurs) {
             $x .= '<cols>';
             foreach ($this->largeurs as $i => $l) $x .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . (float) $l . '" customWidth="1"/>';
@@ -148,6 +172,7 @@ class FeuilleXlsx
             $x .= '</row>';
         }
         $x .= '</sheetData>';
+        if ($this->filtre) $x .= "<autoFilter ref=\"{$this->filtre}\"/>";
         if ($this->fusions) {
             $x .= '<mergeCells count="' . count($this->fusions) . '">';
             foreach ($this->fusions as $f) $x .= "<mergeCell ref=\"{$f}\"/>";
@@ -163,6 +188,12 @@ class FeuilleXlsx
                     . ' sqref="' . $plage . '"><formula1>' . $e($formule) . '</formula1></dataValidation>';
             }
             $x .= '</dataValidations>';
+        }
+        if ($this->liens) {
+            $e = fn($v) => htmlspecialchars((string) $v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+            $x .= '<hyperlinks>';
+            foreach ($this->liens as [$ref, $cible, $bulle]) $x .= "<hyperlink ref=\"{$ref}\" location=\"{$e($cible)}\"" . ($bulle ? " tooltip=\"{$e($bulle)}\"" : '') . '/>';
+            $x .= '</hyperlinks>';
         }
         $x .= '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>';
         $x .= '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';

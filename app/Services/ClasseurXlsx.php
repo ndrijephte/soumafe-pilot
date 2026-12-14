@@ -28,8 +28,9 @@ class ClasseurXlsx
     public const FICHE_VAL = 12; // valeur de fiche (gris)
     public const PROJET = 13;    // nom du projet mis en évidence
     public const CELLULE_ALT = 14; // cellule de ligne alternée
+    public const LIEN = 15;      // bordée, centrée, lien vers un onglet
     /** Pastilles de statut (légendes) : un style par teinte de ConventionStatuts, à partir de cet index. */
-    public const STATUT_BASE = 15;
+    public const STATUT_BASE = 16;
 
     /** Style de pastille d'une teinte de statut (« termine », « alerte »…). */
     public static function statut(string $teinte): int
@@ -124,6 +125,7 @@ class ClasseurXlsx
             $police('<b/>', '10', 'FF1F4E79'),      // 7 libellé de fiche
             $police('', '11', 'FF374151'),          // 8 valeur de fiche (gris foncé)
             $police('<b/>', '12', 'FF1F4E79'),      // 9 nom du projet
+            $police('<u/>', '11', 'FF2E74B5'),      // 10 lien
         ];
         $fills = [
             '<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
@@ -150,6 +152,7 @@ class ClasseurXlsx
             $xf(8, 0, 1, $haut),     // FICHE_VAL
             $xf(9, 6, 1, $milieu),   // PROJET
             $xf(0, 7, 1, $haut),     // CELLULE_ALT
+            $xf(10, 0, 1, $centre),  // LIEN
         ];
         // Pastilles de statut, aux couleurs de l'application (même ordre que les règles de mise en forme)
         foreach (ConventionStatuts::TEINTES as [$f, $t]) {

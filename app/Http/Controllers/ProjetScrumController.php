@@ -460,6 +460,16 @@ class ProjetScrumController extends Controller
         return ArchiveScrum::backlog($projet)->telecharger('PRODUCT_BACKLOG_' . Str::upper(Str::slug($projet->code ?: $projet->libelle, '_')) . '_' . now()->format('Ymd') . '.xlsx');
     }
 
+    /** Classeur consolidé : Product Backlog puis tous les sprints, jusqu'à la rétrospective du dernier. */
+    public function exporterConsolide(Request $r, Projet $projet)
+    {
+        abort_unless($projet->estVisiblePour($r->user()), 403);
+        $nom = 'CLASSEUR_SCRUM_' . Str::upper(Str::slug($projet->code ?: $projet->libelle, '_')) . '_' . now()->format('Ymd') . '.xlsx';
+        $classeur = ArchiveScrum::projet($projet);
+        AuditLog::log('export_consolide', 'projet', $projet->code, $nom);
+        return $classeur->telecharger($nom);
+    }
+
     /** Import consolidé : fichier multi-onglets couvrant N sprints. */
     public function importerConsolide(Request $r, Projet $projet)
     {

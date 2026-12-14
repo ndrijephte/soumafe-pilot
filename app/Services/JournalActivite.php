@@ -94,7 +94,8 @@ final class JournalActivite
         'cloture_oubli_depart' => 'Départ oublié clôturé', 'corriger_pointage' => 'Pointage corrigé', 'marquer_absent' => 'Absence marquée',
         'declaration' => 'Déclaration', 'declarer_observation' => 'Déclaration', 'traiter_observation' => 'Traitement',
         'statut' => 'Changement de statut', 'resolution' => 'Résolution', 'responsable' => 'Responsable désigné', 'delegation' => 'Délégation du suivi',
-        'export_archive_scrum' => 'Export du classeur Scrum', 'creation_daily' => 'Daily créé', 'publication_daily' => 'Daily publié',
+        'evaluation_review' => 'Évaluation du sprint', 'validation_rapport_review' => 'Rapport de review publié', 'depot' => 'Dépôt',
+        'export_archive_scrum' => 'Export du classeur Scrum', 'export_consolide' => 'Export du classeur consolidé', 'export_audit' => "Export du journal d'audit", 'creation_daily' => 'Daily créé', 'publication_daily' => 'Daily publié',
         'planif_user_story' => 'User story planifiée', 'puiser_backlog' => 'Stories puisées au backlog',
         'import_consolide' => 'Import du classeur Scrum', 'import_backlog' => 'Import du Product Backlog', 'import_taches' => 'Import de tâches',
         'creation_cr' => 'Compte rendu créé', 'transmission_cr' => 'Compte rendu transmis', 'confirmation_cr' => 'Compte rendu confirmé',
@@ -130,6 +131,17 @@ final class JournalActivite
     public static function libelleModule(string $module): string
     {
         return self::MODULES_LIBELLES[$module] ?? ucfirst(str_replace('_', ' ', $module));
+    }
+
+    /** Cible et détail d'une entrée. Cible trop longue pour sa colonne : le journal l'a recopiée en entier en tête du détail, on la remet à sa place. */
+    public static function cibleDetail(AuditLog $l): array
+    {
+        $d = trim((string) $l->details);
+        $cible = (string) $l->cible;
+        if (str_ends_with($cible, '…') && str_starts_with($d, mb_substr($cible, 0, -1))) {
+            [$cible, $d] = array_pad(explode("\n", $d, 2), 2, '');
+        }
+        return [trim($cible), trim($d)];
     }
 
     public static function libelleAction(string $action): string

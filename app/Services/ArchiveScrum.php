@@ -7,6 +7,7 @@ use App\Services\ClasseurXlsx as X;
 /**
  * Archive Excel d'un sprint, structure du classeur de référence LEVRY :
  * Product Backlog, Sprint N Backlog, Sprint Planning N, DAILY 1…n, REVIEW SPRINT, RETROSPECTIVE.
+ * Classeur consolidé d'un projet : même structure, sprint après sprint (relu par ImportConsolide).
  */
 class ArchiveScrum
 {
@@ -14,6 +15,8 @@ class ArchiveScrum
     private const LARGEURS_BACKLOG = [10, 22, 24, 18, 58, 13, 8, 7, 12, 46];
 
     private X $c;
+    /** Classeur consolidé : Review et Rétrospective portent le numéro du sprint. */
+    private bool $consolide = false;
 
     public function __construct() { $this->c = new X(); }
 
@@ -28,6 +31,62 @@ class ArchiveScrum
         foreach ($sprint->dailyScrums as $d) if (!auth()->user() || $d->visiblePour(auth()->user())) $a->daily($sprint, $d);
         $a->planning($sprint, true);
         $a->retrospective($sprint);
+        return $a->c;
+    }
+
+    /**
+     * Classeur consolidé du projet : Product Backlog général, puis chaque sprint dans l'ordre (Sprint Backlog, Planning, Dailys,
+     * Review, Rétrospective). Une Review ou une Rétrospective non rédigée n'a pas d'onglet : le sommaire la signale (et un
+     * réimport ne créera pas de cérémonie vide).
+     * Un sommaire ouvre le classeur : chaque cérémonie y est liée à son onglet, et le titre de chaque onglet y ramène.
+     */
+    public static function projet(Projet $projet): X
+    {
+        $projet->load('responsable');
+        $sprints = $projet->sprints()->with(['taches.user', 'taches.userStory', 'userStories', 'dailyScrums.entrees.user'])
+            ->reorder()->orderBy('numero')->orderBy('date_debut')->get();
+        $entames = CompteRendu::whereIn('sprint_id', $sprints->pluck('id'))->whereIn('type', ['review_sprint', 'retrospective'])->duModuleScrum()->get()
+            ->mapWithKeys(fn($cr) => [$cr->sprint_id . $cr->type => true]);
+        $u = auth()->user();
+
+        $a = new self();
+        $a->consolide = true;
+        $som = $a->c->feuille('Sommaire')->largeurs([14, 26, 13, 46, 15, 15, 15, 17, 15, 14, 14, 16])->couleurOnglet('12355B');
+        $pb = $a->productBacklog($projet)->couleurOnglet('12355B')->lien('A1', $som->nom, 'Retour au sommaire');
+
+        $som->ligne([mb_strtoupper($projet->libelle)], X::TITRE)->fusionner(0, 11);
+        $som->ligne(['CLASSEUR SCRUM CONSOLIDÉ'], X::SOUS_TITRE)->fusionner(0, 11)->vide();
+        $som->ligne(['Responsable : ' . ($projet->responsable?->nomComplet() ?? '—') . '   ·   ' . $sprints->count() . ' sprint(s)   ·   Édité le ' . now()->format('d/m/Y H:i')
+            . '   ·   Cliquez sur une cérémonie pour ouvrir son onglet ; le titre de chaque onglet ramène ici.'])->fusionner(0, 11);
+        $som->ligne(['Product Backlog', ''], X::LIEN)->fusionner(0, 1)->hauteur(20)->lien('A' . ($som->numero() - 1), $pb->nom)->vide();
+        $som->ligne(['Sprint', 'Période', 'Statut', 'Objectif', 'User stories livrées', 'Tâches réalisées', 'Story points livrés',
+            'Sprint Backlog', 'Planning', 'Dailys', 'Review', 'Rétrospective'], X::ENTETE)->figer($som->numero() - 1);
+
+        foreach ($sprints->values() as $i => $s) {
+            $s->setRelation('projet', $projet);
+            $clos = $s->statut === 'termine';
+            // Onglets du sprint, dans l'ordre des cérémonies : [colonne du sommaire => [feuille, libellé]]
+            $o = [7 => [$a->sprintBacklog($s), 'Ouvrir'], 8 => [$a->planning($s, false), 'Ouvrir']];
+            $dailys = $s->dailyScrums->filter(fn($d) => !$u || $d->visiblePour($u))->map(fn($d) => $a->daily($s, $d))->values();
+            if ($dailys->isNotEmpty()) $o[9] = [$dailys[0], $dailys->count() . ' daily' . ($dailys->count() > 1 ? 's' : '')];
+            if (isset($entames[$s->id . 'review_sprint'])) $o[10] = [$a->planning($s, true), 'Ouvrir'];
+            if (isset($entames[$s->id . 'retrospective'])) $o[11] = [$a->retrospective($s), 'Ouvrir'];
+
+            // Deux teintes d'onglets en alternance : le passage d'un sprint au suivant se voit dans la barre
+            $teinte = $i % 2 ? 'B8C2CF' : '2E74B5';
+            foreach ($dailys as $f) $f->couleurOnglet($teinte)->lien('C1', $som->nom, 'Retour au sommaire');
+            foreach ($o as $col => [$f]) if ($col !== 9) $f->couleurOnglet($teinte)->lien('A1', $som->nom, 'Retour au sommaire');
+
+            $ind = ScrumService::indicateurs($s);
+            $c = fn($v) => ['v' => $v, 's' => X::CENTRE];
+            $ligne = [['v' => 'Sprint ' . $s->numero, 's' => X::STORY], $c($s->date_debut->format('d/m/Y') . ' → ' . $s->date_fin->format('d/m/Y')), $c(self::statutSprint($s)), $s->objectif,
+                $c($s->userStories->filter(fn($us) => $s->storyLivree($us))->count() . " / {$ind['stories']}"), $c("{$ind['realisees']} / {$ind['taches']} ({$ind['taux']} %)"), $c("{$ind['points_faits']} / {$ind['points']}")];
+            foreach (range(7, 11) as $col) $ligne[$col] = isset($o[$col]) ? ['v' => $o[$col][1], 's' => X::LIEN] : $c($clos ? ($col === 9 ? 'Aucun' : 'Non rédigée') : '—');
+            $n = $som->numero();
+            $som->ligne($ligne, X::CELLULE);
+            foreach ($o as $col => [$f]) $som->lien(FeuilleXlsx::col($col) . $n, $f->nom);
+        }
+        if ($sprints->isEmpty()) $som->ligne(['Aucun sprint pour ce projet.'])->fusionner(0, 11);
         return $a->c;
     }
 
@@ -194,7 +253,7 @@ class ArchiveScrum
 
     /* ─── Onglets ─── */
 
-    private function productBacklog(Projet $projet): void
+    private function productBacklog(Projet $projet): FeuilleXlsx
     {
         $f = $this->c->feuille('Product Backlog')->largeurs(self::LARGEURS_BACKLOG);
         $f->ligne([mb_strtoupper($projet->libelle)], X::TITRE)->fusionner(0, 9);
@@ -210,9 +269,10 @@ class ArchiveScrum
             }
         }
         if ($stories->isEmpty()) $f->ligne(['Backlog vide.'])->fusionner(0, 9);
+        return $f;
     }
 
-    private function sprintBacklog(Sprint $sprint): void
+    private function sprintBacklog(Sprint $sprint): FeuilleXlsx
     {
         $l = [10, 22, 18, 55, 12, 8, 7, 12, 42, 42];
         $f = $this->c->feuille("Sprint {$sprint->numero} Backlog")->largeurs($l);
@@ -228,17 +288,18 @@ class ArchiveScrum
             $f->ligne([$us->numero, $us->module, $us->profil, $us->intitule, UserStory::MOSCOW[$us->priorite_moscow] ?? '', $us->effort_estime ?: '', $us->dor ? 'Oui' : 'Non', $us->statutLibelle(), $us->exigences, $us->taches_techniques], X::CELLULE);
         }
         if ($sprint->userStories->isEmpty()) $f->ligne(['Aucune user story rattachée au sprint.'])->fusionner(0, 9);
+        return $f;
     }
 
     /** Sprint Planning (ou Review : même tableau + statut de réalisation et observation). */
-    private function planning(Sprint $sprint, bool $review): void
+    private function planning(Sprint $sprint, bool $review): FeuilleXlsx
     {
         $cr = $review ? CompteRendu::where('sprint_id', $sprint->id)->where('type', 'review_sprint')->duModuleScrum()->first() : null;
         $d = $cr ? $cr->getDonnees() : [];
         $obs = $d['observations'] ?? [];
         $nbCol = $review ? 10 : 9;
         $l = $review ? [8, 50, 42, 22, 13, 13, 15, 10, 16, 42] : [8, 50, 42, 22, 13, 13, 15, 10, 22];
-        $f = $this->c->feuille($review ? 'REVIEW SPRINT' : "Sprint Planning {$sprint->numero}")->largeurs($l);
+        $f = $this->c->feuille($review ? 'REVIEW SPRINT' . ($this->consolide ? ' ' . $sprint->numero : '') : "Sprint Planning {$sprint->numero}")->largeurs($l);
 
         $f->ligne([mb_strtoupper($sprint->projet->libelle)], X::TITRE)->fusionner(0, $nbCol - 1);
         $f->ligne([($review ? 'REVIEW - SPRINT ' : 'SPRINT PLANNING ') . $sprint->numero], X::SOUS_TITRE)->fusionner(0, $nbCol - 1)->vide();
@@ -344,9 +405,10 @@ class ArchiveScrum
                     ->hauteur(max(self::hauteurTexte($bk['exigences'] ?? '', 58), self::hauteurTexte($bk['intitule'] ?? '', 90)));
             }
         }
+        return $f;
     }
 
-    private function daily(Sprint $sprint, DailyScrum $d): void
+    private function daily(Sprint $sprint, DailyScrum $d): FeuilleXlsx
     {
         $f = $this->c->feuille($d->libelle())->largeurs([3, 3, 28, 48, 48, 44]);
         $users = User::whereIn('id', array_filter($d->roles ?? []))->get()->keyBy('id');
@@ -368,12 +430,13 @@ class ArchiveScrum
         $f->vide();
         $f->ligne(['', '', 'Commentaire général', $d->commentaire_general], [2 => X::FICHE_LIB, 3 => X::FICHE_VAL])->fusionner(3, 5)->hauteur(self::hauteurTexte((string) $d->commentaire_general, 140));
         $f->ligne(['', '', 'Observation', $d->observation], [2 => X::FICHE_LIB, 3 => X::FICHE_VAL])->fusionner(3, 5)->hauteur(self::hauteurTexte((string) $d->observation, 140));
+        return $f;
     }
 
-    private function retrospective(Sprint $sprint): void
+    private function retrospective(Sprint $sprint): FeuilleXlsx
     {
         $l = [24, 40, 40, 36, 40];
-        $f = $this->c->feuille('RETROSPECTIVE')->largeurs($l);
+        $f = $this->c->feuille('RETROSPECTIVE' . ($this->consolide ? ' ' . $sprint->numero : ''))->largeurs($l);
         $cr = CompteRendu::where('sprint_id', $sprint->id)->where('type', 'retrospective')->first();
         $f->ligne([mb_strtoupper($sprint->projet->libelle)], X::TITRE)->fusionner(0, 4);
         $f->ligne(['RÉTROSPECTIVE - SPRINT ' . $sprint->numero], X::SOUS_TITRE)->fusionner(0, 4)->vide();
@@ -393,5 +456,6 @@ class ArchiveScrum
             $f->ligne([['v' => $li['theme'] ?? '', 's' => X::STORY], $li['bien'] ?? '', $li['pas_bien'] ?? '', $li['causes'] ?? '', $li['actions'] ?? ''], X::CELLULE);
         }
         if (!$lignes) $f->ligne(['Rétrospective non renseignée.'])->fusionner(0, 4);
+        return $f;
     }
 }

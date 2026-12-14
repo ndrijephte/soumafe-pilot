@@ -155,7 +155,7 @@
 {{-- Export sprint individuel --}}
 <div class="section-titre">Archivage sprint (export complet)</div>
 <div class="export-card">
-    <p>Exporter la fiche compl&egrave;te d'un sprint : m&eacute;ta-donn&eacute;es + liste des t&acirc;ches.</p>
+    <p>Fiche compl&egrave;te d'un sprint, ou classeur Scrum de tous les sprints du projet : Product Backlog, puis backlog, planning, dailys, review et r&eacute;trospective de chaque sprint.</p>
     <form action="" id="formSprint" method="GET">
         <div class="filtres-export">
             <div class="filtre-item"><label>Projet</label>
@@ -167,6 +167,7 @@
             <div class="filtre-item"><label>Sprint</label>
                 <select id="selSprint2" onchange="updateFormAction()">
                     <option value="">— Choisir —</option>
+                    <option value="tous">Tous les sprints (classeur consolidé)</option>
                     @foreach($sprints as $s)<option value="{{ $s->id }}" data-projet="{{ $s->projet_id }}">Sprint {{ $s->numero }} ({{ $s->statut }})</option>@endforeach
                 </select>
             </div>
@@ -195,6 +196,7 @@ function filtrerSprintArchive(){
     const sel=document.getElementById('selSprint2');
     Array.from(sel.options).forEach(o=>{
         if(!o.value){o.style.display='';return}
+        if(o.value==='tous'){o.style.display=pid?'':'none';return}
         o.style.display=(!pid||o.dataset.projet===pid)?'':'none';
     });
     sel.value='';updateFormAction();
@@ -204,11 +206,12 @@ function updateFormAction(){
     const btn=document.getElementById('btnArchive');
     const f=document.getElementById('formSprint');
     if(sid){
-        f.action='{{ url("exports/sprint") }}/'+sid;
+        f.action=sid==='tous' ? '{{ url("projets") }}/'+document.getElementById('selProjet2').value+'/classeur-scrum' : '{{ url("exports/sprint") }}/'+sid;
         btn.disabled=false;btn.style.opacity='1';
     } else {
         btn.disabled=true;btn.style.opacity='.5';
     }
 }
+filtrerSprintArchive();
 </script>
 @endpush

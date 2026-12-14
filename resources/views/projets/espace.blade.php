@@ -500,6 +500,10 @@ dialog textarea{resize:vertical}
     @if($projet->sprints->isEmpty())
     <div class="carte" style="text-align:center;color:var(--gris);padding:30px">Aucun sprint pour ce projet. Créez-le depuis « Projets / Sprints ».</div>
     @else
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <div style="font-size:12.5px;color:var(--gris)">Tous les sprints du projet, du plus récent au plus ancien.</div>
+        <a class="btn sec" href="{{ route('projets.export.consolide', $projet) }}" title="Un seul classeur : Product Backlog, puis chaque sprint (backlog, planning, dailys, review, rétrospective), avec un sommaire">Classeur de tous les sprints (.xlsx)</a>
+    </div>
     <div class="sp-cartes {{ $projet->sprints->contains('statut', 'en_cours') ? 'avec-encours' : '' }}">
         @foreach($projet->sprints as $sp)
         @php $pct = $sp->taches_count ? round($sp->taches_terminees_count / $sp->taches_count * 100) : 0; @endphp

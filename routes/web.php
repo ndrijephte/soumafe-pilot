@@ -1,6 +1,6 @@
 <?php
 use App\Http\Controllers\{TacheController, BlocageController, CommentaireController, SprintController, DashboardController, ArbitrageController, SaisieController, NotificationController, ProfilController, ParcController, PointageController, ObservationController, PlanningReunionController, DocumentParcController};
-use App\Http\Controllers\Admin\{UtilisateurController, PoleController, ProjetController, JourFerieController, DomaineController, ServiceController, RoleController, ProfilMesureController, TypeEvenementController, TypeBlocageController, ParcParametreController, TitrePosteController};
+use App\Http\Controllers\Admin\{AuditController, UtilisateurController, PoleController, ProjetController, JourFerieController, DomaineController, ServiceController, RoleController, ProfilMesureController, TypeEvenementController, TypeBlocageController, ParcParametreController, TitrePosteController};
 use App\Http\Controllers\{CompteRenduController, ExportController, ObjectifController, ProjetScrumController, ReportingController, ReportingParcController, SprintScrumController};
 use Illuminate\Support\Facades\Route;
 
@@ -77,6 +77,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/projets/{projet}/user-stories/import', [ProjetScrumController::class, 'importerBacklog'])->name('projets.backlog.import');
     Route::get('/projets/{projet}/user-stories/modele', [ProjetScrumController::class, 'modeleImport'])->name('projets.backlog.modele');
     Route::get('/projets/{projet}/user-stories/export', [ProjetScrumController::class, 'exporterBacklog'])->name('projets.backlog.export');
+    Route::get('/projets/{projet}/classeur-scrum', [ProjetScrumController::class, 'exporterConsolide'])->name('projets.export.consolide');
     Route::post('/projets/{projet}/import-consolide', [ProjetScrumController::class, 'importerConsolide'])->name('projets.import.consolide');
     // Cérémonies Scrum du sprint
     Route::get('/daily-scrum', [SprintScrumController::class, 'rapportsDaily'])->name('scrum.rapports');
@@ -414,30 +415,8 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/parc-parametres/types/{type}', [ParcParametreController::class, 'destroyType'])->name('parc-parametres.types.destroy');
         Route::post('/parc-parametres/fichiers/nettoyer', [ParcParametreController::class, 'nettoyerFichiers'])->name('parc-parametres.fichiers.nettoyer');
 
-        Route::get('/audit', function (\Illuminate\Http\Request $r) {
-            abort_unless($r->user()->estAdmin(), 403);
-            $J = \App\Services\JournalActivite::class;
-            if (!\Illuminate\Support\Facades\Schema::hasTable('audit_logs')) {
-                $logs = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 50);
-                return view('admin.audit', ['logs' => $logs, 'actions' => [], 'personnes' => collect(), 'domaines' => []]);
-            }
-            $query = \App\Models\AuditLog::query()->orderByDesc('created_at')->orderByDesc('id');
-            // Les connexions noient le reste : masquées sauf demande (domaine « Connexions » ou case cochée)
-            if ($r->filled('domaine')) $query->whereIn('module', $J::modulesDuDomaine($r->domaine) ?: [$r->domaine]);
-            elseif (!$r->boolean('connexions')) $query->whereNotIn('action', ['connexion', 'deconnexion']);
-            if ($r->filled('action')) $query->where('action', $r->action);
-            if ($r->filled('user_id')) $r->user_id === 'systeme' ? $query->whereNull('user_id') : $query->where('user_id', $r->user_id);
-            if ($r->filled('q')) $query->where(fn($q) => $q->where('cible', 'like', '%' . $r->q . '%')->orWhere('details', 'like', '%' . $r->q . '%'));
-            if ($r->filled('date_debut')) $query->whereDate('created_at', '>=', $r->date_debut);
-            if ($r->filled('date_fin'))   $query->whereDate('created_at', '<=', $r->date_fin);
-            $logs = $query->paginate(50)->appends($r->query());
-            $actions = \App\Models\AuditLog::select('action')->distinct()->pluck('action')
-                ->mapWithKeys(fn($a) => [$a => $J::libelleAction($a)])->sort()->all();
-            $personnes = \App\Models\User::whereIn('id', \App\Models\AuditLog::whereNotNull('user_id')->distinct()->pluck('user_id'))
-                ->get()->mapWithKeys(fn($u) => [$u->id => $u->nomComplet()])->sort();
-            $domaines = collect($J::DOMAINES)->map(fn($d) => $d['libelle'])->all();
-            return view('admin.audit', compact('logs', 'actions', 'personnes', 'domaines'));
-        })->name('audit.index');
+        Route::get('/audit', [AuditController::class, 'index'])->name('audit.index');
+        Route::get('/audit/export', [AuditController::class, 'exporter'])->name('audit.export');
 
     });
 });

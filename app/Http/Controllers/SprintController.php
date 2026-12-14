@@ -746,6 +746,17 @@ class SprintController extends Controller
             }
             $moduleHerite = null; $epicHerite = null; $storyHeritee = null;
             $apercu = [];
+            // Stories dont toutes les tâches du fichier sont terminées : déjà « Terminée » au backlog, elles entrent quand même (rien n'est rouvert)
+            $cleStory = fn($v) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $v)));
+            $storiesFaites = []; $derniere = '';
+            foreach ($data as $row) {
+                if (trim($this->chercher($row, self::COLS_INTITULE) ?? '') === '' || trim($this->chercher($row, self::COLS_ASSIGNE) ?? '') === '') continue;
+                $cs = $cleStory($this->chercher($row, self::COLS_STORY));
+                if ($cs !== '') $derniere = $cs; elseif ($groupe) $cs = $derniere;
+                if ($cs === '') continue;
+                $finie = (\App\Services\ConventionStatuts::tache(trim((string) ($this->chercher($row, ['statut', 'état', 'etat']) ?? '')))['statut'] ?? '') === 'termine';
+                $storiesFaites[$cs] = ($storiesFaites[$cs] ?? true) && $finie;
+            }
 
             foreach ($data as $idx => $row) {
                 $numLigne = $idx + $ligneEntete + 1;
@@ -839,7 +850,7 @@ class SprintController extends Controller
                     // User story de la tâche : colonne « User story », sinon la story de la ligne « US » qui précède (tâche « x.y.n »)
                     $story = null;
                     if ($sprintImport && $colStory !== '') {
-                        $story = $this->storyImport($sprintImport, $colStory, $colStory, $colModule ?: $moduleCourant, $colEpic ?: $epicCourant, is_numeric($pointsStory) ? (int) $pointsStory : null, $storiesCreees);
+                        $story = $this->storyImport($sprintImport, $colStory, $colStory, $colModule ?: $moduleCourant, $colEpic ?: $epicCourant, is_numeric($pointsStory) ? (int) $pointsStory : null, $storiesCreees, $storiesFaites[$cleStory($colStory)] ?? false);
                     } elseif ($storyCourante && preg_match('/^\d+(?:\.\d+)+$/', $numero)) {
                         $story = $storyCourante;
                     }
@@ -1053,8 +1064,9 @@ class SprintController extends Controller
     /**
      * User story de l'import : retrouvée dans le backlog du projet par son numéro (« US 9.1 ») ou son intitulé,
      * sinon créée (module, epic, story points) ; dans tous les cas rattachée au sprint.
+     * $faite : toutes ses tâches sont terminées dans le fichier.
      */
-    private function storyImport(Sprint $sprint, string $ref, ?string $intitule, ?string $module, ?string $epic, ?int $points, int &$crees): ?UserStory
+    private function storyImport(Sprint $sprint, string $ref, ?string $intitule, ?string $module, ?string $epic, ?int $points, int &$crees, bool $faite = false): ?UserStory
     {
         $projet = $sprint->projet;
         $numero = null;
@@ -1093,8 +1105,10 @@ class SprintController extends Controller
         }
         // Rattachement sans toucher à l'avancement d'une story déjà présente dans le sprint
         if (!$sprint->userStories()->whereKey($us->id)->exists()) {
-            // Mêmes règles que pour puiser dans le backlog : DoR = Oui, non achevée, aucun autre sprint ouvert
-            if (!UserStory::whereKey($us->id)->disponibles()->exists()) { $this->storiesNonPretes[$us->numero] = true; return null; }
+            // Mêmes règles que pour puiser dans le backlog : DoR = Oui, non achevée, aucun autre sprint ouvert.
+            // Exception : story achevée dont le travail, terminé lui aussi, n'est rattaché à aucun sprint
+            $dejaFaite = $faite && $us->estFinie() && !$us->archivee_le && !$us->sprints()->exists();
+            if (!$dejaFaite && !UserStory::whereKey($us->id)->disponibles()->exists()) { $this->storiesNonPretes[$us->numero] = true; return null; }
             $sprint->userStories()->attach($us->id, ['statut_sprint' => 'a_faire']);
         }
         return $us;

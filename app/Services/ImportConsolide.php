@@ -397,9 +397,12 @@ class ImportConsolide
                 if (preg_match('/^\s*((?:US|TECH|[A-Z]{2,6})[\s\-]?[A-Z0-9]*\d[A-Z0-9.\-]*)\s*(?:\([^)]*\))?\s*[—–:\-]+\s*(.+)$/su', $texte, $m)) {
                     [$numero, $intitule] = [Str::limit(trim($m[1]), 20, ''), trim($m[2])];
                 }
+                $module = Str::limit(trim((string) ($c[$cols['module'] ?? -1] ?? '')), 147) ?: null;
+                // Ni intitulé ni story (« — », ligne de total) : la fonctionnalité et le sprint servent d'intitulé ; sans elle, la ligne est ignorée
+                if (preg_match('/^(sous[\s-]*)?total\b/iu', $intitule)) continue;
+                if (!preg_match('/\pL/u', $intitule)) { if (!$module) continue; $intitule = "{$module} (Sprint {$sprint->numero})"; }
                 $us = $this->storyParIntitule($intitule);
                 if (!$us) {
-                    $module = Str::limit(trim((string) ($c[$cols['module'] ?? -1] ?? '')), 147) ?: null;
                     if (!$numero || isset($this->stories[self::cle($numero)])) $numero = UserStory::prochainNumero($this->projet, $module);
                     $us = $this->projet->userStories()->create([
                         'numero' => $numero, 'intitule' => Str::limit($intitule, 2000, ''), 'module' => $module, 'epic' => $epic,

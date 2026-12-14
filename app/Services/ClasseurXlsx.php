@@ -28,6 +28,14 @@ class ClasseurXlsx
     public const FICHE_VAL = 12; // valeur de fiche (gris)
     public const PROJET = 13;    // nom du projet mis en évidence
     public const CELLULE_ALT = 14; // cellule de ligne alternée
+    /** Pastilles de statut (légendes) : un style par teinte de ConventionStatuts, à partir de cet index. */
+    public const STATUT_BASE = 15;
+
+    /** Style de pastille d'une teinte de statut (« termine », « alerte »…). */
+    public static function statut(string $teinte): int
+    {
+        return self::STATUT_BASE + ConventionStatuts::dxf($teinte);
+    }
 
     /** @var array<int, array{nom:string, lignes:array, fusions:array, largeurs:array}> */
     private array $feuilles = [];
@@ -143,11 +151,19 @@ class ClasseurXlsx
             $xf(9, 6, 1, $milieu),   // PROJET
             $xf(0, 7, 1, $haut),     // CELLULE_ALT
         ];
+        // Pastilles de statut, aux couleurs de l'application (même ordre que les règles de mise en forme)
+        foreach (ConventionStatuts::TEINTES as [$f, $t]) {
+            $fonts[] = $police('<b/>', '11', 'FF' . $t);
+            $fills[] = $fond('FF' . $f);
+            $xfs[] = $xf(count($fonts) - 1, count($fills) - 1, 1, $centre);
+        }
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             . '<fonts count="' . count($fonts) . '">' . implode('', $fonts) . '</fonts>'
             . '<fills count="' . count($fills) . '">' . implode('', $fills) . '</fills>'
             . '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border>' . $bord . '</border><border>' . $bordEntete . '</border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="' . count($xfs) . '">' . implode('', $xfs) . '</cellXfs></styleSheet>';
+            . '<cellXfs count="' . count($xfs) . '">' . implode('', $xfs) . '</cellXfs>'
+            . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+            . ConventionStatuts::dxfs() . '</styleSheet>';
     }
 }

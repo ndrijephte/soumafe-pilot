@@ -717,6 +717,7 @@ class SprintController extends Controller
             $existantes = $sprintImport ? $sprintImport->taches()->orderBy('id')->get()->groupBy(fn($t) => $cleTache($t->intitule, $t->user_id)) : collect();
             $majTaches = 0;
             $inconnus = [];
+            $statutsInconnus = [];
             // Planning groupé : fonctionnalité et user story écrites sur la première de leurs tâches seulement (cellules fusionnées
             // ou laissées vides) ; les lignes suivantes en héritent, et les points de la ligne d'une story sont ses story points.
             $groupe = false; $vue = false;
@@ -784,7 +785,7 @@ class SprintController extends Controller
                         continue;
                     }
                     $priorite = trim($this->chercher($row, ['priorité', 'priorite']) ?? '');
-                    $statutStr = mb_strtoupper(trim($this->chercher($row, ['statut', 'état', 'etat']) ?? ''));
+                    $statutStr = trim((string) ($this->chercher($row, ['statut', 'état', 'etat']) ?? ''));
 
                     // Trouver le projet
                     $projetId = null;
@@ -828,12 +829,11 @@ class SprintController extends Controller
                         'basse', 'faible', 'low' => 'basse',
                         default => 'moyenne',
                     };
-                    // Statut (codes du Sprint Planning : T / TT terminé, D / E en cours)
-                    $statut = match (true) {
-                        in_array($statutStr, ['T', 'TT', 'TERMINÉ', 'TERMINE', 'RÉALISÉ', 'REALISE'], true) => 'termine',
-                        in_array($statutStr, ['D', 'E', 'EN COURS', 'DÉMARRÉ', 'DEMARRE'], true) => 'en_cours',
-                        default => 'a_faire',
-                    };
+                    // Statut : convention de saisie (liste du modèle, codes du Sprint Planning, variantes) ; hors convention, À faire et signalé
+                    $lu = \App\Services\ConventionStatuts::tache($statutStr);
+                    if (!$lu) $statutsInconnus["« {$statutStr} »"][] = $numLigne;
+                    $statut = $lu['statut'] ?? 'a_faire';
+                    $teste = $lu['teste'] ?? false;
 
                     // Parser les dates (gère les dates texte ET les nombres sériels Excel)
                     $dateDebut = $this->parserDate($dateDebutStr);
@@ -867,6 +867,11 @@ class SprintController extends Controller
                     if ($sprintImport && ($isolee = Tache::whereNull('sprint_id')->where('user_id', $userId)
                             ->where(fn($q) => $q->whereNull('projet_id')->orWhere('projet_id', $sprintImport->projet_id))
                             ->whereRaw('LOWER(TRIM(intitule)) = ?', [$cleIntitule])->orderBy('id')->first())) {
+                        // Statut renseigné dans le fichier : il s'applique aussi à la tâche rattachée
+                        if ($lu && $statutStr !== '' && $isolee->statut !== $statut) {
+                            $isolee->fill(['statut' => $statut, 'teste' => $teste, 'date_fin_reelle' => $statut === 'termine' ? ($isolee->date_fin_reelle ?? $echeance ?? today()->format('Y-m-d')) : null]);
+                            if ($statut === 'bloque') $isolee->blocages()->create(['motif' => 'Statut « Bloqué » indiqué dans le Sprint Planning importé.', 'type' => 'technique', 'date_blocage' => now()]);
+                        }
                         $isolee->update(array_filter([
                             'sprint_id' => $sprintImport->id, 'projet_id' => $sprintImport->projet_id, 'type' => 'T1',
                             'user_story_id' => $isolee->user_story_id ? null : $story?->id,
@@ -877,7 +882,7 @@ class SprintController extends Controller
                         continue;
                     }
 
-                    Tache::create([
+                    $creee = Tache::create([
                         'user_id' => $userId,
                         'projet_id' => $projetId,
                         'sprint_id' => $sprintId,
@@ -885,12 +890,15 @@ class SprintController extends Controller
                         'intitule' => $intitule,
                         'type' => $sprintId ? 'T1' : 'T2',
                         'statut' => $statut,
+                        'teste' => $teste,
                         'date_fin_reelle' => $statut === 'termine' ? ($echeance ?? today()->format('Y-m-d')) : null,
                         'priorite' => $prioMapped,
                         'date_debut' => $dateDebut ?? today()->format('Y-m-d'),
                         'echeance' => $echeance,
                         'points' => $rangUser === 0 && is_numeric($points) ? (int) $points : null,
                     ]);
+                    // Bloquée : le blocage est déclaré, comme depuis Mes activités (il se lève de la même façon)
+                    if ($statut === 'bloque') $creee->blocages()->create(['motif' => 'Statut « Bloqué » indiqué dans le Sprint Planning importé.', 'type' => 'technique', 'date_blocage' => now()]);
                     $importees++;
                     }
                 } catch (\Throwable $e) {
@@ -907,6 +915,7 @@ class SprintController extends Controller
             if ($storiesRattachees) $msg .= ', ' . count($storiesRattachees) . ' user story(s) rattachée(s) au sprint' . ($storiesCreees ? " (dont {$storiesCreees} ajoutée(s) au Product Backlog)" : '');
             if ($ignores > 0) $msg .= ", {$ignores} ignorée(s)";
             if ($importees || $majTaches || $rattachees) \App\Models\AuditLog::log('import_taches', 'taches', $sprintImport ? "Sprint {$sprintImport->numero}" : 'Hors sprint', $msg);
+            if ($statutsInconnus) $msg .= '. Statut hors convention (tâche mise À faire) : ' . collect($statutsInconnus)->map(fn($l, $v) => $v . ' ligne' . (count($l) > 1 ? 's ' : ' ') . implode(', ', array_slice(array_unique($l), 0, 6)))->implode(' ; ');
             if ($inconnus) $msg .= '. Attribution non reconnue (tâche confiée à vous-même) : ' . implode(', ', array_keys($inconnus));
             if ($this->storiesNonPretes) $msg .= '. Non rattachées au sprint (DoR = Non, achevée ou engagée ailleurs) : ' . implode(', ', array_keys($this->storiesNonPretes)) . ' ; leurs tâches restent hors user story';
             if ($r->boolean('simulation') && $apercu) session()->flash('apercu_import', array_values($apercu));

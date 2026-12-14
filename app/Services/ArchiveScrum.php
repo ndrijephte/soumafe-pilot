@@ -51,7 +51,7 @@ class ArchiveScrum
         $a = new self();
         $nb = count(self::ENTETES_PLANNING);
         $f = $a->c->feuille('Sprint Planning')->largeurs([26, 52, 9, 58, 24, 12, 12, 11, 11]);
-        $aide = $a->c->feuille('Aide')->largeurs([18, 14, 80]);
+        $aide = $a->c->feuille('Aide')->largeurs([24, 36, 72]);
         $ref = $a->c->feuille('Référentiels')->largeurs([12, 70, 30, 12, 10]);
 
         $periode = $sprint->date_debut->format('d/m/Y') . ' → ' . $sprint->date_fin->format('d/m/Y');
@@ -95,7 +95,8 @@ class ArchiveScrum
         $f->liste($plage('C'), array_map('strval', UserStory::POINTS), false, 'Story points de la story (1, 2, 3, 5, 8, 13), sur sa première ligne.');
         if ($e2 >= $e1) $f->liste($plage('E'), "'Référentiels'!\$B\${$e1}:\$B\${$e2}", false, 'Membre de l\'équipe ; plusieurs : « NOM1 et NOM2 » (une tâche chacun).');
         $f->liste($plage('H'), ['Haute', 'Moyenne', 'Basse'], true);
-        $f->liste($plage('I'), ['À faire', 'En cours', 'Terminé'], true);
+        // Statut : liste conseillée, codes du Sprint Planning acceptés (convention de saisie, onglet « Aide ») ; la cellule prend la couleur du statut
+        $f->liste($plage('I'), ConventionStatuts::LISTE_SAISIE, false, 'À faire, En cours, Bloqué, Terminé, Terminé testé ou Reporté. Codes acceptés : NS, D, E, T, TT… (onglet « Aide »). Vide : À faire.');
 
         $aide->ligne(["Remplir l'onglet « Sprint Planning » : une ligne par tâche"], X::TITRE)->fusionner(0, 2)->vide();
         $aide->ligne(['Colonne', 'Obligatoire', 'Contenu'], X::ENTETE);
@@ -109,8 +110,22 @@ class ArchiveScrum
             ['Date début', 'Non', "Date (jj/mm/aaaa). Par défaut : la date de l'import."],
             ['Échéance', 'Non', 'Date (jj/mm/aaaa). Par défaut : la fin du sprint, le ' . $sprint->date_fin->format('d/m/Y') . '.'],
             ['Priorité', 'Non', 'Haute, Moyenne ou Basse. Par défaut : Moyenne.'],
-            ['Statut', 'Non', 'À faire, En cours ou Terminé. Par défaut : À faire.'],
+            ['Statut', 'Non', "Une valeur de la liste ou un code de la convention ci-dessous (majuscules, minuscules et accents indifférents). Par défaut : À faire. "
+                . "Une valeur hors convention est signalée à l'import et la tâche reste À faire. La cellule prend la couleur du statut dans l'application."],
         ] as $l) $aide->ligne($l, X::CELLULE);
+
+        // Convention de saisie des statuts : couleur de l'application, valeurs acceptées, effet à l'import
+        $effet = [
+            'teste' => 'Terminée et marquée testée (TT).', 'termine' => "Terminée ; date de fin réelle : l'échéance de la ligne.",
+            'en_cours' => 'En cours.', 'demarre' => 'En cours.', 'en_revue' => 'En cours.',
+            'alerte' => "Bloqué : tâche bloquée, un blocage est déclaré (motif : import du Sprint Planning). En retard : en cours (le retard se calcule sur l'échéance). Non réalisé : à faire.",
+            'reporte' => 'Reportée (hors du travail du sprint).', 'a_faire' => 'À faire (valeur par défaut).',
+        ];
+        $aide->vide()->ligne(['Convention des statuts'], X::LIBELLE);
+        $aide->ligne(['Couleur', 'Valeurs acceptées', "Effet à l'import"], X::ENTETE);
+        foreach (ConventionStatuts::legende() as [$cle, $lib, $valeurs]) {
+            $aide->ligne([['v' => $lib, 's' => X::statut($cle)], $valeurs, $effet[$cle] ?? ''], X::CELLULE);
+        }
         $aide->vide()->ligne(['Simulation', '', "Cochez « Simulation » dans la fenêtre d'import : l'aperçu montre les stories reconnues ou créées et leurs tâches, sans rien enregistrer."], X::CELLULE);
         $aide->ligne(['Réimport', '', "Une ligne dont la tâche et l'assigné existent déjà dans le sprint complète la tâche (story, champs vides) au lieu de la dupliquer : le statut et les valeurs saisies ne changent pas."], X::CELLULE);
         $aide->vide()->ligne(['Exemple'], X::LIBELLE);

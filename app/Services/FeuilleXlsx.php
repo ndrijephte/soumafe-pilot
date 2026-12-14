@@ -10,6 +10,7 @@ class FeuilleXlsx
     private array $hauteurs = [];
     private array $listes = [];
     private int $figees = 0;
+    private array $statuts = [];
 
     public function __construct(public string $nom) {}
 
@@ -69,6 +70,36 @@ class FeuilleXlsx
         return $this;
     }
 
+    /**
+     * Couleurs de statut (ConventionStatuts) sur une plage. Les colonnes d'en-tête « Statut » en reçoivent d'office ;
+     * cette méthode sert aux autres plages (zone de saisie d'un modèle, colonne d'un autre nom).
+     */
+    public function statuts(string $plage): static
+    {
+        $this->statuts[] = $plage;
+        return $this;
+    }
+
+    /** Plages des colonnes « Statut » : sous chaque en-tête, jusqu'à l'en-tête suivant ou la fin de l'onglet. */
+    private function plagesStatut(): array
+    {
+        $entetes = [];
+        foreach ($this->lignes as $r => $cellules) {
+            foreach ($cellules as $c => [$v, $s]) {
+                if ($s === ClasseurXlsx::ENTETE && is_string($v) && preg_match('/^statut\b/iu', trim($v))) $entetes[] = [$r + 1, $c];
+            }
+        }
+        $lignesEntete = array_keys(array_filter($this->lignes, fn($cel) => $cel && $cel[0][1] === ClasseurXlsx::ENTETE));
+        $fin = max(count($this->lignes), $this->listes ? 400 : 0);
+        $plages = [];
+        foreach ($entetes as [$r, $c]) {
+            $suivant = collect($lignesEntete)->map(fn($i) => $i + 1)->first(fn($n) => $n > $r);
+            $der = $suivant ? $suivant - 1 : $fin;
+            if ($der > $r) $plages[] = self::col($c) . ($r + 1) . ':' . self::col($c) . $der;
+        }
+        return array_values(array_unique(array_merge($plages, $this->statuts)));
+    }
+
     /** Fige les $n premières lignes (en-tête toujours visible au défilement). */
     public function figer(int $n): static
     {
@@ -122,6 +153,7 @@ class FeuilleXlsx
             foreach ($this->fusions as $f) $x .= "<mergeCell ref=\"{$f}\"/>";
             $x .= '</mergeCells>';
         }
+        if ($plages = $this->plagesStatut()) $x .= ConventionStatuts::miseEnForme($plages);
         if ($this->listes) {
             $e = fn($v) => htmlspecialchars((string) $v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
             $x .= '<dataValidations count="' . count($this->listes) . '">';

@@ -114,8 +114,27 @@ class GenerateurXlsx
             $xml .= '</row>';
         }
 
-        $xml .= '</sheetData></worksheet>';
+        $xml .= '</sheetData>';
+        // Colonne « Statut » : couleurs de statut de l'application (ConventionStatuts)
+        if ($plage = $this->plageStatut()) $xml .= ConventionStatuts::miseEnForme([$plage]);
+        $xml .= '</worksheet>';
         return $xml;
+    }
+
+    /** Plage sous le premier en-tête « Statut » (ligne d'en-têtes ou ligne de titres d'un tableau), jusqu'à la fin. */
+    private function plageStatut(): ?string
+    {
+        $lignes = $this->toutesLesLignes();
+        foreach ($lignes as $r => $row) {
+            if (count($row) < 3) continue;
+            foreach (array_values($row) as $c => $val) {
+                if (is_string($val) && preg_match('/^statut\b/iu', trim($val)) && count($lignes) > $r + 1) {
+                    $col = $this->indexToCol($c);
+                    return $col . ($r + 2) . ':' . $col . count($lignes);
+                }
+            }
+        }
+        return null;
     }
 
     private function sharedStrings(): string
@@ -140,6 +159,7 @@ class GenerateurXlsx
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
 <cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' . ConventionStatuts::dxfs() . '
 </styleSheet>';
     }
 

@@ -1371,7 +1371,7 @@ sort($marquesSugg);
         <td><strong>{{ $rc->chauffeur_nom ?? '—' }}</strong></td>
         <td>{{ $rc->vehicule?->immatriculation ?? '—' }}</td>
         <td>{{ number_format($rc->objectif, 0, ',', ' ') }}</td>
-        <td>{{ number_format($rc->montant_verse, 0, ',', ' ') }}</td>
+        <td>{{ number_format($rc->montant_verse, 0, ',', ' ') }}@if($rc->motif && ($rc->type_recouvrement ?? 'recette') === 'recette')<span style="display:block;font-size:11px;color:var(--gris)">{{ \App\Models\TypeParc::libelleMotif($rc->motif) }}</span>@endif</td>
         <td style="color:var(--ko);font-weight:600">{{ number_format($rc->deficit, 0, ',', ' ') }}</td>
         <td style="color:var(--ok)">{{ number_format($rc->montant_recouvre, 0, ',', ' ') }}</td>
         <td style="font-weight:700;color:{{ $rc->solde > 0 ? 'var(--ko)' : 'var(--ok)' }}">{{ number_format($rc->solde, 0, ',', ' ') }} F</td>

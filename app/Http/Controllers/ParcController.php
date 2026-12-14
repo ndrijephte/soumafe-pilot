@@ -771,7 +771,8 @@ class ParcController extends Controller
 
     /**
      * Recouvrement d'une recette : un seul, rattaché à elle, créé, ajusté ou retiré selon le déficit et la décision
-     * prise sur la justification. Un recouvrement déjà encaissé n'est jamais retiré ; un recouvrement levé n'est pas recréé.
+     * prise sur la justification. Un recouvrement déjà encaissé n'est jamais retiré. Levé ou annulé par un gestionnaire, il
+     * n'est pas recréé ; annulé par le système (correction des recettes nulles), il revient si le gestionnaire refuse le motif.
      */
     private function synchroniserRecouvrement(RecetteVehicule $recette, string $origine): ?Recouvrement
     {
@@ -788,7 +789,7 @@ class ParcController extends Controller
                     ->whereDate('date_recette', $recette->date)))
             ->orderByRaw("CASE WHEN statut IN ('annule','leve') THEN 1 ELSE 0 END")
             ->orderByDesc('montant_recouvre')->orderBy('id')->first();
-        if ($rc && in_array($rc->statut, ['annule', 'leve'], true)) return null;
+        if ($rc && in_array($rc->statut, ['annule', 'leve'], true) && !($du && $rc->annule_par === 'Système')) return null;
 
         if (!$du) {
             if ($rc && $rc->montant_recouvre == 0) {
@@ -814,8 +815,11 @@ class ParcController extends Controller
             return $rc;
         }
         $avant = (int) $rc->deficit;
-        $rc->fill($valeurs + ['statut' => 'actif'])->recalculerSolde();
-        if ($avant !== $deficit) {
+        $retabli = $rc->statut === 'annule';
+        $rc->fill($valeurs + ['statut' => 'actif', 'motif_annulation' => null, 'annule_par' => null, 'annule_le' => null])->recalculerSolde();
+        if ($retabli) {
+            AuditLog::log('creation', 'recouvrement', $recette->chauffeur, 'Déficit ' . AuditLog::f($deficit) . ' — recouvrement rétabli, justification refusée (' . $origine . ')');
+        } elseif ($avant !== $deficit) {
             AuditLog::log('modification', 'recouvrement', $this->cibleRecouvrement($rc), 'Déficit : ' . AuditLog::f($avant) . ' → ' . AuditLog::f($deficit) . ' (' . $origine . ')');
         }
         return $rc;

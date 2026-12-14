@@ -14,6 +14,7 @@
 .filtres-export select,.filtres-export input{padding:6px 10px;border:1px solid var(--bord);border-radius:8px;font-size:12px;min-width:140px}
 .filtres-export label{font-size:11px;color:var(--gris);font-weight:600;text-transform:uppercase;display:block;margin-bottom:3px}
 .filtre-item{flex:1;min-width:130px}
+.filtre-item select,.filtre-item input{width:100%;box-sizing:border-box}
 .section-titre{font-size:16px;font-weight:700;color:var(--bleu);margin-bottom:14px;padding-bottom:8px;border-bottom:2px solid var(--bord)}
 .ic-export{flex:none}
 </style>
@@ -107,25 +108,26 @@
 </div>
 @endif
 
-{{-- Export tâches avec filtres --}}
-<div class="section-titre">Export t&acirc;ches (avec filtres)</div>
+{{-- Bilan des activités : même classeur que « Toutes les tâches » --}}
+<div class="section-titre">Bilan des activit&eacute;s</div>
 <div class="export-card" style="margin-bottom:28px">
-    <form action="{{ route('export.taches') }}" method="GET">
+    <p>Synth&egrave;se par collaborateur, projet et sprint, d&eacute;tail de chaque activit&eacute; et blocages. Sans filtre, toutes les activit&eacute;s sont export&eacute;es.</p>
+    <form action="{{ route('taches.pilote.export') }}" method="GET">
         <div class="filtres-export">
             <div class="filtre-item"><label>Projet</label>
-                <select name="projet_id" id="selProjet" onchange="filtrerSprints()">
+                <select name="projet" id="selProjet" onchange="filtrerSprints()">
                     <option value="">Tous</option>
                     @foreach($projets as $p)<option value="{{ $p->id }}">{{ $p->code }} - {{ $p->libelle }}</option>@endforeach
                 </select>
             </div>
             <div class="filtre-item"><label>Sprint</label>
-                <select name="sprint_id" id="selSprint">
+                <select name="sprint" id="selSprint">
                     <option value="">Tous</option>
                     @foreach($sprints as $s)<option value="{{ $s->id }}" data-projet="{{ $s->projet_id }}">S{{ $s->numero }} - {{ $s->projet?->code }}</option>@endforeach
                 </select>
             </div>
             <div class="filtre-item"><label>Collaborateur</label>
-                <select name="user_id">
+                <select name="collaborateur">
                     <option value="">Tous</option>
                     @foreach($collaborateurs as $c)<option value="{{ $c->id }}">{{ $c->nomComplet() }}</option>@endforeach
                 </select>
@@ -137,17 +139,26 @@
                     <option value="en_cours">En cours</option>
                     <option value="termine">Terminé</option>
                     <option value="bloque">Bloqué</option>
-                    <option value="annule">Annulé</option>
+                    <option value="reporte">Reporté</option>
+                    <option value="en_retard">En retard</option>
                 </select>
             </div>
         </div>
         <div class="filtres-export">
-            <div class="filtre-item"><label>Date d&eacute;but &ge;</label><input type="date" name="date_debut"></div>
-            <div class="filtre-item"><label>Date fin &le;</label><input type="date" name="date_fin"></div>
+            <div class="filtre-item"><label>P&eacute;riode</label>
+                <select name="critere" title="Date prise en compte pour la p&eacute;riode">
+                    <option value="active">Activit&eacute;s men&eacute;es dans la p&eacute;riode</option>
+                    <option value="achevee">Achev&eacute;es dans la p&eacute;riode</option>
+                    <option value="echeance">&Eacute;ch&eacute;ance dans la p&eacute;riode</option>
+                    <option value="debut">D&eacute;but dans la p&eacute;riode</option>
+                </select>
+            </div>
+            <div class="filtre-item"><label>Du</label><input type="date" name="du"></div>
+            <div class="filtre-item"><label>Au</label><input type="date" name="au"></div>
         </div>
         <button type="submit" class="btn-export" style="margin-top:8px">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Exporter les t&acirc;ches
+            Exporter le bilan
         </button>
     </form>
 </div>

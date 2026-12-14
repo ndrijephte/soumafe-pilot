@@ -29,8 +29,9 @@ class ClasseurXlsx
     public const PROJET = 13;    // nom du projet mis en évidence
     public const CELLULE_ALT = 14; // cellule de ligne alternée
     public const LIEN = 15;      // bordée, centrée, lien vers un onglet
+    public const DATE = 16;      // bordée, centrée, vraie date (numéro de série Excel) affichée jj/mm/aaaa
     /** Pastilles de statut (légendes) : un style par teinte de ConventionStatuts, à partir de cet index. */
-    public const STATUT_BASE = 16;
+    public const STATUT_BASE = 17;
 
     /** Style de pastille d'une teinte de statut (« termine », « alerte »…). */
     public static function statut(string $teinte): int
@@ -153,6 +154,7 @@ class ClasseurXlsx
             $xf(9, 6, 1, $milieu),   // PROJET
             $xf(0, 7, 1, $haut),     // CELLULE_ALT
             $xf(10, 0, 1, $centre),  // LIEN
+            str_replace('numFmtId="0"', 'numFmtId="164" applyNumberFormat="1"', $xf(0, 0, 1, $centre)), // DATE
         ];
         // Pastilles de statut, aux couleurs de l'application (même ordre que les règles de mise en forme)
         foreach (ConventionStatuts::TEINTES as [$f, $t]) {
@@ -161,6 +163,7 @@ class ClasseurXlsx
             $xfs[] = $xf(count($fonts) - 1, count($fills) - 1, 1, $centre);
         }
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            . '<numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>'
             . '<fonts count="' . count($fonts) . '">' . implode('', $fonts) . '</fonts>'
             . '<fills count="' . count($fills) . '">' . implode('', $fills) . '</fills>'
             . '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border>' . $bord . '</border><border>' . $bordEntete . '</border></borders>'

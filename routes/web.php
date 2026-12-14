@@ -15,6 +15,8 @@ Route::middleware(['auth'])->group(function () {
     // M2 - Activités (US-06, US-07, US-08)
     Route::get('/taches', [TacheController::class, 'index'])->name('taches.index');
     Route::get('/taches/pilote', [TacheController::class, 'pilote'])->name('taches.pilote');
+    Route::get('/taches/pilote/export', [TacheController::class, 'exporterPilote'])->name('taches.pilote.export');
+    Route::get('/taches/export', [TacheController::class, 'exporter'])->name('taches.export');
     Route::post('/taches', [TacheController::class, 'store'])->name('taches.store');
     Route::post('/taches/groupe', [TacheController::class, 'groupe'])->name('taches.groupe');
     Route::get('/taches/{tache}', [TacheController::class, 'show'])->name('taches.show');

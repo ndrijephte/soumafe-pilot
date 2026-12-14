@@ -27,6 +27,10 @@
 .tp-statut.vide{opacity:.5}
 .tp-resume{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--gris);margin:0 2px 8px}
 .tp-resume strong{color:var(--bleu)}
+.tp-resume .droite{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tp-export{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--accent);border-radius:7px;background:#fff;color:var(--accent);font-size:12px;font-weight:600;text-decoration:none}
+.tp-export:hover{background:#eef4fb}
+.tp-alerte{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:9px 14px;font-size:12.5px;margin-bottom:10px}
 .tp-resume select{height:28px;border:1px solid var(--bord);border-radius:6px;font-size:12px;padding:0 6px}
 .tbl-wrap{background:var(--carte);border:1px solid var(--bord);border-radius:12px;overflow-x:auto}
 .tbl-pilote{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -81,6 +85,7 @@
     <a href="{{ route('taches.pilote') }}" class="actif">Toutes les tâches</a>
 </div>
 
+@if(session('erreur'))<div class="tp-alerte" role="alert">{{ session('erreur') }}</div>@endif
 <form class="tp-filtres" method="GET" action="{{ route('taches.pilote') }}" id="tp-form">
     @if($tri !== 'statut')<input type="hidden" name="tri" value="{{ $tri }}">@endif
     @if($parPage !== 50)<input type="hidden" name="par_page" value="{{ $parPage }}">@endif
@@ -171,12 +176,15 @@
         @else Aucune tâche @endif
         @if($du || $au) · {{ ['active' => 'actives', 'echeance' => 'à échéance', 'debut' => 'débutées', 'achevee' => 'achevées'][$critere] }} {{ $du ? 'du ' . \Carbon\Carbon::parse($du)->format('d/m/Y') : '' }} {{ $au ? 'au ' . \Carbon\Carbon::parse($au)->format('d/m/Y') : '' }}@endif
     </span>
-    <span>Par page
+    <span class="droite">
+        @if($taches->total())<a href="{{ route('taches.pilote.export', request()->except('page', 'par_page', 'tri')) }}" class="tp-export" title="Bilan Excel des {{ $taches->total() }} tâches filtrées, toutes pages comprises : synthèse par collaborateur, projet et sprint, puis le détail"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exporter le bilan</a>@endif
+        <span>Par page
         <select onchange="location.href=this.value">
             @foreach([25, 50, 100, 200] as $n)
             <option value="{{ $url(['par_page' => $n === 50 ? null : $n]) }}" @selected($parPage === $n)>{{ $n }}</option>
             @endforeach
         </select>
+        </span>
     </span>
 </div>
 

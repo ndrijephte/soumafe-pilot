@@ -95,7 +95,7 @@ final class JournalActivite
         'declaration' => 'Déclaration', 'declarer_observation' => 'Déclaration', 'traiter_observation' => 'Traitement',
         'statut' => 'Changement de statut', 'resolution' => 'Résolution', 'responsable' => 'Responsable désigné', 'delegation' => 'Délégation du suivi',
         'evaluation_review' => 'Évaluation du sprint', 'validation_rapport_review' => 'Rapport de review publié', 'depot' => 'Dépôt',
-        'export_archive_scrum' => 'Export du classeur Scrum', 'export_consolide' => 'Export du classeur consolidé', 'export_audit' => "Export du journal d'audit", 'creation_daily' => 'Daily créé', 'publication_daily' => 'Daily publié',
+        'export_archive_scrum' => 'Export du classeur Scrum', 'export_consolide' => 'Export du classeur consolidé', 'export_audit' => "Export du journal d'audit", 'export_activites' => 'Export du bilan des activités', 'creation_daily' => 'Daily créé', 'publication_daily' => 'Daily publié',
         'planif_user_story' => 'User story planifiée', 'puiser_backlog' => 'Stories puisées au backlog',
         'import_consolide' => 'Import du classeur Scrum', 'import_backlog' => 'Import du Product Backlog', 'import_taches' => 'Import de tâches',
         'creation_cr' => 'Compte rendu créé', 'transmission_cr' => 'Compte rendu transmis', 'confirmation_cr' => 'Compte rendu confirmé',

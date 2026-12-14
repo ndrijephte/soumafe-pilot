@@ -45,6 +45,9 @@
     .filtre-select:hover{border-color:var(--accent)}
 
     .req{color:var(--ko);font-weight:700}
+    .bilan-rac{display:flex;gap:5px;flex-wrap:wrap}
+    .bilan-rac button{border:1px solid var(--bord);background:#fff;color:#475569;border-radius:16px;padding:4px 10px;font-size:11.5px;cursor:pointer}
+    .bilan-rac button:hover{border-color:var(--accent);color:var(--accent)}
 
     /* Sélection multiple : une case par carte, une barre d'actions commune */
     .btn-sel{display:inline-flex;align-items:center;gap:6px}
@@ -105,6 +108,9 @@
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Sélectionner
     </button>
     @endif
+    <button type="button" class="btn sec btn-sel" onclick="document.getElementById('dlg-bilan').showModal()" title="Bilan Excel de mes activités sur une période">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exporter
+    </button>
     <form method="GET" style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
         <select name="affichage" class="filtre-select" onchange="this.form.submit()" title="Les archives regroupent les tâches des sprints clôturés et les tâches terminées avant l'exercice en cours">
             <option value="actives" @selected($affichage === 'actives')>Tâches actives</option>
@@ -168,6 +174,50 @@
     </div>
     @endforeach
 </div>
+
+{{-- Bilan Excel de mes activités --}}
+@php
+    $auj = today();
+    [$exDeb] = \App\Services\PeriodeExercice::bornes($auj);
+    [$exPrecDeb, $exPrecFin] = \App\Services\PeriodeExercice::bornes($exDeb->copy()->subDay());
+    $periodesBilan = [
+        'Cette semaine' => [$auj->copy()->startOfWeek(), $auj->copy()->endOfWeek()],
+        'Ce mois' => [$auj->copy()->startOfMonth(), $auj->copy()->endOfMonth()],
+        'Mois précédent' => [$auj->copy()->subMonthNoOverflow()->startOfMonth(), $auj->copy()->subMonthNoOverflow()->endOfMonth()],
+        'Exercice en cours' => [$exDeb, $auj],
+        'Exercice précédent' => [$exPrecDeb, $exPrecFin],
+        'Cette année' => [$auj->copy()->startOfYear(), $auj->copy()->endOfYear()],
+    ];
+@endphp
+<dialog id="dlg-bilan" aria-labelledby="db-titre">
+    <h3 id="db-titre" style="color:var(--bleu);margin-bottom:4px">Exporter mon bilan</h3>
+    <p style="font-size:12.5px;color:#475569;line-height:1.5;margin:0 0 8px">Classeur Excel : synthèse par projet et par sprint, puis le détail de chaque activité avec ses blocages et commentaires. Les tâches archivées sont comprises.</p>
+    <form method="GET" action="{{ route('taches.export') }}" onsubmit="setTimeout(() => this.closest('dialog').close(), 100)">
+        <div class="bilan-rac">
+            @foreach($periodesBilan as $lib => [$d, $f])
+            <button type="button" onclick="const f=this.form;f.du.value='{{ $d->toDateString() }}';f.au.value='{{ $f->toDateString() }}'">{{ $lib }}</button>
+            @endforeach
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div><label for="db-du">Du <span class="req">*</span></label><input type="date" name="du" id="db-du" value="{{ $auj->copy()->startOfMonth()->toDateString() }}" required></div>
+            <div><label for="db-au">Au <span class="req">*</span></label><input type="date" name="au" id="db-au" value="{{ $auj->copy()->endOfMonth()->toDateString() }}" required></div>
+        </div>
+        <label for="db-projet">Projet</label>
+        <select name="projet" id="db-projet">
+            <option value="">Tous les projets</option>
+            @foreach($projets as $p)<option value="{{ $p->id }}" @selected(request('projet') == $p->id)>{{ $p->libelle }}</option>@endforeach
+        </select>
+        <label for="db-contenu">Activités</label>
+        <select name="contenu" id="db-contenu">
+            <option value="toutes">Toutes les activités de la période</option>
+            <option value="terminees">Seulement celles terminées dans la période</option>
+        </select>
+        <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
+            <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
+            <button class="btn">Exporter (.xlsx)</button>
+        </div>
+    </form>
+</dialog>
 
 {{-- US-06 : formulaire 3 clics --}}
 <dialog id="dlg-tache">

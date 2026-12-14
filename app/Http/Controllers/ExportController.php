@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Chauffeur, Evenement, MaintenancePreventive, Panne, Penalite, Projet, RecetteVehicule, Sprint, Tache, User, Vehicule};
+use App\Models\{Chauffeur, Evenement, MaintenancePreventive, Panne, Penalite, Projet, RecetteVehicule, Sprint, User, Vehicule};
 use App\Services\GenerateurXlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -50,50 +50,14 @@ class ExportController extends Controller
         }
     }
 
-    /** Export tâches avec filtres. */
+    /** Ancienne adresse de l'export des tâches : renvoie vers le bilan des activités, filtres compris. */
     public function taches(Request $r)
     {
         abort_unless($r->user()->estPilote(), 403);
-
-        try {
-            $query = Tache::with(['user', 'projet', 'sprint']);
-
-            if ($r->filled('projet_id')) $query->where('projet_id', $r->projet_id);
-            if ($r->filled('sprint_id')) $query->where('sprint_id', $r->sprint_id);
-            if ($r->filled('user_id')) $query->where('user_id', $r->user_id);
-            if ($r->filled('statut')) $query->where('statut', $r->statut);
-            if ($r->filled('date_debut')) $query->whereDate('date_debut', '>=', $r->date_debut);
-            if ($r->filled('date_fin')) {
-                $query->where(function ($q) use ($r) {
-                    $q->whereDate('echeance', '<=', $r->date_fin)
-                      ->orWhereDate('date_fin_reelle', '<=', $r->date_fin);
-                });
-            }
-
-            $taches = $query->orderByDesc('date_debut')->get();
-
-            $xlsx = new GenerateurXlsx('Tâches');
-            $xlsx->entetes(['Date', 'Collaborateur', 'Projet', 'Sprint', 'Intitulé', 'Type', 'Statut', 'Priorité', 'Échéance', 'Date fin', 'Points']);
-
-            foreach ($taches as $t) {
-                $xlsx->ligne([
-                    $t->date_debut ? $t->date_debut->format('d/m/Y') : '',
-                    $t->user ? $t->user->nomComplet() : '—',
-                    $t->projet ? $t->projet->libelle : '—',
-                    $t->sprint ? 'Sprint ' . $t->sprint->numero : '—',
-                    $t->intitule ?? '',
-                    $t->type ?? '',
-                    ucfirst(str_replace('_', ' ', $t->statut ?? '')),
-                    ucfirst($t->priorite ?? ''),
-                    $t->echeance ? $t->echeance->format('d/m/Y') : '',
-                    $t->date_fin_reelle ? $t->date_fin_reelle->format('d/m/Y') : '',
-                    $t->points !== null ? (string) $t->points : '',
-                ]);
-            }
-            return $xlsx->telecharger('taches_soumafe_' . date('Ymd') . '.xlsx');
-        } catch (\Throwable $e) {
-            return back()->with('erreur', 'Erreur export tâches : ' . $e->getMessage());
-        }
+        return redirect()->route('taches.pilote.export', array_filter([
+            'projet' => $r->projet_id, 'sprint' => $r->sprint_id, 'collaborateur' => $r->user_id, 'statut' => $r->statut,
+            'du' => $r->date_debut, 'au' => $r->date_fin,
+        ]));
     }
 
     /** Export sprint complet. */

@@ -80,11 +80,79 @@ class TacheController extends Controller
             : ($t->echeance ?? $t->date_debut ?? $t->created_at);
     }
 
-    /** Vue pilote : toutes les tâches de tous les collaborateurs, filtrées (période, personne, projet, sprint, statut…). */
-    public function pilote(Request $r)
+    /**
+     * Bilan Excel de ses propres activités sur une période : ce qui a été planifié, mené ou terminé dans l'intervalle,
+     * archives comprises, plus ce qui restait ouvert depuis une période antérieure.
+     */
+    public function exporter(Request $r)
+    {
+        $v = $r->validate([
+            'du' => 'required|date', 'au' => 'required|date|after_or_equal:du',
+            'projet' => 'nullable|exists:projets,id', 'contenu' => 'nullable|in:toutes,terminees',
+        ], ['du.required' => 'Indiquez le début de la période.', 'au.required' => 'Indiquez la fin de la période.',
+            'au.after_or_equal' => 'La fin de la période doit suivre son début.']);
+        $du = \Carbon\Carbon::parse($v['du'])->toDateString();
+        $au = \Carbon\Carbon::parse($v['au'])->toDateString();
+        $finies = ($v['contenu'] ?? 'toutes') === 'terminees';
+
+        $taches = Tache::where('user_id', $r->user()->id)
+            ->when($v['projet'] ?? null, fn ($q, $p) => $q->where('projet_id', $p))
+            ->when($finies,
+                fn ($q) => $q->where('statut', 'termine')->whereBetween('date_fin_reelle', [$du, $au]),
+                fn ($q) => $q->where(fn ($w) => $w->where(fn ($x) => self::activesEntre($x, $du, $au))
+                    ->orWhere(fn ($x) => $x->enRetard()->whereDate('date_debut', '<=', $au))))
+            ->get();
+        if ($taches->isEmpty()) return redirect()->route('taches.index')->with('erreur', 'Aucune activité sur cette période : rien à exporter.');
+
+        $jour = fn ($d) => \Carbon\Carbon::parse($d)->format('d/m/Y');
+        $criteres = 'Du ' . $jour($du) . ' au ' . $jour($au)
+            . (!empty($v['projet']) ? ' · Projet : ' . Projet::find($v['projet'])->libelle : '') . ($finies ? ' · Activités terminées' : '');
+        return $this->telechargerBilan($r, $taches, 'BILAN DES ACTIVITÉS - ' . $r->user()->nomComplet(), $criteres,
+            'BILAN_ACTIVITES_' . \Illuminate\Support\Str::slug($r->user()->nomComplet(), '_') . '_' . str_replace('-', '', $du) . '_' . str_replace('-', '', $au));
+    }
+
+    /** Bilan Excel de « Toutes les tâches » : les filtres de l'écran, sans pagination. */
+    public function exporterPilote(Request $r)
     {
         abort_unless($r->user()->estPilote(), 403);
+        [$base, $du, $au, $critere] = $this->filtrerPilote($r);
+        $taches = $base->when($r->statut, fn ($q) => $r->statut === 'en_retard' ? $q->enRetard() : $q->where('statut', $r->statut))->get();
+        if ($taches->isEmpty()) return redirect()->route('taches.pilote', $r->query())->with('erreur', 'Aucune tâche ne correspond à ces critères : rien à exporter.');
 
+        $jour = fn ($d) => \Carbon\Carbon::parse($d)->format('d/m/Y');
+        $qui = $r->collaborateur ? User::find($r->collaborateur) : null;
+        $sprint = $r->sprint ? Sprint::find($r->sprint) : null;
+        $periode = trim(($du ? 'du ' . $jour($du) : '') . ($au ? ' au ' . $jour($au) : ''));
+        $criteres = collect([
+            $periode ? ['active' => 'Tâches actives ', 'echeance' => 'Échéance ', 'debut' => 'Début ', 'achevee' => 'Achevées '][$critere] . $periode : 'Toutes les périodes',
+            $r->projet ? 'Projet : ' . (Projet::find($r->projet)?->libelle ?? '—') : null,
+            $sprint ? "Sprint {$sprint->numero}" : null,
+            $r->statut ? 'Statut : ' . ($r->statut === 'en_retard' ? 'En retard' : (new Tache(['statut' => $r->statut]))->labelStatut()) : null,
+            $r->priorite ? 'Priorité : ' . $r->priorite : null, $r->type ? "Type : {$r->type}" : null,
+            $r->boolean('ajouts') ? 'Ajoutées en cours de sprint' : null,
+            trim((string) $r->q) !== '' ? 'Recherche : « ' . trim($r->q) . ' »' : null,
+        ])->filter()->join(' · ');
+        return $this->telechargerBilan($r, $taches, 'BILAN DES ACTIVITÉS' . ($qui ? ' - ' . $qui->nomComplet() : ''), $criteres,
+            'BILAN_ACTIVITES_' . ($qui ? \Illuminate\Support\Str::slug($qui->nomComplet(), '_') : 'equipe') . '_' . now()->format('Ymd'));
+    }
+
+    private function telechargerBilan(Request $r, \Illuminate\Support\Collection $taches, string $titre, string $criteres, string $fichier)
+    {
+        $classeur = \App\Services\BilanActivites::classeur($taches, $titre, $criteres, $r->user());
+        \App\Models\AuditLog::log('export_activites', 'taches', $titre, "{$criteres} · {$taches->count()} activité(s)");
+        return $classeur->telecharger($fichier . '.xlsx');
+    }
+
+    /** Active sur la période : l'intervalle début → fin réelle (ou échéance) chevauche la période. */
+    private static function activesEntre($q, string $du, string $au)
+    {
+        return $q->whereRaw('COALESCE(date_debut, echeance, DATE(created_at)) <= ?', [$au])
+            ->whereRaw('COALESCE(date_fin_reelle, echeance, date_debut, DATE(created_at)) >= ?', [$du]);
+    }
+
+    /** Filtres de « Toutes les tâches », hors statut : [requête, du, au, critère de période]. */
+    private function filtrerPilote(Request $r): array
+    {
         // Période : du … au …, appliquée selon le critère choisi
         $du = $r->filled('du') ? \Carbon\Carbon::parse($r->du)->toDateString() : null;
         $au = $r->filled('au') ? \Carbon\Carbon::parse($r->au)->toDateString() : null;
@@ -106,11 +174,17 @@ class TacheController extends Controller
                     'echeance' => $q->whereBetween('echeance', [$du, $au]),
                     'debut'    => $q->whereBetween('date_debut', [$du, $au]),
                     'achevee'  => $q->where('statut', 'termine')->whereBetween('date_fin_reelle', [$du, $au]),
-                    // Active sur la période : son intervalle début → échéance (ou fin réelle) chevauche la période
-                    default    => $q->whereRaw('COALESCE(date_debut, echeance, DATE(created_at)) <= ?', [$au])
-                        ->whereRaw('COALESCE(date_fin_reelle, echeance, date_debut, DATE(created_at)) >= ?', [$du]),
+                    default    => self::activesEntre($q, $du, $au),
                 };
             });
+        return [$base, $du, $au, $critere];
+    }
+
+    /** Vue pilote : toutes les tâches de tous les collaborateurs, filtrées (période, personne, projet, sprint, statut…). */
+    public function pilote(Request $r)
+    {
+        abort_unless($r->user()->estPilote(), 403);
+        [$base, $du, $au, $critere] = $this->filtrerPilote($r);
 
         // Compteurs par statut (avant le filtre de statut), pour les puces cliquables
         $compteurs = (clone $base)->selectRaw('statut, COUNT(*) n')->groupBy('statut')->pluck('n', 'statut');

@@ -10,7 +10,7 @@ class TacheRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'intitule'   => ['required', 'string', 'max:255'],
+            'intitule'   => ['required', 'string', 'max:' . \App\Models\Tache::MAX_INTITULE],
             'type'       => ['required', 'in:T1,T2,T3'],
             // Règle d'or du cadrage : une T1 n'existe pas hors sprint
             'sprint_id'  => ['required_if:type,T1', 'nullable', 'exists:sprints,id'],

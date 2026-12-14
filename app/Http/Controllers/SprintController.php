@@ -391,7 +391,7 @@ class SprintController extends Controller
         abort_unless($r->user()->peutGererProjet($sprint->projet_id), 403);
         if ($fige = $this->backlogFige($sprint)) return $fige;
         $r->validate([
-            'intitule' => 'required|string|max:255',
+            'intitule' => 'required|string|max:' . Tache::MAX_INTITULE,
             'user_id' => 'required|exists:users,id',
             'priorite' => 'required|in:haute,moyenne,basse',
             'date_debut' => 'nullable|date',
@@ -458,7 +458,7 @@ class SprintController extends Controller
         if ($fige = $this->backlogFige($sprint)) return $fige;
 
         $r->validate([
-            'intitule' => 'required|string|max:255',
+            'intitule' => 'required|string|max:' . Tache::MAX_INTITULE,
             'user_id' => 'required|exists:users,id',
             'priorite' => 'required|in:haute,moyenne,basse',
             'date_debut' => 'nullable|date',
@@ -619,9 +619,16 @@ class SprintController extends Controller
         $numero = $sprint->numero;
         $projetLib = $sprint->projet?->libelle ?? '';
 
-        // Supprimer les tâches rattachées
-        $sprint->taches()->delete();
-        $sprint->delete();
+        // Ses tâches partent avec lui ; leurs user stories sont recalculées : sans autre tâche, elles redeviennent « À faire »
+        // (restées « Terminée », elles ne pourraient plus entrer dans aucun sprint)
+        $stories = $sprint->taches()->whereNotNull('user_story_id')->distinct()->pluck('user_story_id');
+        $nbTaches = $sprint->taches()->count();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($sprint, $stories) {
+            $sprint->taches()->delete();
+            $sprint->delete();
+            foreach ($stories as $id) \App\Services\AvancementScrum::synchroniser($id, true);
+        });
+        \App\Models\AuditLog::log('suppression', 'sprints', ($sprint->projet?->code ?? '') . " - Sprint {$numero}", "{$nbTaches} tâche(s) supprimée(s) avec le sprint. Motif : {$r->motif_suppression}");
 
         return redirect()->route('sprints.index')->with('succes', "Sprint {$numero} ({$projetLib}) supprimé.");
     }
@@ -678,8 +685,12 @@ class SprintController extends Controller
         }
 
         try {
+            // Onglet « Sprint Planning » du modèle, s'il est rempli : c'est lui qui fait foi (fonctionnalités, points story), même si
+            // une vue d'ensemble le précède dans le classeur. Sinon, le premier onglet.
+            $feuille = 1;
+            if (($modele = $lecteur->indexFeuille('Sprint Planning')) && $modele !== 1 && $this->ongletRempli($lecteur->lignesNumerotees($modele))) $feuille = $modele;
             // Détecter la ligne d'en-tête
-            $brut = $lecteur->lignesNumerotees(1);
+            $brut = $lecteur->lignesNumerotees($feuille);
             if (empty($brut)) {
                 return back()->with('erreur', 'Le fichier est vide.');
             }
@@ -695,7 +706,7 @@ class SprintController extends Controller
                 }
             }
 
-            $data = $lecteur->lire(1, $ligneEntete);
+            $data = $lecteur->lire($feuille, $ligneEntete);
             if (empty($data)) {
                 return back()->with('erreur', 'Aucune ligne de données trouvée après l\'en-tête.');
             }
@@ -738,11 +749,17 @@ class SprintController extends Controller
 
             foreach ($data as $idx => $row) {
                 $numLigne = $idx + $ligneEntete + 1;
+                // Une ligne entre en entier ou pas du tout : en cas d'erreur, sa user story n'est pas créée sans sa tâche
+                $avant = [$importees, $majTaches, $rattachees, $storiesCreees, $storiesRattachees, $apercu];
+                $echec = false;
+                \Illuminate\Support\Facades\DB::beginTransaction();
 
                 try {
                     $premiere = trim((string) (collect($row)->first(fn($v) => $v !== null && trim((string) $v) !== '') ?? ''));
-                    if (preg_match('/^module\s*\d*\s*[:\-–—]\s*(.+)$/iu', $premiere, $m)) { $moduleCourant = trim($m[1]); $epicCourant = null; $storyCourante = null; continue; }
-                    if (preg_match('/^epic\s*[:\-–—]\s*(.+)$/iu', $premiere, $m)) { $epicCourant = trim($m[1]); $storyCourante = null; continue; }
+                    // Titre de section, sauf si la ligne porte une tâche attribuée : « Module 4 — Achats » peut être sa fonctionnalité
+                    $estTache = trim($this->chercher($row, self::COLS_INTITULE) ?? '') !== '' && trim($this->chercher($row, self::COLS_ASSIGNE) ?? '') !== '';
+                    if (!$estTache && preg_match('/^module\s*\d*\s*[:\-–—]\s*(.+)$/iu', $premiere, $m)) { $moduleCourant = trim($m[1]); $epicCourant = null; $storyCourante = null; continue; }
+                    if (!$estTache && preg_match('/^epic\s*[:\-–—]\s*(.+)$/iu', $premiere, $m)) { $epicCourant = trim($m[1]); $storyCourante = null; continue; }
                     if (preg_match('/^total\b/iu', $premiere)) continue;
 
                     $numero = trim($this->chercher($row, ['n°', 'n', 'no', 'num', 'numero', 'numéro']) ?? '');
@@ -774,6 +791,11 @@ class SprintController extends Controller
                     }
 
                     if (empty($intitule) || \App\Services\ImportConsolide::pasUneTache($intitule)) { $ignores++; continue; }
+                    if (mb_strlen($intitule) > Tache::MAX_INTITULE) {
+                        $erreurs[] = "Ligne {$numLigne} : intitulé trop long (" . mb_strlen($intitule) . ' caractères, ' . Tache::MAX_INTITULE . ' au plus)';
+                        $ignores++;
+                        continue;
+                    }
 
                     $projetStr = trim($this->chercher($row, ['projet']) ?? '');
                     $assigneStr = trim($this->chercher($row, self::COLS_ASSIGNE) ?? '');
@@ -909,9 +931,14 @@ class SprintController extends Controller
                     $importees++;
                     }
                 } catch (\Throwable $e) {
-                    $erreurs[] = "Ligne {$numLigne} : {$e->getMessage()}";
+                    $echec = true;
+                    \Illuminate\Support\Facades\DB::rollBack();
+                    [$importees, $majTaches, $rattachees, $storiesCreees, $storiesRattachees, $apercu] = $avant;
+                    report($e);
+                    $erreurs[] = "Ligne {$numLigne} : " . ($e instanceof \Illuminate\Database\QueryException ? "enregistrement refusé par la base de données" : $e->getMessage());
                     $ignores++;
-                    if (count($erreurs) >= 5) break;
+                } finally {
+                    if (!$echec) \Illuminate\Support\Facades\DB::commit();
                 }
             }
 
@@ -927,13 +954,33 @@ class SprintController extends Controller
             if ($this->storiesNonPretes) $msg .= '. Non rattachées au sprint (DoR = Non, achevée ou engagée ailleurs) : ' . implode(', ', array_keys($this->storiesNonPretes)) . ' ; leurs tâches restent hors user story';
             if ($r->boolean('simulation') && $apercu) session()->flash('apercu_import', array_values($apercu));
             if (!empty($erreurs)) {
-                $msg .= '. Erreurs : ' . implode(' | ', array_slice($erreurs, 0, 3));
+                $msg .= '. ' . count($erreurs) . ' ligne(s) non importée(s) : ' . implode(' | ', array_slice($erreurs, 0, 8)) . (count($erreurs) > 8 ? ' | …' : '')
+                    . '. Corrigez-les puis réimportez le fichier : les lignes déjà entrées ne seront pas dupliquées.';
                 return back()->with('erreur', $msg);
             }
             return back()->with('succes', $msg . '.');
         } catch (\Throwable $e) {
             return back()->with('erreur', 'Erreur lors de l\'import : ' . $e->getMessage());
         }
+    }
+
+    /** L'onglet a une ligne d'en-tête Tâche + Assigné à, suivie d'au moins une tâche attribuée. */
+    private function ongletRempli(array $lignes): bool
+    {
+        $cles = fn(array $l) => array_map(fn($c) => str_replace(' ', '_', $this->sansAccent(trim((string) $c))), $l);
+        $norm = fn(array $noms) => array_map(fn($c) => str_replace(' ', '_', $this->sansAccent($c)), $noms);
+        $colT = $colA = null;
+        foreach ($lignes as $ligne) {
+            if ($colT === null) {
+                $c = $cles($ligne);
+                $t = key(array_intersect($c, $norm(self::COLS_INTITULE)));
+                $a = key(array_intersect($c, $norm(self::COLS_ASSIGNE)));
+                if ($t !== null && $a !== null) [$colT, $colA] = [$t, $a];
+            } elseif (trim((string) ($ligne[$colT] ?? '')) !== '' && trim((string) ($ligne[$colA] ?? '')) !== '') {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

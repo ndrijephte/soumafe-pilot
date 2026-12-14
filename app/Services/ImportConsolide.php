@@ -445,7 +445,7 @@ class ImportConsolide
         $groupe = $this->planningGroupe($lignes, $entete, $cols);
         $moduleCourant = null;
 
-        $cle = fn($intitule, $userId) => self::norm($intitule) . '|' . $userId;
+        $cle = fn($intitule, $userId) => self::cleTache($intitule) . '|' . $userId;
         $toutes = $sprint->taches()->get();
         $existantes = $toutes->groupBy(fn($t) => $cle($t->intitule, $t->user_id));
         // Code de tâche (« T-007 — … ») : une tâche dont l'intitulé a été retouché dans le classeur est reconnue par son code
@@ -463,6 +463,8 @@ class ImportConsolide
             $get = fn($k) => isset($cols[$k]) ? trim((string) ($c[$cols[$k]] ?? '')) : '';
             if (self::fusionnee($c)) { $storyGroupe = $this->story(self::valeurs($c)[0]); continue; }
             $intitule = $get('tache');
+            // Ligne de total (cellules fusionnées : le libellé est répété dans toutes les colonnes)
+            if (preg_match('/^(sous[\s-]*)?total\b/iu', (string) (self::valeurs($c)[0] ?? ''))) continue;
             // Ligne de user story (archive de l'application) : « US 1.1 » dans la colonne N°, ses tâches suivent (« 1.1.1 »…)
             if (preg_match('/^US[\s\-_]*[A-Z]?\d/iu', $get('num'))) {
                 $storyGroupe = $this->story($get('num'), $get('story') ?: $intitule);
@@ -502,7 +504,7 @@ class ImportConsolide
             $debut = self::date($get('debut')) ?? $sprint->date_debut->copy();
             $fin = self::date($get('fin')) ?? $debut->copy();
             if ($fin->lt($debut)) $fin = $debut->copy();
-            $intitule = Str::limit(preg_replace('/\s+/u', ' ', $intitule), 250, '…');
+            $intitule = Str::limit(preg_replace('/\s+/u', ' ', $intitule), Tache::MAX_INTITULE - 1, '…');
 
             // Ligne confiée à plusieurs personnes : une tâche chacune, les points de la ligne sur la première seulement (pas de points multipliés)
             foreach (array_values($users) as $rangUser => $user) {
@@ -1110,9 +1112,11 @@ class ImportConsolide
         return trim(preg_replace('/\s+/', ' ', mb_strtolower(Str::ascii((string) $v))));
     }
 
+    /** Clé d'un numéro de story : « US-3.11 », « us 3.11 » et « US 3-11 » se valent, mais pas « US 31.1 ». */
     private static function cle(string $numero): string
     {
-        return preg_replace('/[\s\-_.]+/', '', mb_strtolower(Str::ascii($numero)));
+        $n = preg_replace('/(?<=\d)[\s\-_.]+(?=\d)/', '.', mb_strtolower(Str::ascii($numero)));
+        return preg_replace('/[\s\-_]+|\.+$|(?<!\d)\./', '', $n);
     }
 
     /** Mots d'un nom (sans accents, ni tirets, ni particules d'une lettre). */

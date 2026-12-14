@@ -37,6 +37,21 @@ class LecteurXlsx
         return $noms;
     }
 
+    /** Index à passer à lire() / lignesNumerotees() pour l'onglet de ce nom (casse ignorée) ; null s'il n'existe pas. */
+    public function indexFeuille(string $nom): ?int
+    {
+        $wb = simplexml_load_string($this->zip->getFromName('xl/workbook.xml'));
+        $rels = $this->zip->getFromName('xl/_rels/workbook.xml.rels');
+        foreach ($wb->sheets->sheet as $sheet) {
+            if (mb_strtolower(trim((string) $sheet['name'])) !== mb_strtolower(trim($nom)) || $rels === false) continue;
+            $rid = (string) $sheet->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'];
+            foreach (simplexml_load_string($rels)->Relationship as $rel) {
+                if ((string) $rel['Id'] === $rid && preg_match('/sheet(\d+)\.xml$/', (string) $rel['Target'], $m)) return (int) $m[1];
+            }
+        }
+        return null;
+    }
+
     /**
      * Lit une feuille et retourne un tableau de lignes.
      * @param int $index Index de la feuille (1-based)

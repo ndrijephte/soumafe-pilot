@@ -386,7 +386,7 @@ class RapportReview
                     $echeance = !empty($a['echeance']) && strtotime($a['echeance']) ? $a['echeance'] : null;
                     $t = Tache::create([
                         'user_id' => $u->id, 'projet_id' => $cr->sprint->projet_id, 'type' => 'T2',
-                        'intitule' => mb_substr($intitule, 0, 255), 'activite' => "Décision de la review du sprint {$cr->sprint->numero}",
+                        'intitule' => mb_substr($intitule, 0, Tache::MAX_INTITULE), 'activite' => "Décision de la review du sprint {$cr->sprint->numero}",
                         'priorite' => 'moyenne', 'statut' => 'a_faire', 'date_debut' => today()->toDateString(),
                         'echeance' => $echeance ?? today()->addDays(7)->toDateString(),
                     ]);

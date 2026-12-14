@@ -14,6 +14,8 @@ class Tache extends Model
     public function journalChamps(): array { return ['statut', 'user_id', 'echeance', 'date_debut', 'intitule']; }
     public function journalStatut(string $s): string { return (new self(['statut' => $s]))->labelStatut(); }
     protected $table = 'taches';
+    /** Longueur maximale de l'intitulé (colonne). */
+    public const MAX_INTITULE = 1000;
     protected $fillable = ['user_id', 'type', 'intitule', 'projet_id', 'sprint_id', 'ajoutee_en_cours_le', 'activite',
         'priorite', 'date_debut', 'echeance', 'date_fin_reelle', 'points', 'statut',
         'qualification', 'effort_volontaire', 'justification_requise', 'user_story_id', 'teste'];

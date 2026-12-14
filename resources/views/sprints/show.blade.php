@@ -300,7 +300,7 @@ dialog input:focus,dialog select:focus{outline:none;border-color:var(--accent);b
     @endif
     @if($sprint->statut === 'en_cours')
     <button class="btn contour-warn" onclick="document.getElementById('dlg-arreter').showModal()">Arr&ecirc;ter</button>
-    <form method="POST" action="{{ route('sprints.cloturer', $sprint) }}" style="margin:0" onsubmit="return confirm('Clôturer ce sprint ? L\'exécution sera figée : les tâches non terminées seront marquées en retard et leurs user stories retourneront au Product Backlog. Suivront la démonstration, la Review et la Rétrospective.')">
+    <form method="POST" action="{{ route('sprints.cloturer', $sprint) }}" style="margin:0" onsubmit="return confirm('Clôturer ce sprint ? L\'exécution sera figée : les tâches non terminées seront marquées « non terminées au sprint » et leurs user stories retourneront au Product Backlog. Suivront la démonstration, la Review et la Rétrospective.')">
         @csrf
         <button class="btn contour-ko">Cl&ocirc;turer le sprint</button>
     </form>
@@ -522,6 +522,10 @@ dialog input:focus,dialog select:focus{outline:none;border-color:var(--accent);b
         <option value="a_faire">Non termin&eacute;e (&agrave; faire)</option>
         <option value="en_cours">Non termin&eacute;e (en cours)</option>
         <option value="reporte">Report&eacute;e</option>
+    </select>
+    <select name="fin" aria-label="Date de fin des t&acirc;ches termin&eacute;es" title="Les t&acirc;ches finies dans les temps gardent toujours leur date">
+        <option value="echeance">Sans retard (fin &agrave; l'&eacute;ch&eacute;ance)</option>
+        <option value="conserver">Garder les dates de fin saisies</option>
     </select>
     <button class="btn sm rect-btn" data-action="statut" disabled>Appliquer le statut</button>
     <span class="sep-lot" aria-hidden="true"></span>
@@ -837,7 +841,7 @@ dialog input:focus,dialog select:focus{outline:none;border-color:var(--accent);b
                     <option value="termine">Termin&eacute;e</option><option value="a_faire">Non termin&eacute;e (&agrave; faire)</option>
                     <option value="en_cours">Non termin&eacute;e (en cours)</option><option value="bloque">Bloqu&eacute;e</option><option value="reporte">Report&eacute;e</option>
                 </select></div>
-            <div><label>Fin r&eacute;elle (si termin&eacute;e)</label><input type="date" name="date_fin_reelle" id="et-fin"></div>
+            <div><label>Fin r&eacute;elle (si termin&eacute;e)</label><input type="date" name="date_fin_reelle" id="et-fin"><small style="display:block;margin-top:3px;font-size:11px;color:#9a3412">Vide : finie &agrave; l'&eacute;ch&eacute;ance, sans retard.</small></div>
         </div>
         @endif
         <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
@@ -916,12 +920,19 @@ function ouvrirTachesUs(action, numero, texte){
     });
 })();
 
+/* Le choix de la date de fin ne concerne que « Terminée » */
+(function(){
+    const f = document.getElementById('f-rectif-taches');
+    if (!f) return;
+    const maj = () => { f.fin.hidden = f.statut.value !== 'termine'; };
+    f.statut.addEventListener('change', maj); maj();
+})();
 /* Rectification en lot : les tâches cochées partent avec le formulaire */
 function rectifierLot(f){
     const ids = [...document.querySelectorAll('.t-coche:checked')].map(c => c.value);
     if (!ids.length) return false;
-    const quoi = f.action.value === 'attribuer' ? 'Réattribuer ' + ids.length + ' tâche(s) à ' + f.user_id.selectedOptions[0].text : 'Passer ' + ids.length + ' tâche(s) au statut « ' + f.statut.selectedOptions[0].text + ' »';
-    if (!confirm(quoi + ' ?')) return false;
+    const quoi = f.action.value === 'attribuer' ? 'Réattribuer ' + ids.length + ' tâche(s) à ' + f.user_id.selectedOptions[0].text : 'Passer ' + ids.length + ' tâche(s) au statut « ' + f.statut.selectedOptions[0].text + ' »' + (f.statut.value === 'termine' ? (f.fin.value === 'echeance' ? '\nCelles finies après leur échéance seront ramenées à celle-ci : elles ne compteront plus en retard.' : '\nLes dates de fin déjà saisies sont conservées, retards compris.') : '');
+    if (!confirm(quoi + (quoi.endsWith('.') ? '\n\nContinuer ?' : ' ?'))) return false;
     f.querySelectorAll('input[name="taches[]"]').forEach(i => i.remove());
     ids.forEach(id => { const i = document.createElement('input'); i.type = 'hidden'; i.name = 'taches[]'; i.value = id; f.appendChild(i); });
     return true;

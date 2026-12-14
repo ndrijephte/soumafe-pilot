@@ -473,7 +473,7 @@ class SprintController extends Controller
         // Rectification d'un sprint clôturé : le statut d'exécution se corrige aussi
         if ($sprint->enRectification() && $r->filled('statut')) {
             $r->validate(['statut' => 'in:a_faire,en_cours,bloque,termine,reporte', 'date_fin_reelle' => 'nullable|date']);
-            $this->rectifierStatut($sprint, $tache->fresh(), $r->statut, $r->date_fin_reelle);
+            $this->rectifierStatut($sprint, $tache->fresh(), $r->statut, $r->date_fin_reelle, true);
             if ($tache->user_story_id) \App\Services\AvancementScrum::synchroniser($tache->user_story_id);
         }
 
@@ -483,15 +483,20 @@ class SprintController extends Controller
     /**
      * Statut d'exécution corrigé pendant une rectification : une tâche terminée est qualifiée à sa date de fin réelle
      * (à défaut son échéance) ; une tâche non terminée d'un sprint clôturé reste « non terminée dans le sprint ».
+     * Un statut actualisé après coup n'est pas un retard : avec $aEcheance, une tâche déjà terminée après son échéance
+     * est ramenée à celle-ci ; une fin dans les temps n'est jamais modifiée.
      * L'historique ne réclame pas de justification.
      */
-    private function rectifierStatut(Sprint $sprint, Tache $t, string $statut, ?string $fin = null): bool
+    private function rectifierStatut(Sprint $sprint, Tache $t, string $statut, ?string $fin = null, bool $aEcheance = false): bool
     {
         if ($statut === 'termine') {
-            if ($t->statut === 'termine' && !$fin) return false;
-            $date = $fin ? \Carbon\Carbon::parse($fin) : ($t->date_fin_reelle ? \Carbon\Carbon::parse($t->date_fin_reelle) : ($t->echeance ?? $sprint->date_fin));
+            $tardive = $t->date_fin_reelle && $t->echeance && $t->date_fin_reelle->gt($t->echeance);
+            if ($t->statut === 'termine' && !$fin && !($aEcheance && ($tardive || !$t->date_fin_reelle))) return false;
+            $date = $fin ? \Carbon\Carbon::parse($fin)
+                : ($t->date_fin_reelle && !($aEcheance && $tardive) ? $t->date_fin_reelle : ($t->echeance ?? $sprint->date_fin ?? today()));
             (new ClotureService())->cloturer($t, $date->copy());
-            $t->update(['justification_requise' => false]);
+            // Date reprise de l'échéance, non déclarée : elle ne prouve aucun travail un jour de repos
+            $t->update(['justification_requise' => false] + ($fin ? [] : ['effort_volontaire' => false]));
             return true;
         }
         if ($t->statut === $statut) return false;
@@ -512,15 +517,17 @@ class SprintController extends Controller
             'action' => 'required|in:statut,attribuer',
             'statut' => 'required_if:action,statut|nullable|in:a_faire,en_cours,bloque,termine,reporte',
             'user_id' => 'required_if:action,attribuer|nullable|exists:users,id',
+            'fin' => 'nullable|in:echeance,conserver',
         ], ['taches.required' => 'Cochez au moins une tâche.']);
         $taches = Tache::whereIn('id', $v['taches'])->get();
+        $aEcheance = ($v['fin'] ?? 'echeance') === 'echeance';
         $n = 0;
         foreach ($taches as $t) {
             if ($v['action'] === 'attribuer') { if ((int) $t->user_id !== (int) $v['user_id']) { $t->update(['user_id' => $v['user_id']]); $n++; } }
-            elseif ($this->rectifierStatut($sprint, $t, $v['statut'])) $n++;
+            elseif ($this->rectifierStatut($sprint, $t, $v['statut'], null, $aEcheance)) $n++;
         }
         foreach ($taches->pluck('user_story_id')->filter()->unique() as $us) \App\Services\AvancementScrum::synchroniser($us);
-        $libelle = $v['action'] === 'attribuer' ? 'attribuée(s) à ' . User::find($v['user_id'])->nomComplet() : 'passée(s) au statut « ' . (new Tache(['statut' => $v['statut']]))->labelStatut() . ' »';
+        $libelle = $v['action'] === 'attribuer' ? 'attribuée(s) à ' . User::find($v['user_id'])->nomComplet() : 'passée(s) au statut « ' . (new Tache(['statut' => $v['statut']]))->labelStatut() . ' »' . ($v['statut'] === 'termine' && $aEcheance ? ', sans retard (fin à l\'échéance)' : '');
         \App\Models\AuditLog::log('rectification_taches', 'sprints', "{$sprint->projet->code} - Sprint {$sprint->numero}", "{$n} tâche(s) {$libelle} : " . $taches->pluck('id')->join(', '));
         return back()->with('succes', "{$n} tâche(s) {$libelle}." . ($n < $taches->count() ? ' ' . ($taches->count() - $n) . ' déjà dans cet état.' : ''));
     }

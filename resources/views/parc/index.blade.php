@@ -309,8 +309,13 @@ dialog input:focus,dialog select:focus,dialog textarea:focus{outline:none;border
 .sr-carte:hover,.sr-carte.actif{border-color:var(--accent);background:#f5f9fd}
 /* Fenêtre de saisie : un montant, sa jauge, l'essentiel ; le reste à la demande */
 /* En-tête et pied toujours visibles ; seul le corps défile quand l'écran est court (portable, déficit à justifier) */
-dialog.dlg-sr{width:440px;padding:0;overflow:hidden;max-height:calc(100dvh - 24px)}
-dialog.dlg-sr form{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+/* Ancrée en haut : elle s'allonge vers le bas sans se recentrer pendant la saisie */
+dialog.dlg-sr{width:440px;padding:0;overflow:hidden;margin-top:min(7vh,56px);max-height:calc(100dvh - min(7vh,56px) - 12px)}
+dialog.dlg-sr form{display:flex;flex-direction:column;max-height:calc(100dvh - min(7vh,56px) - 12px)}
+#dlg-recette{margin-top:min(7vh,56px);max-height:calc(100dvh - min(7vh,56px) - 12px)}
+.rec-err{margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:12.5px}
+.rec-err[hidden]{display:none}
+.rec-suite{font-size:12px;color:#475569;margin-top:6px}
 .dlg-sr .sr-entete{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 20px 12px;border-bottom:1px solid var(--bord)}
 .dlg-sr .sr-entete strong{display:block;font-size:15px;color:var(--bleu)}
 .dlg-sr .sr-entete span{font-size:12px;color:var(--gris)}
@@ -1002,6 +1007,7 @@ sort($marquesSugg);
     <dialog id="dlg-sr" class="dlg-sr" aria-label="Saisie de recette">
     <form method="POST" action="{{ route('parc.recettes.store') }}" id="form-saisie-recette" onsubmit="return validerFormSaisie()">
         @csrf
+        <input type="hidden" name="saisie" value="sr">
         <input type="hidden" name="vehicule_id" id="sr-vehic">
         <input type="hidden" id="sr-vehic-label">
         {{-- Chauffeur choisi (liste masquée : elle porte la valeur envoyée et l'objectif de chacun) --}}
@@ -1022,6 +1028,7 @@ sort($marquesSugg);
         </div>
 
         <div class="sr-corps">
+            <div class="rec-err" id="sr-erreur" role="alert" hidden></div>
             <label for="sr-recette">Recette encaissée</label>
             <div class="sr-montant"><input type="number" name="recette" id="sr-recette" min="0" required placeholder="0" inputmode="numeric"><span>F</span></div>
             <div id="sr-ecart-info" class="sr-ecart" style="display:none"></div>
@@ -1049,6 +1056,7 @@ sort($marquesSugg);
                     <label><input type="radio" name="justification_valable" value="0" checked> Non valable</label>
                     <label><input type="radio" name="justification_valable" value="1"> Valable</label>
                 </div>
+                <div class="rec-suite" id="sr-suite"></div>
             </div>
 
             <details class="sr-plus">
@@ -1775,26 +1783,6 @@ sort($marquesSugg);
     </div>
     <div style="text-align:center;margin-bottom:10px" id="res-statut"></div>
 
-    {{-- Actions motif --}}
-    <div id="res-motif-actions" style="display:none;padding-top:12px;border-top:1px solid var(--bord)">
-        <div style="font-size:11px;color:#92400e;font-weight:700;margin-bottom:10px;text-align:center;text-transform:uppercase;letter-spacing:.3px">Validation du motif de deficit</div>
-        <div style="display:flex;gap:10px">
-            <form method="POST" id="res-form-valider" style="flex:1">
-                @csrf <input type="hidden" name="_method" value="PATCH">
-                <button class="btn sm" style="width:100%;background:#16a34a;border-color:#16a34a;border-radius:8px;padding:8px 0;font-size:12px">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="2.5" style="vertical-align:-2px;margin-right:3px"><polyline points="20 6 9 17 4 12"/></svg>
-                    Valider motif
-                </button>
-            </form>
-            <form method="POST" id="res-form-invalider" style="flex:1">
-                @csrf <input type="hidden" name="_method" value="PATCH">
-                <button class="btn sm" style="width:100%;background:#dc2626;border-color:#dc2626;border-radius:8px;padding:8px 0;font-size:12px">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="2.5" style="vertical-align:-2px;margin-right:3px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    Invalider
-                </button>
-            </form>
-        </div>
-    </div>
 </div>
 <div style="padding:0 20px 16px;text-align:center">
     <button type="button" class="btn sec sm" onclick="this.closest('dialog').close()" style="border-radius:8px;padding:7px 24px">Fermer</button>
@@ -1934,6 +1922,7 @@ sort($marquesSugg);
 <h3 id="dlg-recette-titre">{!! $icWallet !!} Nouvelle recette</h3>
 <form id="form-recette" method="POST" action="{{ route('parc.recettes.store') }}" onsubmit="return validerFormRecette()">
     @csrf <div id="recette-method"></div>
+    <div class="rec-err" id="r-erreur" role="alert" hidden></div>
     <div class="dlg-section">Versement</div>
     <div class="form-row3">
         <div><label>Date <span class="req">*</span></label><input type="date" name="date" id="r-date" value="{{ $dateJour }}" required max="{{ date('Y-m-d') }}" onchange="onRDateChange()">
@@ -1950,10 +1939,6 @@ sort($marquesSugg);
             </select>
         </div>
     </div>
-    {{-- Indicateur dynamique objectif --}}
-    <div id="r-objectif-info" style="display:none;margin:6px 0 10px;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid #bfdbfe;background:#eff6ff;color:#1e40af">
-        <span id="r-obj-label"></span>
-    </div>
     <div class="form-row3">
         <div><label>Recette (FCFA) <span class="req">*</span></label><input type="number" name="recette" id="r-montant" min="0" required placeholder="Montant versé"></div>
         <div><label>Pointage (FCFA) <span class="req">*</span></label><input type="number" name="pointage" id="r-pointage" min="0" value="0" required></div>
@@ -1964,37 +1949,36 @@ sort($marquesSugg);
         </div>
     </div>
     {{-- Indicateur écart temps réel --}}
-    <div id="r-ecart-info" style="display:none;margin:4px 0 8px;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600"></div>
+    <div id="r-ecart-info" style="display:none;margin:4px 0 10px"></div>
     <div class="form-row">
-        <div><label>Controle par</label>
+        <div><label>Contrôlée par</label>
             <select name="controle_par" id="r-ctrl">
                 <option value="">-- Choisir --</option>
                 @foreach($collaborateurs as $u)<option value="{{ $u->name }}">{{ $u->name }}</option> @endforeach
             </select>
         </div>
     </div>
-    <div id="motif-zone" style="display:none;margin-top:10px;background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:10px 12px">
-        <label id="motif-label" style="color:#92400e;font-weight:700;font-size:11px">JUSTIFICATION OBLIGATOIRE</label>
+    <div id="motif-zone" style="display:none;margin-top:12px;padding-top:10px;border-top:1px dashed var(--bord)">
+        <label id="motif-label">Motif</label>
         <select data-pastilles name="motif_absence" id="r-motif" style="margin-top:4px" {!! $modalite('motif_absence') !!}>
             <option value="">-- Choisir un motif --</option>
             @foreach($motifsAbsence as $ma)<option value="{{ $ma->code }}">{{ $ma->libelle }}</option> @endforeach
         </select>
         <div id="perspective-zone" style="margin-top:6px;display:none">
-            <label style="color:#92400e;font-weight:700;font-size:11px">Perspective / Strategie</label>
-            <textarea name="perspective" id="r-perspective" rows="2" style="margin-top:4px"></textarea>
+            <textarea name="perspective" id="r-perspective" rows="2" placeholder="Comment rattraper ce déficit ? (facultatif)"></textarea>
         </div>
     </div>
-    <div id="validation-zone" style="display:none;margin-top:10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:10px 12px">
-        <label style="color:#991b1b;font-weight:700;font-size:11px">VALIDATION DU GESTIONNAIRE</label>
-        <div style="font-size:11.5px;color:#92400e;margin:4px 0 8px">Deficit detecte -- la justification du chauffeur est-elle valable ?</div>
+    <div id="validation-zone" style="display:none;margin-top:10px">
+        <label>La justification du chauffeur est-elle valable ?</label>
         <div style="display:flex;gap:16px;align-items:center">
-            <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer">
-                <input type="radio" name="justification_valable" value="0" checked> Non valable (recouvrement)
+            <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;white-space:nowrap">
+                <input type="radio" name="justification_valable" value="0" checked> Non valable
             </label>
             <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer">
-                <input type="radio" name="justification_valable" value="1"> Valable (pas de recouvrement)
+                <input type="radio" name="justification_valable" value="1"> Valable
             </label>
         </div>
+        <div class="rec-suite" id="r-suite"></div>
     </div>
     <div><label>Observations</label><textarea name="observations" id="r-obs" rows="2"></textarea></div>
     <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
@@ -3264,26 +3248,104 @@ function supprimerLigneIntervention(ligneId){
 
 /* ── Objectifs par véhicule pour saisie individuelle ── */
 var vehObjectifs={!! json_encode($vehicules->mapWithKeys(function($v) {
-    $cats = ['ouvrable','samedi','dimanche'];
+    $cats = ['ouvrable','ferie','dimanche'];
     $objs = [];
     foreach($cats as $c){ $o = \App\Models\ParametreParc::objectifRecette($v->categorie ?? 'taxi', $c); $objs[$c] = $o > 0 ? $o : ($v->objectif_recette ?? 0); }
     return [$v->id => $objs];
 })) !!};
 
+var JOURS_FERIES=@json(\App\Models\JourFerie::pluck('date')->map(fn($d) => \Carbon\Carbon::parse($d)->format('Y-m-d'))->values());
 function getTypeJour(dateStr){
     var d=new Date(dateStr+'T12:00:00');
     var day=d.getDay();
     if(day===0) return 'dimanche';
-    return 'ouvrable'; // samedi = ouvrable
+    return JOURS_FERIES.indexOf(dateStr)>=0 ? 'ferie' : 'ouvrable'; // samedi = ouvrable
 }
 
-/* ── Saisie individuelle : dynamisme complet ── */
-function getRecetteObjectif(){
-    var vid=document.getElementById('r-vehic').value;
-    var dateVal=document.getElementById('r-date').value||'{{ $dateJour }}';
-    var typeJ=getTypeJour(dateVal);
-    return (vehObjectifs[vid]&&vehObjectifs[vid][typeJ])||0;
+/* ── Recette : un seul comportement pour la saisie (sr) et la modification (r) ──
+   La jauge suit la frappe ; le motif et la justification n'apparaissent qu'une fois le montant posé
+   (courte pause), sinon chaque chiffre tapé d'un montant correct passe pour un déficit. */
+var REC={
+    sr:{form:'form-saisie-recette',montant:'sr-recette',pointage:'sr-pointage',date:'sr-date',vehicule:'sr-vehic',mode:'sr-mode',modeWrap:'sr-mode-wrap',motif:'sr-motif',zone:'sr-motif-zone',label:'sr-motif-label',persp:'sr-perspective-zone',perspTxt:'sr-perspective',valid:'sr-validation-zone',suite:'sr-suite',ecart:'sr-ecart-info',ctrl:'sr-ctrl',obs:'sr-obs',err:'sr-erreur'},
+    r:{form:'form-recette',montant:'r-montant',pointage:'r-pointage',date:'r-date',vehicule:'r-vehic',mode:'r-mode',modeWrap:'r-mode-wrap',motif:'r-motif',zone:'motif-zone',label:'motif-label',persp:'perspective-zone',perspTxt:'r-perspective',valid:'validation-zone',suite:'r-suite',ecart:'r-ecart-info',ctrl:'r-ctrl',obs:'r-obs',err:'r-erreur'}
+};
+var MOTIF_REPOS='jour_repos';
+function recEl(c,k){ return document.getElementById(c[k]); }
+function recF(n){ return Number(n).toLocaleString('fr-FR')+' F'; }
+/* Objectif du véhicule pour la date choisie : même règle que le serveur (ouvrable, férié, dimanche) */
+function recObjectif(c){
+    var o=vehObjectifs[recEl(c,'vehicule').value], d=recEl(c,'date').value||'{{ $dateJour }}';
+    return (o&&o[getTypeJour(d)])||0;
 }
+/* Ce qui manque à l'objectif ; un jour de repos (recette nulle) n'en doit aucun */
+function recDeficit(c){
+    var m=parseInt(recEl(c,'montant').value,10);
+    if(isNaN(m) || (m===0 && recEl(c,'motif').value===MOTIF_REPOS)) return 0;
+    return Math.max(0,recObjectif(c)-m);
+}
+function recJauge(c,pose){
+    var v=recEl(c,'montant').value, m=parseInt(v,10)||0, o=recObjectif(c), z=recEl(c,'ecart');
+    z.style.display=o>0?'block':'none';
+    if(!(o>0)) return;
+    var pct=Math.round(m/o*100), coul=(!pose||v==='')?'var(--accent)':(m>=o?'var(--ok)':(pct>=80?'#f59e0b':'var(--ko)'));
+    z.innerHTML='<div class="sr-jauge"><i style="width:'+Math.min(100,pct)+'%;background:'+coul+'"></i></div><div class="sr-jauge-txt">'
+        +(v===''?'Objectif du jour : '+recF(o):'<strong>'+pct+' %</strong> de l\'objectif · '+(m>o?'+'+recF(m-o):(m===o?'objectif atteint':'manque '+recF(o-m))))+'</div>';
+}
+function recExiger(sel,oui){
+    sel.required=oui;
+    if(!oui && sel.classList.contains('f-ko')){
+        sel.classList.remove('f-ko'); sel.removeAttribute('aria-invalid');
+        var n=sel.nextElementSibling; if(n && n.classList.contains('f-msg')) n.remove();
+    }
+}
+/* Montant posé : couleur de la jauge, mode de remise, motif et justification */
+function recPoser(c){
+    clearTimeout(c.minuteur);
+    recJauge(c,true);
+    var v=recEl(c,'montant').value, m=parseInt(v,10)||0, nulle=v!==''&&m===0, o=recObjectif(c);
+    var aMotiver=nulle||(m>0&&m<o), d=recDeficit(c);
+    recEl(c,'modeWrap').style.display=nulle?'none':'';
+    recExiger(recEl(c,'mode'),!nulle);
+    recEl(c,'zone').style.display=aMotiver?'block':'none';
+    recExiger(recEl(c,'motif'),aMotiver);
+    recEl(c,'label').textContent=(nulle?'Motif de la recette nulle':'Motif du déficit')+' *';
+    if(nulle && recEl(c,'motif').value===MOTIF_REPOS) recEl(c,'ecart').style.display='none'; // repos : pas d'objectif à atteindre
+    recEl(c,'persp').style.display=aMotiver&&!nulle?'block':'none';
+    recEl(c,'valid').style.display=d>0?'':'none';
+    var ok=document.querySelector('#'+c.form+' input[name="justification_valable"]:checked'), s=recEl(c,'suite');
+    s.style.display=aMotiver?'':'none';
+    s.textContent=d>0 ? (ok&&ok.value==='1'?'Rien à recouvrer.':recF(d)+' à recouvrer auprès du chauffeur.') : 'Aucun déficit à recouvrer.';
+}
+function recErreur(c,msg){ var z=recEl(c,'err'); z.textContent=msg||''; z.hidden=!msg; if(msg) z.scrollIntoView({block:'nearest'}); }
+function recValider(c){
+    recErreur(c,'');
+    recPoser(c); // envoi avant la fin de la pause : les champs attendus apparaissent et sont signalés
+    return document.getElementById(c.form).reportValidity();
+}
+function recBrancher(c){
+    var m=recEl(c,'montant'); if(!m) return;
+    m.addEventListener('input',function(){ recJauge(c,false); clearTimeout(c.minuteur); c.minuteur=setTimeout(function(){ recPoser(c); },700); });
+    recEl(c,'motif').addEventListener('change',function(){ recPoser(c); });
+    recEl(c,'date').addEventListener('change',function(){ recPoser(c); });
+    document.querySelectorAll('#'+c.form+' input[name="justification_valable"]').forEach(function(r){ r.addEventListener('change',function(){ recPoser(c); }); });
+    // La molette ne modifie plus un montant sélectionné
+    [m,recEl(c,'pointage')].forEach(function(i){ i.addEventListener('wheel',function(){ if(document.activeElement===i) i.blur(); },{passive:true}); });
+    document.getElementById(c.form).closest('dialog').addEventListener('close',function(){ clearTimeout(c.minuteur); recErreur(c,''); });
+}
+/* Saisie refusée par le serveur : la même fenêtre revient avec ce qui avait été saisi */
+function recRemettre(c,a){
+    if(a.date) recEl(c,'date').value=a.date;
+    recEl(c,'montant').value=a.recette||'';
+    recEl(c,'pointage').value=a.pointage||'0';
+    recEl(c,'mode').value=a.mode_remise||'';
+    recEl(c,'motif').value=a.motif_absence||'';
+    recEl(c,'perspTxt').value=a.perspective||'';
+    recEl(c,'obs').value=a.observations||'';
+    recEl(c,'ctrl').value=a.controle_par||'';
+    document.querySelectorAll('#'+c.form+' input[name="justification_valable"]').forEach(function(r){ r.checked=r.value===String(a.justification_valable||'0'); });
+    recPoser(c);
+}
+recBrancher(REC.sr); recBrancher(REC.r);
 
 function onVehiculeChange(){
     var vid=document.getElementById('r-vehic').value;
@@ -3291,92 +3353,9 @@ function onVehiculeChange(){
     // Auto-sélection si un seul chauffeur
     var sel=document.getElementById('r-chauff');
     if(sel && sel.options.length===2) sel.selectedIndex=1;
-    majObjectifInfo();
-    toggleMotif();
+    recPoser(REC.r);
 }
-
-function majObjectifInfo(){
-    var obj=getRecetteObjectif();
-    var info=document.getElementById('r-objectif-info');
-    var lbl=document.getElementById('r-obj-label');
-    if(obj>0){
-        lbl.textContent='Objectif attendu : '+obj.toLocaleString('fr-FR')+' F';
-        info.style.display='block';
-    } else {
-        info.style.display='none';
-    }
-}
-
-function toggleMotif(){
-    var m=document.getElementById('r-montant');
-    var z=document.getElementById('motif-zone');
-    var pz=document.getElementById('perspective-zone');
-    var vz=document.getElementById('validation-zone');
-    var lbl=document.getElementById('motif-label');
-    var modeWrap=document.getElementById('r-mode-wrap');
-    var ecartInfo=document.getElementById('r-ecart-info');
-    var montant=parseInt(m.value||'')||0;
-    var objectif=getRecetteObjectif();
-
-    // Mode remise : masquer si recette=0
-    if(m.value!=='' && montant===0){
-        modeWrap.style.display='none';
-        document.getElementById('r-mode').value='';
-    } else {
-        modeWrap.style.display='';
-    }
-
-    // Indicateur écart temps réel
-    if(m.value!=='' && objectif>0){
-        var ecart=montant-objectif;
-        if(ecart>=0){
-            ecartInfo.style.display='block';
-            ecartInfo.style.background='#f0fdf4';ecartInfo.style.border='1px solid #86efac';ecartInfo.style.color='#166534';
-            ecartInfo.textContent='Objectif atteint'+(ecart>0?' (+'+ecart.toLocaleString('fr-FR')+' F)':'');
-        } else {
-            ecartInfo.style.display='block';
-            ecartInfo.style.background='#fef2f2';ecartInfo.style.border='1px solid #fca5a5';ecartInfo.style.color='#991b1b';
-            ecartInfo.textContent='Deficit : '+Math.abs(ecart).toLocaleString('fr-FR')+' F sous l\'objectif';
-        }
-    } else {
-        ecartInfo.style.display='none';
-    }
-
-    // Zone motif + validation
-    if(montant===0 && m.value!==''){
-        z.style.display='block';
-        lbl.textContent='Motif de la recette nulle';
-        if(pz) pz.style.display='none';
-        if(vz) vz.style.display='none';
-    } else if(montant>0 && objectif>0 && montant<objectif){
-        z.style.display='block';
-        lbl.textContent='Motif du déficit';
-        if(pz) pz.style.display='block';
-        if(vz) vz.style.display='block';
-    } else {
-        z.style.display='none';
-        if(vz) vz.style.display='none';
-    }
-
-    majObjectifInfo();
-}
-document.getElementById('r-montant').addEventListener('input',toggleMotif);
-document.getElementById('r-date').addEventListener('change',function(){ majObjectifInfo(); toggleMotif(); });
-
-function validerFormRecette(){
-    var montant=parseInt(document.getElementById('r-montant').value||'')||0;
-    var mode=document.getElementById('r-mode').value;
-    var motif=document.getElementById('r-motif').value;
-    var ptgEl=document.getElementById('r-pointage');
-    var ptg=ptgEl?ptgEl.value:'';
-    var objectif=getRecetteObjectif();
-
-    if(ptg===''){alert('Le pointage (FCFA) est obligatoire.');return false;}
-    if(montant>0 && !mode){alert('Mode de remise obligatoire.');return false;}
-    if(montant===0 && !motif){alert('Motif obligatoire lorsque la recette est nulle.');return false;}
-    if(montant>0 && objectif>0 && montant<objectif && !motif){alert('Motif obligatoire : objectif non atteint ('+objectif.toLocaleString('fr-FR')+' F).');return false;}
-    return true;
-}
+function validerFormRecette(){ return recValider(REC.r); }
 
 // Grille chauffeurs : toggle expand
 function toggleRecette(idx){
@@ -3561,14 +3540,13 @@ function editRecette(id){
     var verrouille=!!d.valide_par && !estAdmin;
     document.getElementById('dlg-recette-titre').innerHTML='{!! $icWallet !!} '+(d.valide_par && !estAdmin?'Consulter la recette':'Modifier la recette');
     document.getElementById('form-recette').action='{{ url("parc/recettes") }}/'+id;
-    document.getElementById('recette-method').innerHTML='<input type="hidden" name="_method" value="PUT">';
+    document.getElementById('recette-method').innerHTML='<input type="hidden" name="_method" value="PUT"><input type="hidden" name="edit_recette_id" value="'+id+'">';
     document.getElementById('r-date').value=d.date;
     document.getElementById('r-vehic').value=d.vehicule_id;
     majChauffeurs(d.vehicule_id,'r-chauff',d.chauffeur||'');
     document.getElementById('r-montant').value=d.recette;
     document.getElementById('r-pointage').value=d.pointage||0;
     document.getElementById('r-mode').value=d.mode_remise||'';
-    document.getElementById('r-mode-wrap').style.display=(d.recette>0)?'':'none';
     document.getElementById('r-ctrl').value=d.controle_par||'';
     document.getElementById('r-obs').value=d.observations||'';
     // Motif : s'assurer que la valeur stockee est selectionnable
@@ -3585,11 +3563,8 @@ function editRecette(id){
     motifSel.value=motifVal;
     if(document.getElementById('r-perspective'))document.getElementById('r-perspective').value=d.perspective||'';
     // Validation gestionnaire
-    if(d.justification_valable!==null && d.justification_valable!==undefined){
-        var radios=document.querySelectorAll('input[name="justification_valable"]');
-        radios.forEach(function(r){r.checked=(r.value===String(d.justification_valable?1:0))});
-    }
-    toggleMotif();
+    document.querySelectorAll('#form-recette input[name="justification_valable"]').forEach(function(r){r.checked=(r.value===(d.justification_valable?'1':'0'))});
+    recPoser(REC.r);
     // Verrouiller si deja valide
     var champs=document.querySelectorAll('#form-recette input:not([type="hidden"]),#form-recette select,#form-recette textarea');
     champs.forEach(function(el){el.disabled=verrouille});
@@ -3647,32 +3622,22 @@ function resetRecetteForm(){
     champs.forEach(function(el){el.disabled=false});
     var btnSubmit=document.getElementById('r-btn-submit');
     if(btnSubmit) btnSubmit.style.display='';
-    document.getElementById('motif-zone').style.display='none';
-    var vz=document.getElementById('validation-zone');
-    if(vz) vz.style.display='none';
-    document.getElementById('r-objectif-info').style.display='none';
-    document.getElementById('r-ecart-info').style.display='none';
-    document.getElementById('r-mode-wrap').style.display='';
     // Init vehicule -> chauffeur + objectif
     onVehiculeChange();
 }
-// Réouvrir le dialog automatiquement après erreur serveur
-@if(request()->get('open_dlg')==='recette' && $errors->any())
-document.addEventListener('DOMContentLoaded',function(){
-    var editId={{ (int) request()->get('edit_recette_id', 0) }};
-    if(editId && recettesData[editId]){
-        editRecette(editId);
-    } else {
-        resetRecetteForm();
-        document.getElementById('dlg-recette').showModal();
-    }
-    // Afficher l'erreur de validation
-    var errMsg=@json($errors->first());
-    if(errMsg){
-        setTimeout(function(){alert(errMsg);},300);
-    }
+// Après un refus du serveur : rouvrir la fenêtre d'origine, saisie conservée
+@php $recRefusee = $errors->any() && session()->hasOldInput('pointage') && session()->hasOldInput('recette'); @endphp
+var recAncien=@json($recRefusee ? collect(session()->getOldInput())->except(['_token', '_method']) : null);
+if(recAncien) document.addEventListener('DOMContentLoaded',function(){
+    var a=recAncien, sel=document.getElementById('sr-chauff'), c=REC.r;
+    var connu=sel && [].some.call(sel.options,function(o){ return o.value && o.value===a.chauffeur; });
+    if(a.saisie==='sr' && connu){ c=REC.sr; srChoisir(a.chauffeur); }
+    else if(a.edit_recette_id && recettesData[a.edit_recette_id]){ editRecette(a.edit_recette_id); }
+    else { resetRecetteForm(); document.getElementById('dlg-recette').showModal(); }
+    if(c===REC.r && a.vehicule_id){ document.getElementById('r-vehic').value=a.vehicule_id; majChauffeurs(a.vehicule_id,'r-chauff',a.chauffeur||''); }
+    recRemettre(c,a);
+    recErreur(c,@json($errors->first()));
 });
-@endif
 
 /* ── Nouveau formulaire saisie recette (remplace la grille) ── */
 function onSrDateChange(){
@@ -3687,6 +3652,7 @@ function onSrDateChange(){
         dateInput.style.borderColor='';
         dateInput.style.background='';
     }
+    srEntete();
 }
 /* Choix d'un chauffeur (carte ou liste) : le formulaire s'ouvre sur lui, la recette prend le focus */
 function srChoisir(nom){
@@ -3708,94 +3674,33 @@ function onSrChauffeurChange(){
     var opt=sel.options[sel.selectedIndex];
     var vid=opt?opt.getAttribute('data-vid'):'';
     var vimmat=opt?opt.getAttribute('data-vimmat'):'';
-    var objectif=parseFloat(opt?opt.getAttribute('data-objectif'):'0')||0;
-    var repos=opt?opt.getAttribute('data-repos')==='1':false;
     document.getElementById('sr-vehic').value=vid;
     document.getElementById('sr-vehic-label').value=vimmat||'';
-    var objInfo=document.getElementById('sr-objectif-info');
-    var objLabel=document.getElementById('sr-obj-label');
-    if(sel.value){
-        document.getElementById('sr-nom').textContent=sel.value;
-        objLabel.textContent=(vimmat?vimmat+' · ':'')+(repos?'jour de repos':(objectif>0?'objectif '+objectif.toLocaleString('fr-FR')+' F':'sans objectif'));
-        objInfo.style.display='flex';
-    } else {
-        objInfo.style.display='none';
-    }
+    srEntete();
     // Reset recette + ecart
     document.getElementById('sr-recette').value='';
     document.getElementById('sr-pointage').value='0';
     document.getElementById('sr-mode').value='';
     document.getElementById('sr-obs').value='';
-    var mo=document.getElementById('sr-motif'); if(mo) mo.value='';
-    srToggleMotif();
+    document.getElementById('sr-motif').value='';
+    document.getElementById('sr-perspective').value='';
+    document.querySelectorAll('#form-saisie-recette input[name="justification_valable"]').forEach(function(r){ r.checked=r.value==='0'; });
+    recErreur(REC.sr, sel.value && !vid ? 'Aucun véhicule affecté à ce chauffeur : affectez-le depuis l\'onglet Chauffeurs.' : '');
+    recPoser(REC.sr);
 }
-
-function srGetObjectif(){
-    var sel=document.getElementById('sr-chauff');
-    var opt=sel.options[sel.selectedIndex];
-    return parseFloat(opt?opt.getAttribute('data-objectif'):'0')||0;
+/* En-tête : chauffeur, véhicule et objectif de la date choisie */
+function srEntete(){
+    var sel=document.getElementById('sr-chauff'), opt=sel.options[sel.selectedIndex];
+    var objectif=recObjectif(REC.sr), immat=document.getElementById('sr-vehic-label').value;
+    var repos=opt && opt.getAttribute('data-repos')==='1' && document.getElementById('sr-date').value==='{{ $dateJour }}';
+    document.getElementById('sr-objectif-info').style.display=sel.value?'flex':'none';
+    document.getElementById('sr-nom').textContent=sel.value;
+    document.getElementById('sr-obj-label').textContent=(immat?immat+' · ':'')+(repos?'jour de repos prévu':(objectif>0?'objectif '+recF(objectif):'sans objectif'));
 }
-
-function srToggleMotif(){
-    var m=document.getElementById('sr-recette');
-    var z=document.getElementById('sr-motif-zone');
-    var pz=document.getElementById('sr-perspective-zone');
-    var vz=document.getElementById('sr-validation-zone');
-    var lbl=document.getElementById('sr-motif-label');
-    var modeWrap=document.getElementById('sr-mode-wrap');
-    var ecartInfo=document.getElementById('sr-ecart-info');
-    var montant=parseInt(m.value||'')||0;
-    var objectif=srGetObjectif();
-
-    if(m.value!=='' && montant===0){
-        modeWrap.style.display='none';
-        document.getElementById('sr-mode').value='';
-    } else {
-        modeWrap.style.display='';
-    }
-
-    if(m.value!=='' && objectif>0){
-        // Jauge d'atteinte de l'objectif, mise à jour pendant la frappe
-        var ecart=montant-objectif, pct=Math.round(montant/objectif*100), coul=pct>=100?'var(--ok)':(pct>=80?'#f59e0b':'var(--ko)');
-        ecartInfo.style.display='block';
-        ecartInfo.style.background='var(--fond)';ecartInfo.style.border='none';ecartInfo.style.color='#334155';
-        ecartInfo.innerHTML='<div class="sr-jauge"><i style="width:'+Math.min(100,pct)+'%;background:'+coul+'"></i></div>'
-            +'<div class="sr-jauge-txt"><strong style="color:'+coul+'">'+pct+' %</strong> de l\'objectif · '
-            +(ecart>=0?'objectif atteint'+(ecart>0?' (+'+ecart.toLocaleString('fr-FR')+' F)':''):'déficit de '+Math.abs(ecart).toLocaleString('fr-FR')+' F')+'</div>';
-    } else {
-        ecartInfo.style.display='none';
-    }
-
-    if(montant===0 && m.value!==''){
-        z.style.display='block';
-        lbl.textContent='Motif de la recette nulle';
-        if(pz) pz.style.display='none';
-        if(vz) vz.style.display='none';
-    } else if(montant>0 && objectif>0 && montant<objectif){
-        z.style.display='block';
-        lbl.textContent='Motif du déficit';
-        if(pz) pz.style.display='block';
-        if(vz) vz.style.display='block';
-    } else {
-        z.style.display='none';
-        if(vz) vz.style.display='none';
-    }
-}
-var srRec=document.getElementById('sr-recette');
-if(srRec) srRec.addEventListener('input',srToggleMotif);
 
 function validerFormSaisie(){
-    var chauff=document.getElementById('sr-chauff');
-    if(!chauff||!chauff.value){alert('Selectionnez un chauffeur.');return false;}
-    var montant=parseInt(document.getElementById('sr-recette').value||'')||0;
-    var mode=document.getElementById('sr-mode').value;
-    var motif=document.getElementById('sr-motif').value;
-    var ptg=document.getElementById('sr-pointage');
-    var objectif=srGetObjectif();
-    if(!ptg||ptg.value===''){alert('Le pointage (FCFA) est obligatoire.');return false;}
-    if(montant>0 && !mode){alert('Mode de remise obligatoire.');return false;}
-    if(montant===0 && !motif){alert('Motif obligatoire lorsque la recette est nulle.');return false;}
-    if(montant>0 && objectif>0 && montant<objectif && !motif){alert('Motif obligatoire : objectif non atteint ('+objectif.toLocaleString('fr-FR')+' F).');return false;}
+    if(!document.getElementById('sr-vehic').value){ recErreur(REC.sr,'Aucun véhicule affecté à ce chauffeur : affectez-le depuis l\'onglet Chauffeurs.'); return false; }
+    if(!recValider(REC.sr)) return false;
     // Après l'enregistrement, la saisie s'ouvre sur le chauffeur suivant
     try{ sessionStorage.setItem('sr-suivant','1'); }catch(e){}
     return true;
@@ -3804,7 +3709,7 @@ function validerFormSaisie(){
    (après fermeture du récapitulatif s'il s'affiche) */
 document.addEventListener('DOMContentLoaded',function(){
     var suivant=false; try{ suivant=sessionStorage.getItem('sr-suivant')==='1'; sessionStorage.removeItem('sr-suivant'); }catch(e){}
-    var premiere=document.querySelector('.sr-carte'); if(!suivant || !premiere) return;
+    var premiere=document.querySelector('.sr-carte'); if(!suivant || !premiere || recAncien) return;
     var dlg=document.getElementById('dlg-resume-recette');
     var ouvrir=function(){ srChoisir(premiere.dataset.nom); };
     // Le récapitulatif s'ouvre juste après : on attend qu'il soit refermé
@@ -3826,18 +3731,10 @@ document.addEventListener('DOMContentLoaded',function(){
     resEcart.textContent=(ecart>=0?'+':'')+ecart.toLocaleString('fr-FR')+' F';
     resEcart.style.color=ecart>=0?'var(--ok)':'var(--ko)';
     var resStatut=document.getElementById('res-statut');
-    if(ecart>=0){
-        resStatut.innerHTML='<span class="pill p-ok">Objectif atteint</span>';
-    } else {
-        resStatut.innerHTML='<span class="pill p-ko" style="font-size:11px">Deficit - motif requis</span>';
-    }
-    // Afficher boutons valider/invalider si deficit
-    var actions=document.getElementById('res-motif-actions');
-    if(parseInt(d.deficit)>0){
-        actions.style.display='block';
-        document.getElementById('res-form-valider').action='{{ url("parc/recettes") }}/'+d.recette_id+'/valider-motif';
-        document.getElementById('res-form-invalider').action='{{ url("parc/recettes") }}/'+d.recette_id+'/invalider-motif';
-    }
+    // La décision (justifié ou à recouvrer) est prise dans le formulaire : ici, son résultat
+    var pastille=document.createElement('span');
+    pastille.className='pill '+(d.ton||'p-ok'); pastille.textContent=d.statut;
+    resStatut.replaceChildren(pastille);
     document.getElementById('dlg-resume-recette').showModal();
 });
 @endif

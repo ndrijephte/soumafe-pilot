@@ -692,6 +692,8 @@ class ParcController extends Controller
             $categorie = $v->categorie ?? 'taxi';
             $objectifParam = ParametreParc::objectifRecette($categorie, $data['type_jour']);
             $data['objectif'] = $objectifParam > 0 ? $objectifParam : ($v->objectif_recette ?? 0);
+            // Jour de repos : aucun objectif, donc aucun déficit à recouvrer
+            if ($montant == 0 && $data['motif_absence'] === 'jour_repos') $data['objectif'] = 0;
             $data['ecart'] = $data['recette'] - $data['objectif'];
 
             // Recette < objectif et > 0 → motif et perspective obligatoires
@@ -703,12 +705,14 @@ class ParcController extends Controller
             // Recette >= objectif → vider le motif (pas besoin de justification)
             if ($montant > 0 && $montant >= $data['objectif']) {
                 $data['motif_absence'] = null;
+                $data['perspective'] = null;
             }
 
             // Validation gestionnaire : justification_valable
             $justifValable = filter_var($data['justification_valable'] ?? true, FILTER_VALIDATE_BOOLEAN);
             $deficit = $montant < $data['objectif'] ? ($data['objectif'] - $montant) : 0;
             $data['justification_valable'] = ($deficit > 0) ? $justifValable : null;
+            $data['statut_motif'] = ($deficit > 0) ? ($justifValable ? 'valide' : 'invalide') : null;
             $data['valide_par'] = $r->user()->name;
             $data['valide_le'] = now();
 
@@ -733,29 +737,7 @@ class ParcController extends Controller
                 ]);
             }
 
-            // Création recouvrement si déficit ET justification non valable (anti-doublon)
-            if ($deficit > 0 && !$justifValable && Schema::hasTable('recouvrements') && !empty($data['chauffeur'])) {
-                $dejaRecouvr = Recouvrement::where('chauffeur_nom', $data['chauffeur'])
-                    ->where('vehicule_id', $data['vehicule_id'])
-                    ->whereDate('date_recette', $data['date'])
-                    ->first();
-                if (!$dejaRecouvr) {
-                    Recouvrement::create([
-                        'chauffeur_nom' => $data['chauffeur'],
-                        'vehicule_id' => $data['vehicule_id'],
-                        'date_recette' => $data['date'],
-                        'objectif' => $data['objectif'],
-                        'recette_realisee' => $data['recette'],
-                        'deficit' => $deficit,
-                        'montant_recouvre' => 0,
-                        'solde' => $deficit,
-                        'justification_valable' => false,
-                        'statut' => 'actif',
-                        'cree_par' => $r->user()->name,
-                    ]);
-                    AuditLog::log('creation', 'recouvrement', $data['chauffeur'], "Déficit " . AuditLog::f($deficit) . " — justification refusée (saisie individuelle)");
-                }
-            }
+            $recouvrement = $this->synchroniserRecouvrement($rec, 'saisie individuelle');
 
             // Flash résumé pour dialog post-soumission
             $resumeRecette = [
@@ -769,7 +751,13 @@ class ParcController extends Controller
                 'mode_remise' => $data['mode_remise'] ?? '',
                 'deficit' => $deficit,
                 'recette_id' => $rec->id,
-                'statut' => $montant >= $data['objectif'] ? 'Objectif atteint' : 'En attente de validation',
+                'statut' => match (true) {
+                    $deficit > 0 && $recouvrement !== null => AuditLog::f($recouvrement->solde) . ' à recouvrer',
+                    $deficit > 0 => 'Déficit justifié : rien à recouvrer',
+                    $montant == 0 => TypeParc::libelleMotif($data['motif_absence']),
+                    default => 'Objectif atteint',
+                },
+                'ton' => $deficit > 0 ? ($recouvrement ? 'p-ko' : 'p-warn') : ($montant == 0 ? 'p-cours' : 'p-ok'),
             ];
 
             return redirect()->route('parc.index', ['tab' => 'recettes', 'date_recette' => $data['date']])
@@ -777,8 +765,60 @@ class ParcController extends Controller
                 ->with('resume_recette', $resumeRecette);
         } catch (\Exception $e) {
             return redirect()->route('parc.index', ['tab' => 'recettes', 'date_recette' => $r->input('date')])
-                ->withErrors(['Erreur : ' . $e->getMessage()]);
+                ->withInput()->withErrors(['Erreur : ' . $e->getMessage()]);
         }
+    }
+
+    /**
+     * Recouvrement d'une recette : un seul, rattaché à elle, créé, ajusté ou retiré selon le déficit et la décision
+     * prise sur la justification. Un recouvrement déjà encaissé n'est jamais retiré ; un recouvrement levé n'est pas recréé.
+     */
+    private function synchroniserRecouvrement(RecetteVehicule $recette, string $origine): ?Recouvrement
+    {
+        if (!Schema::hasTable('recouvrements')) return null;
+        $recette->refresh();
+        $deficit = max(0, (int) $recette->objectif - (int) $recette->recette);
+        $du = $deficit > 0 && $recette->justification_valable === false && $recette->chauffeur;
+
+        $rc = Recouvrement::whereNull('penalite_id')
+            ->where(fn($q) => $q->where('recette_vehicule_id', $recette->id)
+                // anciens recouvrements, créés sans lien avec leur recette
+                ->orWhere(fn($s) => $s->whereNull('recette_vehicule_id')->where('type_recouvrement', 'recette')
+                    ->where('vehicule_id', $recette->vehicule_id)->where('chauffeur_nom', $recette->chauffeur)
+                    ->whereDate('date_recette', $recette->date)))
+            ->orderByRaw("CASE WHEN statut IN ('annule','leve') THEN 1 ELSE 0 END")
+            ->orderByDesc('montant_recouvre')->orderBy('id')->first();
+        if ($rc && in_array($rc->statut, ['annule', 'leve'], true)) return null;
+
+        if (!$du) {
+            if ($rc && $rc->montant_recouvre == 0) {
+                AuditLog::log('suppression', 'recouvrement', $this->cibleRecouvrement($rc), 'Retiré : plus de déficit à recouvrer (' . $origine . ')');
+                $rc->delete();
+            }
+            return null;
+        }
+
+        $chauffeurId = Schema::hasTable('chauffeurs')
+            ? Chauffeur::whereRaw("CONCAT(prenom,' ',nom) = ?", [$recette->chauffeur])
+                ->orWhereRaw("CONCAT(nom,' ',prenom) = ?", [$recette->chauffeur])->value('id')
+            : null;
+        $valeurs = [
+            'recette_vehicule_id' => $recette->id, 'chauffeur_id' => $chauffeurId, 'chauffeur_nom' => $recette->chauffeur,
+            'vehicule_id' => $recette->vehicule_id, 'date_recette' => $recette->date,
+            'montant_verse' => (int) $recette->recette, 'objectif' => (int) $recette->objectif, 'deficit' => $deficit,
+            'motif' => $recette->motif_absence, 'justification_valable' => false,
+        ];
+        if (!$rc) {
+            $rc = Recouvrement::create($valeurs + ['montant_recouvre' => 0, 'solde' => $deficit, 'statut' => 'actif', 'cree_par' => auth()->user()->name]);
+            AuditLog::log('creation', 'recouvrement', $recette->chauffeur, 'Déficit ' . AuditLog::f($deficit) . ' — justification refusée (' . $origine . ')');
+            return $rc;
+        }
+        $avant = (int) $rc->deficit;
+        $rc->fill($valeurs + ['statut' => 'actif'])->recalculerSolde();
+        if ($avant !== $deficit) {
+            AuditLog::log('modification', 'recouvrement', $this->cibleRecouvrement($rc), 'Déficit : ' . AuditLog::f($avant) . ' → ' . AuditLog::f($deficit) . ' (' . $origine . ')');
+        }
+        return $rc;
     }
 
     public function updateRecette(Request $r, RecetteVehicule $recette)
@@ -836,6 +876,8 @@ class ParcController extends Controller
             $categorie = $v->categorie ?? 'taxi';
             $objectifParam = ParametreParc::objectifRecette($categorie, $data['type_jour']);
             $data['objectif'] = $objectifParam > 0 ? $objectifParam : ($v->objectif_recette ?? 0);
+            // Jour de repos : aucun objectif, donc aucun déficit à recouvrer
+            if ($montant == 0 && $data['motif_absence'] === 'jour_repos') $data['objectif'] = 0;
             $data['ecart'] = $data['recette'] - $data['objectif'];
 
             if ($montant > 0 && $montant < $data['objectif'] && empty($data['motif_absence'])) {
@@ -846,12 +888,14 @@ class ParcController extends Controller
             // Recette >= objectif → vider le motif (pas besoin de justification)
             if ($montant > 0 && $montant >= $data['objectif']) {
                 $data['motif_absence'] = null;
+                $data['perspective'] = null;
             }
 
             // Validation gestionnaire
             $justifValable = filter_var($data['justification_valable'] ?? true, FILTER_VALIDATE_BOOLEAN);
             $deficit = $data['recette'] < $data['objectif'] ? ($data['objectif'] - $data['recette']) : 0;
             $data['justification_valable'] = ($deficit > 0) ? $justifValable : null;
+            $data['statut_motif'] = ($deficit > 0) ? ($justifValable ? 'valide' : 'invalide') : null;
             $data['valide_par'] = $r->user()->name;
             $data['valide_le'] = now();
 
@@ -881,29 +925,7 @@ class ParcController extends Controller
                 }
             }
 
-            // Création recouvrement si déficit ET justification non valable
-            if ($deficit > 0 && !$justifValable && Schema::hasTable('recouvrements') && !empty($data['chauffeur'])) {
-                $dejaRecouvr = Recouvrement::where('chauffeur_nom', $data['chauffeur'])
-                    ->where('vehicule_id', $data['vehicule_id'])
-                    ->whereDate('date_recette', $data['date'])
-                    ->first();
-                if (!$dejaRecouvr) {
-                    Recouvrement::create([
-                        'chauffeur_nom' => $data['chauffeur'],
-                        'vehicule_id' => $data['vehicule_id'],
-                        'date_recette' => $data['date'],
-                        'objectif' => $data['objectif'],
-                        'recette_realisee' => $data['recette'],
-                        'deficit' => $deficit,
-                        'montant_recouvre' => 0,
-                        'solde' => $deficit,
-                        'justification_valable' => false,
-                        'statut' => 'actif',
-                        'cree_par' => $r->user()->name,
-                    ]);
-                    AuditLog::log('creation', 'recouvrement', $data['chauffeur'], "Déficit " . AuditLog::f($deficit) . " — justification refusée (modification de la recette)");
-                }
-            }
+            $this->synchroniserRecouvrement($recette, 'modification de la recette');
 
             return redirect()->route('parc.index', ['tab' => 'recettes', 'date_recette' => $data['date']])->with('succes', 'Recette mise à jour.');
         } catch (\Exception $e) {
@@ -1140,7 +1162,8 @@ class ParcController extends Controller
                 'mode_remise' => $recetteObj->mode_remise ?? '',
                 'deficit' => max(0, ($recetteObj->objectif ?? 0) - ($recetteObj->recette ?? 0)),
                 'recette_id' => $recetteObj->id,
-                'statut' => ($recetteObj->recette ?? 0) >= ($recetteObj->objectif ?? 0) ? 'Objectif atteint' : 'En attente de validation',
+                'statut' => ($recetteObj->recette ?? 0) >= ($recetteObj->objectif ?? 0) ? 'Objectif atteint' : 'Déficit',
+                'ton' => ($recetteObj->recette ?? 0) >= ($recetteObj->objectif ?? 0) ? 'p-ok' : 'p-ko',
             ];
             session()->flash('resume_recette', $resumeRecette);
         }
@@ -2568,14 +2591,7 @@ class ParcController extends Controller
             'justification_valable' => true,
         ]);
 
-        // Si un recouvrement actif existe pour cette recette et aucun versement, le supprimer
-        if (Schema::hasTable('recouvrements')) {
-            $rec = Recouvrement::where('recette_vehicule_id', $recette->id)->where('statut', 'actif')->first();
-            if ($rec && $rec->montant_recouvre == 0) {
-                $rec->delete();
-                AuditLog::log('suppression', 'recouvrement', $this->cibleRecouvrement($rec), 'Retiré : le motif de la recette a été accepté (déficit ' . AuditLog::f($rec->deficit) . ')');
-            }
-        }
+        $this->synchroniserRecouvrement($recette, 'motif accepté');
 
         AuditLog::log('validation', 'motif_recette', $this->cibleRecette($recette),
             'Motif « ' . TypeParc::libelleMotif($recette->motif_absence) . ' » accepté : pas de recouvrement (déficit ' . AuditLog::f(max(0, ($recette->objectif ?? 0) - ($recette->recette ?? 0))) . ')');
@@ -2590,38 +2606,7 @@ class ParcController extends Controller
             'justification_valable' => false,
         ]);
 
-        // Créer le recouvrement si pas déjà existant
-        if (Schema::hasTable('recouvrements') && $recette->chauffeur) {
-            $deficit = max(0, ($recette->objectif ?? 0) - ($recette->recette ?? 0));
-            if ($deficit > 0) {
-                $existe = Recouvrement::where('recette_vehicule_id', $recette->id)->where('statut', 'actif')->exists();
-                if (!$existe) {
-                    $chauffeurId = null;
-                    if (Schema::hasTable('chauffeurs')) {
-                        $ch = Chauffeur::whereRaw("CONCAT(prenom,' ',nom) = ?", [$recette->chauffeur])
-                            ->orWhereRaw("CONCAT(nom,' ',prenom) = ?", [$recette->chauffeur])->first();
-                        $chauffeurId = $ch?->id;
-                    }
-                    Recouvrement::create([
-                        'recette_vehicule_id' => $recette->id,
-                        'chauffeur_id' => $chauffeurId,
-                        'chauffeur_nom' => $recette->chauffeur,
-                        'vehicule_id' => $recette->vehicule_id,
-                        'date_recette' => $recette->date,
-                        'montant_verse' => $recette->recette ?? 0,
-                        'objectif' => $recette->objectif ?? 0,
-                        'deficit' => $deficit,
-                        'montant_recouvre' => 0,
-                        'solde' => $deficit,
-                        'statut' => 'actif',
-                        'justification_valable' => false,
-                        'motif' => $recette->motif_absence,
-                        'cree_par' => auth()->user()->name,
-                    ]);
-                    AuditLog::log('creation', 'recouvrement', $recette->chauffeur, "Déficit " . AuditLog::f($deficit) . " — motif refusé");
-                }
-            }
-        }
+        $this->synchroniserRecouvrement($recette, 'motif refusé');
 
         AuditLog::log('invalidation', 'motif_recette', $this->cibleRecette($recette),
             'Motif « ' . TypeParc::libelleMotif($recette->motif_absence) . ' » refusé : déficit ' . AuditLog::f(max(0, ($recette->objectif ?? 0) - ($recette->recette ?? 0))) . ' mis en recouvrement');

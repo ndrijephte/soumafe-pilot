@@ -9,14 +9,29 @@
 .ev-retour{font-size:12.5px;color:var(--accent);text-decoration:none;font-weight:600}
 .ev-retour:hover{text-decoration:underline}
 .ev-note{font-size:12.5px;color:#475569;margin:0 0 12px;line-height:1.5}
-.ev-chiffres{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12.5px;color:#334155;margin:2px 0 14px}
-.ev-chiffres b{color:var(--bleu);font-weight:600}
-.ev-chiffres .gris{color:var(--gris)}
-/* Impact publié : tableau avant / après */
-.ev-impact{width:auto;min-width:420px}
-.ev-impact td.n,.ev-impact th.n{text-align:right}
-.ev-impact .hausse{color:var(--ok);font-weight:600}
-.ev-impact .baisse{color:var(--ko);font-weight:600}
+/* Résumé : jauges sobres (aujourd'hui), repère de la valeur avant application */
+.ev-resume .ev-titre{align-items:flex-start}
+.ev-eval{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#475569;justify-content:flex-end;padding-top:3px}
+.ev-eval span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.ev-eval i{width:8px;height:8px;border-radius:50%}
+.ev-eval b{color:#1e293b;font-weight:600}
+.jg-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 40px;padding:6px 0 12px}
+.jg-paire{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+@media(max-width:1100px){.jg-grille{grid-template-columns:1fr}}
+@media(max-width:640px){.jg-paire{grid-template-columns:1fr}}
+.jg-groupe{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--gris);margin:6px 0 10px}
+.jg-tete{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.jg-lib{font-size:12.5px;color:#334155}
+.jg-val{font-size:12px;color:var(--gris);white-space:nowrap}
+.jg-val b{font-size:17px;color:var(--bleu);font-weight:600;margin-right:4px}
+.jg-barre{position:relative;height:6px;border-radius:3px;background:#e8eef5}
+.jg-barre span{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent)}
+.jg-barre i{position:absolute;top:-3px;width:2px;height:12px;border-radius:1px;background:#475569;transform:translateX(-1px)}
+.jg-evol{font-size:11.5px;color:var(--gris);margin-top:6px}
+.jg-evol .hausse{color:var(--ok);font-weight:600}
+.jg-evol .baisse{color:var(--ko);font-weight:600}
+.ev-pub{font-size:12px;color:#334155;display:inline-flex;align-items:center;gap:6px}
+.ev-pub:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
 /* Tableau des activités */
 .ev-panneau{margin-bottom:14px}
 .ev-module td{padding-top:14px !important;border-bottom:1px solid var(--bord) !important;background:none !important}
@@ -41,14 +56,27 @@
 .vd i{width:7px;height:7px;border-radius:50%;flex:none}
 .vd label:has(input:checked){font-weight:600}
 .vd label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
-.ev-com{width:100%;min-width:180px;padding:6px 9px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;font-family:inherit}
-.ev-com:focus,.ev-txt:focus,.ev-dem input:focus,.ev-dem select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,116,181,.12)}
+.ev-com{min-width:260px}
+.ev-com .rd-zone{min-height:34px;padding:6px 9px}
+.ev-dem input:focus,.ev-dem select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,116,181,.12)}
 /* Analyse et demandes */
 .ev-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:6px 0 10px}
 @media(max-width:900px){.ev-grille{grid-template-columns:1fr}}
 .ev-grille label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:5px}
 .ev-grille label span{font-weight:400;color:var(--gris);margin-left:4px}
-.ev-txt{width:100%;min-height:82px;padding:8px 10px;border:1px solid var(--bord);border-radius:9px;font-size:12.5px;font-family:inherit;resize:vertical;line-height:1.45}
+/* Observations de l'équipe (journal des tâches) */
+.ev-obs{margin-top:8px;font-size:12px}
+.ev-obs summary{cursor:pointer;color:var(--accent);font-weight:600;list-style:none;display:inline-flex;align-items:center;gap:6px}
+.ev-obs summary::-webkit-details-marker{display:none}
+.ev-obs summary:before{content:"›";display:inline-block;transition:transform .15s}
+.ev-obs[open] summary:before{transform:rotate(90deg)}
+.ev-obs .corps{margin-top:8px;padding:10px 12px;background:#f8fafc;border:1px solid #eef2f7;border-radius:9px}
+.ev-obs .tache{margin:0 0 8px}
+.ev-obs .tache:last-of-type{margin-bottom:0}
+.ev-obs .tache>b{display:block;font-weight:600;color:#1e293b;margin-bottom:2px}
+.ev-obs .tache ul{margin:0;padding-left:16px;color:#475569;line-height:1.5}
+.ev-obs .reprendre{margin-top:8px;background:none;border:1px solid var(--bord);border-radius:7px;padding:4px 10px;font-size:11.5px;font-weight:600;color:var(--accent);cursor:pointer;font-family:inherit}
+.ev-obs .reprendre:hover{background:#e6f0fa}
 .ev-titre{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 4px}
 .ev-titre h3{font-size:14px;color:var(--bleu);margin:0}
 .ev-titre p{font-size:12px;color:var(--gris);margin:2px 0 0}
@@ -89,42 +117,49 @@ $m = $mesures;
 
 <p class="ev-note">
     Posez un verdict par user story, cochez les tâches réellement livrées et rédigez l'analyse.
-    @if($pilote) La <b>publication</b> applique l'évaluation au sprint et au Product Backlog, valide le rapport et génère le Word ;
-    la mise en forme reste facultative.@else Le pilote publie l'évaluation : transmettez-la-lui une fois terminée.@endif
+    @if($pilote) <b>Appliquer</b> reporte l'évaluation sur le sprint et le Product Backlog. Elle reste interne :
+    les collaborateurs ne verront que le rapport mis en forme, une fois que vous l'aurez publié.@else Le pilote l'applique au sprint : transmettez-la-lui une fois terminée.@endif
     @if(!$saisieEnregistree)<br><span style="color:#b45309">Verdicts pré-remplis d'après l'avancement du sprint : vérifiez-les.</span>@endif
 </p>
 
-@if($pub)
-<div class="ad-panneau ev-panneau">
-    <div class="ev-titre"><div><h3>Publiée le {{ $pub['le'] }} par {{ $pub['par'] }}</h3>
-        <p>Rapport {{ $cr->estConfirme() ? 'validé' : 'en cours' }}. Une correction se republie : seuls les changements sont appliqués.</p></div></div>
-    <table class="ad-table ev-impact">
-        <thead><tr><th>Indicateur</th><th class="n">Avant</th><th class="n">Après publication</th><th class="n">Aujourd'hui</th></tr></thead>
-        <tbody>
-        @foreach([
-            ['User stories livrées du sprint', 'sprint', 'stories_finies', 'stories', 'stories_pct'],
-            ['Tâches réalisées du sprint', 'sprint', 'taches_faites', 'taches', 'taches_pct'],
-            ['User stories terminées du Product Backlog', 'backlog', 'stories_finies', 'stories', 'stories_pct'],
-        ] as [$lib, $g, $num, $den, $pct])
-        @php $av = $pub['avant'][$g]; $ap = $pub['apres'][$g]; $auj = $m[$g]; @endphp
-        <tr><td>{{ $lib }}</td>
-            <td class="n">{{ $av[$num] }} / {{ $av[$den] }} · {{ $av[$pct] }} %</td>
-            <td class="n"><span class="{{ $ap[$pct] > $av[$pct] ? 'hausse' : ($ap[$pct] < $av[$pct] ? 'baisse' : '') }}">{{ $ap[$num] }} / {{ $ap[$den] }} · {{ $ap[$pct] }} %</span></td>
-            <td class="n">{{ $auj[$num] }} / {{ $auj[$den] }} · {{ $auj[$pct] }} %</td></tr>
+@php
+// Jauges : [libellé, % aujourd'hui, détail, clé de la valeur avant/après application]
+$jauges = [
+    'Sprint ' . $sp->numero => [
+        ['User stories livrées', $m['sprint']['stories_pct'], $m['sprint']['stories_finies'] . ' / ' . $m['sprint']['stories'], ['sprint', 'stories_pct']],
+        ['Tâches réalisées', $m['sprint']['taches_pct'], $m['sprint']['taches_faites'] . ' / ' . $m['sprint']['taches'], ['sprint', 'taches_pct']],
+    ],
+    'Product Backlog' => [
+        ['User stories terminées', $m['backlog']['stories_pct'], $m['backlog']['stories_finies'] . ' / ' . $m['backlog']['stories'], ['backlog', 'stories_pct']],
+        ['Avancement pondéré', $m['backlog']['avancement'], 'par story points', ['backlog', 'avancement']],
+    ],
+];
+@endphp
+<div class="ad-panneau ev-panneau ev-resume">
+    <div class="ev-titre">
+        <div><h3>Résumé</h3>
+            <p>@if($pub)<span class="ev-pub">Appliquée le {{ $pub['le'] }} par {{ $pub['par'] }}</span> · rapport {{ $cr->estConfirme() ? 'publié' : 'non publié' }} ; une correction se réapplique.
+               @else Situation du sprint aujourd'hui : rien n'est encore appliqué.@endif</p></div>
+        <div class="ev-eval" id="ev-eval" aria-live="polite"></div>
+    </div>
+    <div class="jg-grille">
+        @foreach($jauges as $groupe => $liste)
+        <div><div class="jg-groupe">{{ $groupe }}</div><div class="jg-paire">
+        @foreach($liste as [$lib, $pct, $detail, [$g, $k]])
+        @php $av = $pub['avant'][$g][$k] ?? null; $ap = $pub['apres'][$g][$k] ?? null; @endphp
+        <div class="jg">
+            <div class="jg-tete"><span class="jg-lib">{{ $lib }}</span><span class="jg-val"><b>{{ $pct }} %</b>{{ $detail }}</span></div>
+            <div class="jg-barre" role="img" aria-label="{{ $lib }} : {{ $pct }} %"><span style="width:{{ max(0, min(100, $pct)) }}%"></span>@if($av !== null)<i style="left:{{ max(0, min(100, $av)) }}%" title="Avant application : {{ $av }} %"></i>@endif</div>
+            @if($av !== null)
+            <div class="jg-evol">Avant {{ $av }} % → après {{ $ap }} %
+                @if($ap !== $av)<span class="{{ $ap > $av ? 'hausse' : 'baisse' }}">{{ $ap > $av ? '+' : '' }}{{ $ap - $av }} pts</span>@endif</div>
+            @endif
+        </div>
         @endforeach
-        <tr><td>Avancement du Product Backlog <span class="sec">pondéré par les story points</span></td>
-            <td class="n">{{ $pub['avant']['backlog']['avancement'] }} %</td><td class="n">{{ $pub['apres']['backlog']['avancement'] }} %</td><td class="n">{{ $m['backlog']['avancement'] }} %</td></tr>
-        </tbody>
-    </table>
+        </div></div>
+        @endforeach
+    </div>
 </div>
-@else
-<div class="ev-chiffres">
-    <span class="gris">Aujourd'hui :</span>
-    <span>Sprint <b>{{ $m['sprint']['stories_finies'] }} / {{ $m['sprint']['stories'] }}</b> user stories livrées ({{ $m['sprint']['stories_pct'] }} %)</span>
-    <span><b>{{ $m['sprint']['taches_faites'] }} / {{ $m['sprint']['taches'] }}</b> tâches ({{ $m['sprint']['taches_pct'] }} %)</span>
-    <span>Product Backlog <b>{{ $m['backlog']['stories_finies'] }} / {{ $m['backlog']['stories'] }}</b> ({{ $m['backlog']['stories_pct'] }} %)</span>
-</div>
-@endif
 
 <form method="POST" action="{{ route('comptes-rendus.evaluation.enregistrer', $cr) }}" id="ev-form">
     @csrf @method('PUT')
@@ -150,7 +185,7 @@ $m = $mesures;
                     <label style="--fg:#{{ $fg }};--bg:#{{ $bg }}"><input type="radio" name="us[{{ $s['id'] }}][verdict]" value="{{ $code }}" @checked($s['verdict'] === $code) onchange="evVerdict(this)"><i style="background:#{{ $fg }}"></i>{{ $lib }}</label>
                     @endforeach
                 </div></td>
-                <td><input class="ev-com" name="us[{{ $s['id'] }}][commentaire]" value="{{ $s['commentaire'] }}" maxlength="500" placeholder="Commentaire (retour du client, reste à faire…)"></td>
+                <td><x-redaction class="ev-com" compact :name="'us[' . $s['id'] . '][commentaire]'" :value="$s['commentaire']" placeholder="Commentaire : retour du client, reste à faire…" /></td>
             </tr>
             @endif
             @if($s['taches'])
@@ -158,7 +193,22 @@ $m = $mesures;
                 @foreach($s['taches'] as $t)
                 <label class="tk" title="{{ $t['intitule'] }} — {{ $t['dev'] }}"><input type="hidden" name="t[{{ $t['id'] }}]" value="0"><input type="checkbox" name="t[{{ $t['id'] }}]" value="1" @checked($t['fait']) onchange="evTache(this)"><span class="txt">{{ \Illuminate\Support\Str::limit($t['intitule'], 70) }}</span><span class="dev">{{ $t['dev'] }}</span></label>
                 @endforeach
-            </div></td></tr>
+            </div>
+            @php $obsUs = collect($s['taches'])->filter(fn($t) => !empty($observations[$t['id']])); @endphp
+            @if($obsUs->isNotEmpty())
+            @php $repris = '<ul>' . $obsUs->map(fn($t) => '<li><b>' . e($t['intitule']) . '</b> : ' . e($observations[$t['id']]) . '</li>')->implode('') . '</ul>'; @endphp
+            <details class="ev-obs">
+                <summary>Observations de l'équipe ({{ $obsUs->count() }} tâche{{ $obsUs->count() > 1 ? 's' : '' }})</summary>
+                <div class="corps">
+                    @foreach($obsUs as $t)
+                    <div class="tache"><b>{{ $t['intitule'] }} <span style="font-weight:400;color:var(--gris)">· {{ $t['dev'] }}</span></b>
+                        <ul>@foreach(array_filter(array_map('trim', explode(' — ', $observations[$t['id']]))) as $o)<li>{{ $o }}</li>@endforeach</ul></div>
+                    @endforeach
+                    @if($s['id'])<button type="button" class="reprendre" data-html="{{ $repris }}" onclick="evReprendre(this, {{ $s['id'] }})">Reprendre dans le commentaire</button>@endif
+                </div>
+            </details>
+            @endif
+            </td></tr>
             @endif
             @endforeach
             </tbody>
@@ -170,19 +220,19 @@ $m = $mesures;
 
     {{-- 2. Analyse --}}
     <div class="ad-panneau ev-panneau">
-        <div class="ev-titre"><div><h3>Analyse du sprint</h3><p>Reprise dans le rapport (indicateurs, réserves, prochaines étapes).</p></div></div>
+        <div class="ev-titre"><div><h3>Analyse du sprint</h3><p>Gras, italique, souligné et listes : la mise en forme est reprise dans le rapport et le Word.</p></div></div>
         <div class="ev-grille">
-            <div><label for="ev-forts">Points forts</label><textarea class="ev-txt" id="ev-forts" name="analyse[forts]" maxlength="3000">{{ $a['forts'] ?? '' }}</textarea></div>
-            <div><label for="ev-diff">Difficultés</label><textarea class="ev-txt" id="ev-diff" name="analyse[difficultes]" maxlength="3000">{{ $a['difficultes'] ?? '' }}</textarea></div>
-            <div><label for="ev-res">Réserves du client <span>facultatif</span></label><textarea class="ev-txt" id="ev-res" name="reserves" maxlength="3000">{{ $rapide['reserves'] ?? '' }}</textarea></div>
-            <div><label for="ev-suite">Décisions et prochaines étapes</label><textarea class="ev-txt" id="ev-suite" name="analyse[suite]" maxlength="3000">{{ $a['suite'] ?? '' }}</textarea></div>
+            <div><label>Points forts</label><x-redaction name="analyse[forts]" :value="$a['forts'] ?? ''" hauteur="90" placeholder="Ce qui a bien fonctionné pendant le sprint et la démonstration" /></div>
+            <div><label>Difficultés</label><x-redaction name="analyse[difficultes]" :value="$a['difficultes'] ?? ''" hauteur="90" placeholder="Retards, blocages, dépendances…" /></div>
+            <div><label>Réserves du client <span>facultatif</span></label><x-redaction name="reserves" :value="$rapide['reserves'] ?? ''" hauteur="90" placeholder="Points que le client a soulevés" /></div>
+            <div><label>Décisions et prochaines étapes</label><x-redaction name="analyse[suite]" :value="$a['suite'] ?? ''" hauteur="90" placeholder="Décisions prises, actions et échéances" /></div>
         </div>
     </div>
 
     {{-- 3. Demandes du client --}}
     <div class="ad-panneau ev-panneau">
         <div class="ev-titre">
-            <div><h3>Demandes du client</h3><p>Nouvelles user stories : elles rejoignent le Product Backlog à la publication.</p></div>
+            <div><h3>Demandes du client</h3><p>Nouvelles user stories : elles rejoignent le Product Backlog quand l'évaluation est appliquée.</p></div>
             <button type="button" class="btn-s" onclick="evDemande()">{!! $icPlus !!} Ajouter une demande</button>
         </div>
         <table class="ad-table ev-dem">
@@ -214,7 +264,8 @@ $m = $mesures;
         </span>
         <button type="submit" class="btn-s">Enregistrer</button>
         @if($pilote)
-        <button type="button" class="btn-p" onclick="evApercu()">{{ $pub ? 'Republier…' : 'Publier…' }}</button>
+        <button type="button" class="{{ $pub ? 'btn-s' : 'btn-p' }}" onclick="evApercu()">{{ $pub ? 'Réappliquer…' : 'Appliquer au sprint…' }}</button>
+        @if($pub)<a class="btn-p" href="{{ route('comptes-rendus.edit', $cr) }}" style="text-decoration:none">Mettre en forme</a>@endif
         @elseif($cr->estBrouillon() && (int) $cr->redacteur_id === (int) $user->id)
         <button type="submit" class="btn-p" name="transmettre" value="1">Enregistrer et transmettre au pilote</button>
         @endif
@@ -231,14 +282,14 @@ $m = $mesures;
 
 @if($pilote)
 <dialog class="fm-dlg" id="dlg-impact">
-    <div class="fm-tete"><div class="fm-ic">{!! $icTout !!}</div><div><h3>Impact de la publication</h3>
+    <div class="fm-tete"><div class="fm-ic">{!! $icTout !!}</div><div><h3>Impact sur le sprint</h3>
         <p>Calculé sur l'état actuel du sprint ; rien n'est encore appliqué.</p></div></div>
     <table class="ad-table" id="imp-table"><thead><tr><th>Indicateur</th><th class="n">Avant</th><th class="n">Après</th></tr></thead><tbody></tbody></table>
     <ul class="ev-liste" id="imp-liste"></ul>
-    <p class="fm-aide" style="margin-top:12px">@if($cr->estConfirme())Le rapport est déjà validé : le Word est régénéré.@else Le rapport sera validé, la Review des développeurs s'ouvrira et le Word sera généré.@endif</p>
+    <p class="fm-aide" style="margin-top:12px">@if($cr->estConfirme())Le rapport déjà publié sera mis à jour.@else L'équipe pourra valider sa Review des développeurs. Le rapport, lui, n'est pas publié : vous le ferez depuis la mise en forme.@endif</p>
     <div class="fm-pied">
         <button type="button" class="btn-s" onclick="this.closest('dialog').close()">Annuler</button>
-        <button type="button" class="btn-p" onclick="evPublier(this)">Publier</button>
+        <button type="button" class="btn-p" onclick="evAppliquer(this)">Appliquer</button>
     </div>
 </dialog>
 @endif
@@ -277,6 +328,38 @@ function evToutLivre(btn) {
     evCompter(p);
 }
 document.querySelectorAll('[data-module]').forEach(evCompter);
+
+// Résumé : décompte des verdicts posés, mis à jour à chaque choix
+const evVerdicts = @json(collect($verdicts)->map(fn($v) => [$v[0], '#' . $v[1]]));
+function evResume() {
+    const n = {};
+    document.querySelectorAll('.vd input:checked').forEach(r => n[r.value] = (n[r.value] || 0) + 1);
+    const total = document.querySelectorAll('tr.ev-us').length;
+    const el = document.getElementById('ev-eval');
+    el.replaceChildren();
+    if (!total) return;
+    const t = document.createElement('span'); t.textContent = 'Votre évaluation · ' + total + ' US :'; el.append(t);
+    Object.entries(evVerdicts).forEach(([code, [lib, coul]]) => {
+        if (!n[code]) return;
+        const s = document.createElement('span'), i = document.createElement('i'), b = document.createElement('b');
+        i.style.background = coul; b.textContent = n[code];
+        s.append(i, b, ' ' + lib.toLowerCase());
+        el.append(s);
+    });
+}
+evForm.addEventListener('change', evResume);
+evResume();
+
+// Observations de l'équipe reprises à la suite du commentaire de la story
+function evReprendre(btn, id) {
+    const v = document.querySelector('.rd-valeur[name="us[' + id + '][commentaire]"]');
+    const z = v?.closest('[data-rd]').querySelector('.rd-zone');
+    if (!z) return;
+    z.innerHTML = (z.innerHTML.trim() ? z.innerHTML : '') + btn.dataset.html;
+    z.dispatchEvent(new Event('input', {bubbles: true}));
+    btn.textContent = 'Repris dans le commentaire';
+    btn.disabled = true;
+}
 
 // Demandes : nouvelle ligne en haut de la liste
 let evN = 1000;
@@ -333,11 +416,11 @@ async function evApercu() {
     li.forEach(t => { const e = document.createElement('li'); e.textContent = t; ul.append(e); });
     document.getElementById('dlg-impact').showModal();
 }
-function evPublier(btn) {
+function evAppliquer(btn) {
     btn.disabled = true;
-    btn.textContent = 'Publication…';
+    btn.textContent = 'Application…';
     evForm.querySelector('input[name=_method]').remove();
-    evForm.action = @json(route('comptes-rendus.evaluation.publier', $cr));
+    evForm.action = @json(route('comptes-rendus.evaluation.appliquer', $cr));
     evForm.submit();
 }
 @endif

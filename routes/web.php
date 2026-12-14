@@ -174,7 +174,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/comptes-rendus/{cr}/evaluation', [CompteRenduController::class, 'evaluation'])->name('comptes-rendus.evaluation');
     Route::put('/comptes-rendus/{cr}/evaluation', [CompteRenduController::class, 'enregistrerEvaluation'])->name('comptes-rendus.evaluation.enregistrer');
     Route::post('/comptes-rendus/{cr}/evaluation/apercu', [CompteRenduController::class, 'apercuEvaluation'])->name('comptes-rendus.evaluation.apercu');
-    Route::post('/comptes-rendus/{cr}/evaluation/publier', [CompteRenduController::class, 'publierEvaluation'])->name('comptes-rendus.evaluation.publier');
+    Route::post('/comptes-rendus/{cr}/evaluation/appliquer', [CompteRenduController::class, 'appliquerEvaluation'])->name('comptes-rendus.evaluation.appliquer');
+    // Rapport publié : lecteurs choisis par le pilote, retrait de la publication
+    Route::patch('/comptes-rendus/{cr}/visibilite', [CompteRenduController::class, 'visibilite'])->name('comptes-rendus.visibilite');
+    Route::post('/comptes-rendus/{cr}/retirer', [CompteRenduController::class, 'retirerPublication'])->name('comptes-rendus.retirer');
     Route::put('/comptes-rendus/{cr}', [CompteRenduController::class, 'update'])->name('comptes-rendus.update');
     Route::post('/comptes-rendus/{cr}/confirmer', [CompteRenduController::class, 'confirmer'])->name('comptes-rendus.confirmer');
     Route::post('/comptes-rendus/{cr}/transmettre', [CompteRenduController::class, 'transmettre'])->name('comptes-rendus.transmettre');

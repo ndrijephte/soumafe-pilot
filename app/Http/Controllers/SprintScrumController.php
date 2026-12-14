@@ -376,7 +376,7 @@ class SprintScrumController extends Controller
         // Le pilote rédige le rapport ; il peut passer la main au responsable du projet. Les développeurs n'y écrivent pas :
         // leurs commentaires et blocages sur leurs tâches pré-remplissent les observations.
         return view('scrum.demo', [
-            'sprint' => $sprint, 'cr' => $cr,
+            'sprint' => $sprint, 'cr' => $cr, 'lisible' => (bool) $cr?->lisiblePar($r->user()),
             'verrou' => $sprint->statut !== 'termine' ? 'Le rapport de review se rédige après la clôture du sprint.' : null,
             'peutPreparer' => $r->user()->estPilote(),
             'peutRediger' => $cr && !$cr->estConfirme() && ($r->user()->estPilote() || ($cr->estBrouillon() && (int) $cr->redacteur_id === (int) $r->user()->id)
@@ -427,7 +427,7 @@ class SprintScrumController extends Controller
         $donnees = $cr?->getDonnees() ?? [];
         // Les user stories issues du rapport de review (séance client) sont reprises dans les ajustements du backlog
         $crDemo = CeremoniesScrum::crDemo($sprint);
-        if ($crDemo?->estConfirme() && !$cr?->estConfirme()) {
+        if (CeremoniesScrum::sprintEvalue($sprint) && !$cr?->estConfirme()) {
             $deja = collect($donnees['backlog'] ?? [])->pluck('user_story_id')->filter()->all();
             foreach (UserStory::where('source_cr_id', $crDemo->id)->whereNotIn('id', $deja)->orderBy('id')->get() as $us) {
                 $donnees['backlog'][] = ['module' => $us->module, 'intitule' => $us->intitule, 'exigences' => $us->exigences, 'user_story_id' => $us->id];
@@ -443,7 +443,7 @@ class SprintScrumController extends Controller
             'peutAlimenter' => $sprint->projet->peutAlimenterBacklog($r->user()),
             'storiesCreees' => UserStory::whereIn('id', collect($donnees['backlog'] ?? [])->pluck('user_story_id')->filter())->get()->keyBy('id'),
             'modules' => $sprint->projet->userStories()->whereNotNull('module')->distinct()->orderBy('module')->pluck('module'),
-            'crDemo' => $crDemo,
+            'crDemo' => $crDemo?->lisiblePar($r->user()) ? $crDemo : null,
             // Ce que chaque développeur a consigné sur sa tâche (blocages, commentaires) : proposé dans les observations vides
             'suggestions' => \App\Services\RapportReview::observationsTaches($sprint),
             'avantRapport' => $verrou === null ? CeremoniesScrum::verrouReview($sprint) : null,

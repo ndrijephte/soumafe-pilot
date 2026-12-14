@@ -35,9 +35,15 @@ class CompteRendu extends Model
 
     public function auteurRessource(): ?int { return $this->redacteur_id; }
 
-    /** Le verrou ne vaut qu'une fois le compte rendu validé : avant, sa rédaction suit ses propres règles. */
+    /**
+     * Le verrou ne vaut qu'une fois le compte rendu validé : avant, sa rédaction suit ses propres règles.
+     * Rapport de review : tant que le pilote ne l'a pas publié, seuls les pilotes et ses rédacteurs le voient.
+     */
     public function lisiblePar(User $u): bool
     {
+        if ($this->type === 'demo_sprint' && !$this->estConfirme()) {
+            return $u->estPilote() || (int) $this->redacteur_id === (int) $u->id || $this->estCoRedacteur($u);
+        }
         return !$this->estConfirme() || !\Illuminate\Support\Facades\Schema::hasColumn('comptes_rendus', 'acces') || $this->verrouPermet($u) || $this->estCoRedacteur($u);
     }
 
@@ -50,11 +56,11 @@ class CompteRendu extends Model
             return $rg === null || in_array($u->role, $rg['roles'], true) || in_array((int) $u->id, $rg['users'], true);
         })->flatten()->all();
         $typesRegles = collect(CategorieProduction::TYPES)->flatten()->all();
-        return $q->where(fn($w) => $w->where('statut', '!=', 'confirme')->orWhereNull('statut')
+        return $q->where(fn($w) => $w->where(fn($b) => $b->where('type', '!=', 'demo_sprint')->where(fn($s) => $s->where('statut', '!=', 'confirme')->orWhereNull('statut')))
             ->orWhere('redacteur_id', $u->id)
-            ->orWhere('acces', 'tous')
-            ->orWhere(fn($x) => $x->where('acces', 'restreint')->where(fn($y) => $y->whereJsonContains('acces_roles', $u->role)->orWhereJsonContains('acces_users', (int) $u->id)))
-            ->orWhere(fn($x) => $x->where(fn($m) => $m->where('acces', 'herite')->orWhereNull('acces'))->where(fn($t) => $t->whereNotIn('type', $typesRegles)->orWhereIn('type', $typesOuverts ?: ['-'])))
+            ->orWhere(fn($x) => $x->where('statut', 'confirme')->where('acces', 'tous'))
+            ->orWhere(fn($x) => $x->where('statut', 'confirme')->where('acces', 'restreint')->where(fn($y) => $y->whereJsonContains('acces_roles', $u->role)->orWhereJsonContains('acces_users', (int) $u->id)))
+            ->orWhere(fn($x) => $x->where('statut', 'confirme')->where(fn($m) => $m->where('acces', 'herite')->orWhereNull('acces'))->where(fn($t) => $t->whereNotIn('type', $typesRegles)->orWhereIn('type', $typesOuverts ?: ['-'])))
             ->when(\Illuminate\Support\Facades\Schema::hasTable('compte_rendu_contributeurs'), fn($w) => $w->orWhereHas('coRedacteurs', fn($c) => $c->where('users.id', $u->id))));
     }
 

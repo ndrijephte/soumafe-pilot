@@ -1,5 +1,5 @@
-{{-- Rapport de review : les deux niveaux de rédaction (1. évaluation rapide, qui fait foi ; 2. mise en forme, facultative) --}}
-@php $evPubliee = \App\Services\EvaluationReview::publiee($cr); @endphp
+{{-- Rapport de review : les deux niveaux de rédaction (1. évaluation rapide, interne, qui fait foi ; 2. mise en forme, seule publiée) --}}
+@php $evFaite = \App\Services\EvaluationReview::appliquee($cr); $crPublie = $cr->estConfirme(); @endphp
 @once
 <style>
 .nv{display:inline-flex;align-items:center;gap:0;font-size:12.5px;background:#fff;border:1px solid var(--bord,#e2e8f0);border-radius:10px;padding:4px}
@@ -15,9 +15,9 @@
 </style>
 @endonce
 <nav class="nv" aria-label="Niveaux de rédaction du rapport">
-    <a href="{{ route('comptes-rendus.evaluation', $cr) }}" class="{{ $niveau === 1 ? 'cours' : ($evPubliee ? 'fait' : '') }}" @if($niveau === 1) aria-current="page" @endif>
-        <b>{!! $evPubliee && $niveau !== 1 ? '&#10003;' : '1' !!}</b> Évaluation rapide <span class="nv-etat {{ $evPubliee ? 'ok' : '' }}">{{ $evPubliee ? 'publiée' : 'à publier' }}</span></a>
+    <a href="{{ route('comptes-rendus.evaluation', $cr) }}" class="{{ $niveau === 1 ? 'cours' : ($evFaite ? 'fait' : '') }}" @if($niveau === 1) aria-current="page" @endif>
+        <b>{!! $evFaite && $niveau !== 1 ? '&#10003;' : '1' !!}</b> Évaluation rapide <span class="nv-etat {{ $evFaite ? 'ok' : '' }}">{{ $evFaite ? 'appliquée' : 'à appliquer' }}</span></a>
     <span class="sep"></span>
-    <a href="{{ route('comptes-rendus.edit', $cr) }}" class="{{ $niveau === 2 ? 'cours' : '' }}" @if($niveau === 2) aria-current="page" @endif>
-        <b>2</b> Mise en forme <span class="nv-etat">facultative</span></a>
+    <a href="{{ route('comptes-rendus.edit', $cr) }}" class="{{ $niveau === 2 ? 'cours' : ($crPublie ? 'fait' : '') }}" @if($niveau === 2) aria-current="page" @endif>
+        <b>{!! $crPublie && $niveau !== 2 ? '&#10003;' : '2' !!}</b> Mise en forme <span class="nv-etat {{ $crPublie ? 'ok' : '' }}">{{ $crPublie ? 'publiée' : 'non publiée' }}</span></a>
 </nav>

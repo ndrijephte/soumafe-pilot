@@ -32,14 +32,14 @@
 
 <div class="statut-cr">
     @if($verrou)<span class="pill p-attente">Review fermée</span><span style="font-size:12px;color:var(--gris)">{{ $verrou }}</span>
-    @elseif($avantRapport)<span class="pill p-warn">Rapport de review pas encore publié</span><span style="font-size:12px;color:var(--gris)">Chacun peut déjà rédiger sa review ; la validation attendra la publication du rapport.</span>
+    @elseif($avantRapport)<span class="pill p-warn">Sprint pas encore évalué</span><span style="font-size:12px;color:var(--gris)">Chacun peut déjà rédiger sa review ; la validation attendra l'évaluation du sprint par le pilote.</span>
     @elseif(!$cr)<span class="pill p-attente">Review non commencée</span><span style="font-size:12px;color:var(--gris)">Ajoutez vos observations puis enregistrez.</span>
     @elseif($valide)<span class="pill p-ok">Review validée</span><span style="font-size:12px;color:var(--gris)">Enregistrée dans les comptes rendus le {{ $cr->updated_at->format('d/m/Y') }}.</span>
         <span style="font-size:12px;color:var(--gris)">Modifiable par un pilote uniquement.</span>
         @if(auth()->user()->estPilote())<form method="POST" action="{{ route('scrum.rouvrir', [$sprint, 'review_sprint']) }}" style="margin:0">@csrf<button class="btn sm sec">Rouvrir</button></form>@endif
     @else<span class="pill p-warn">Brouillon</span>@endif
     <span style="font-size:12px;color:var(--gris)">Chaque développeur commente ses tâches et ses user stories ; le gestionnaire du projet complète la synthèse et valide.</span>
-    @if($crDemo)<a href="{{ route('comptes-rendus.show', $crDemo) }}" class="btn sm sec" style="margin-left:auto" title="Rapport de Review Sprint rédigé dans le module Comptes rendus">Rapport de review ({{ $crDemo->estConfirme() ? 'validé' : 'brouillon' }})</a>@endif
+    @if($crDemo)<a href="{{ route('comptes-rendus.show', $crDemo) }}" class="btn sm sec" style="margin-left:auto" title="Rapport de Review Sprint rédigé dans le module Comptes rendus">Rapport de review ({{ $crDemo->estConfirme() ? 'publié' : 'non publié' }})</a>@endif
 </div>
 
 <div class="indic">

@@ -31,7 +31,8 @@ class EvaluationReview
 
     public const HORS_US = 'Hors user story';
 
-    public static function publiee(CompteRendu $cr): bool
+    /** Évaluation appliquée au sprint par le pilote (le rapport, lui, se publie à part, une fois mis en forme). */
+    public static function appliquee(CompteRendu $cr): bool
     {
         return !empty($cr->getDonnees()['rapide']['publie']);
     }
@@ -85,6 +86,11 @@ class EvaluationReview
     public static function nettoyer(CompteRendu $cr, array $in): array
     {
         $txt = fn($v, $max) => mb_substr(trim(strip_tags((string) ($v ?? ''))), 0, $max);
+        // Texte formaté (gras, italique, souligné, listes) : HTML restreint ; au-delà de la longueur permise, texte simple tronqué
+        $riche = function ($v, int $max) {
+            $html = TexteRiche::nettoyer(is_string($v) ? $v : '') ?? '';
+            return mb_strlen(TexteRiche::texte($html)) > $max ? TexteRiche::depuisTexte(mb_substr(TexteRiche::texte($html), 0, $max)) : $html;
+        };
         $idsStories = collect(self::tableau($cr))->flatMap(fn($g) => collect($g['stories'])->pluck('id'))->filter()->flip();
         $idsTaches = Tache::where('sprint_id', $cr->sprint_id)->where('statut', '!=', 'reporte')->pluck('id')->flip();
         $stories = [];
@@ -92,7 +98,7 @@ class EvaluationReview
             if (!isset($idsStories[(int) $id]) || !is_array($s)) continue;
             $stories[(int) $id] = [
                 'verdict' => isset(self::VERDICTS[$s['verdict'] ?? '']) ? $s['verdict'] : 'non_livree',
-                'commentaire' => $txt($s['commentaire'] ?? '', 500),
+                'commentaire' => $riche($s['commentaire'] ?? '', 1500),
             ];
         }
         $taches = [];
@@ -119,11 +125,11 @@ class EvaluationReview
         return [
             'stories' => $stories, 'taches' => $taches,
             'analyse' => [
-                'forts' => $txt($in['analyse']['forts'] ?? '', 3000),
-                'difficultes' => $txt($in['analyse']['difficultes'] ?? '', 3000),
-                'suite' => $txt($in['analyse']['suite'] ?? '', 3000),
+                'forts' => $riche($in['analyse']['forts'] ?? '', 5000),
+                'difficultes' => $riche($in['analyse']['difficultes'] ?? '', 5000),
+                'suite' => $riche($in['analyse']['suite'] ?? '', 5000),
             ],
-            'reserves' => $txt($in['reserves'] ?? '', 3000),
+            'reserves' => $riche($in['reserves'] ?? '', 5000),
             'demandes' => $demandes,
         ];
     }
@@ -233,10 +239,10 @@ class EvaluationReview
 
     /* ───────────── Report vers le rapport complet (niveau 2) ───────────── */
 
-    private static function html(string $texte): string
+    /** Texte de l'évaluation (formaté, ou texte simple d'une saisie antérieure) en HTML du rapport. */
+    private static function html(?string $texte): string
     {
-        $p = array_filter(array_map('trim', preg_split("/\R{2,}/u", trim($texte))));
-        return implode('', array_map(fn($x) => '<p>' . nl2br(e($x), false) . '</p>', $p));
+        return TexteRiche::html($texte);
     }
 
     /**
@@ -265,8 +271,8 @@ class EvaluationReview
             $v = collect($g['stories'])->pluck('verdict');
             $verdict = $v->isEmpty() ? '' : ($v->every(fn($x) => $x === 'livree') ? 'accepte' : ($v->contains('refusee') ? 'refuse' : 'a_reprendre'));
             $lignes = collect($g['stories'])->map(function ($s) {
-                $com = trim($s['commentaire'] ?? '');
-                return '<li><b>' . e(trim(($s['numero'] ? $s['numero'] . ' ' : '') . $s['intitule'])) . '</b> — ' . e(self::VERDICTS[$s['verdict']][0]) . ($com !== '' ? ' : ' . e($com) : '') . '</li>';
+                $com = self::html($s['commentaire'] ?? '');
+                return '<li><b>' . e(trim(($s['numero'] ? $s['numero'] . ' ' : '') . $s['intitule'])) . '</b> — ' . e(self::VERDICTS[$s['verdict']][0]) . ($com !== '' ? ' : ' . $com : '') . '</li>';
             })->implode('');
             $parModule[$g['module']] = ['verdict' => $verdict, 'contenu' => $lignes ? "<ul>{$lignes}</ul>" : ''];
         }

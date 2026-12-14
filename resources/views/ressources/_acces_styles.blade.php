@@ -9,6 +9,8 @@
 .rs-qui{margin-top:10px}
 .rs-qui[hidden]{display:none}
 .rs-qui .sous{font-size:11.5px;font-weight:600;color:var(--gris);margin:8px 0 5px;text-transform:uppercase;letter-spacing:.03em}
+.rs-equipe{border:0;background:none;color:var(--accent);font:600 11.5px inherit;font-family:inherit;text-transform:none;letter-spacing:0;cursor:pointer;margin-left:6px;padding:0}
+.rs-equipe:hover{text-decoration:underline}
 .rs-coches{display:flex;flex-wrap:wrap;gap:6px 14px}
 .rs-coches.personnes{max-height:150px;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;padding:2px}
 .rs-coches label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#334155;cursor:pointer;min-width:0}

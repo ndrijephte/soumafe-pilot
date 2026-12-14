@@ -50,6 +50,18 @@ trait VerrouRessource
         return 'Accès restreint' . $origine . ' : ' . self::qui($a['roles'], $a['users']);
     }
 
+    /** Verrou choisi par le pilote dans un formulaire (acces, acces_roles, acces_users) : colonnes à enregistrer. */
+    public static function verrouDepuis(array $v): array
+    {
+        $mode = in_array($v['acces'] ?? '', ['herite', 'tous', 'restreint'], true) ? $v['acces'] : 'herite';
+        $restreint = $mode === 'restreint';
+        return [
+            'acces' => $mode,
+            'acces_roles' => $restreint ? array_values(array_unique($v['acces_roles'] ?? [])) : null,
+            'acces_users' => $restreint ? array_values(array_unique(array_map('intval', $v['acces_users'] ?? []))) : null,
+        ];
+    }
+
     /** Rôles et personnes autorisés, en clair, complétés de l'auteur et des pilotes (qui voient toujours). */
     public static function qui(array $roles, array $users): string
     {

@@ -100,7 +100,7 @@ class RessourceController extends Controller
 
     /**
      * Productions de la solution : comptes rendus validés (réunions, rapports de review), avec la même visibilité
-     * que la liste des comptes rendus (rapports de review réservés aux membres du projet).
+     * que la liste des comptes rendus. Rapports de review : les membres du projet, ou ceux que le pilote a choisis à la publication.
      */
     private function productions(User $user, array $f)
     {
@@ -108,6 +108,7 @@ class RessourceController extends Controller
             ->whereIn('type', ['reunion_ordinaire', 'reunion_extraordinaire', 'demo_sprint']);
         if (!$user->estPilote() && !$user->aRole('direction')) {
             $q->where(fn($w) => $w->where('type', '!=', 'demo_sprint')
+                ->when(\Illuminate\Support\Facades\Schema::hasColumn('comptes_rendus', 'acces'), fn($x) => $x->orWhereIn('acces', ['tous', 'restreint']))
                 ->orWhereHas('sprint.projet', fn($p) => $p->where('responsable_projet_id', $user->id)
                     ->orWhereHas('collaborateurs', fn($c) => $c->where('user_id', $user->id)->where('actif', true))));
         }
@@ -209,13 +210,7 @@ class RessourceController extends Controller
     /** Verrou choisi par le pilote : selon la catégorie, tous, ou restreint à des rôles et/ou des personnes. */
     private function acces(array $v): array
     {
-        $mode = $v['acces'] ?? 'herite';
-        $restreint = $mode === 'restreint';
-        return [
-            'acces' => array_key_exists($mode, RessourceDocumentaire::MODES) ? $mode : 'herite',
-            'acces_roles' => $restreint ? array_values(array_unique($v['acces_roles'] ?? [])) : null,
-            'acces_users' => $restreint ? array_values(array_unique(array_map('intval', $v['acces_users'] ?? []))) : null,
-        ];
+        return RessourceDocumentaire::verrouDepuis($v);
     }
 
     private function autoriserModification(Request $r, RessourceDocumentaire $d): void

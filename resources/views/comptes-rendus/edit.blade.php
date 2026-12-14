@@ -473,9 +473,9 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
     @if($cr->type === 'demo_sprint' && $cr->sprint_id)
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
         @include('comptes-rendus._niveaux', ['niveau' => 2])
-        <span style="font-size:12.5px;color:#64748b">{{ \App\Services\EvaluationReview::publiee($cr)
-            ? "Évaluation publiée : la mise en forme ne change plus les tâches ni les statuts. Corrigez-les dans l'évaluation rapide, puis republiez."
-            : "Pressé ? L'évaluation rapide suffit : verdicts, tâches livrées, analyse, publication en un clic. Ce qui y est saisi est repris ici." }}</span>
+        <span style="font-size:12.5px;color:#64748b">{{ \App\Services\EvaluationReview::appliquee($cr)
+            ? "Évaluation appliquée : la mise en forme ne change plus les tâches ni les statuts. Corrigez-les dans l'évaluation rapide, puis réappliquez."
+            : "Commencez par l'évaluation rapide : verdicts, tâches livrées, analyse. Ce qui y est saisi est repris ici." }}</span>
     </div>
     @endif
 
@@ -871,7 +871,7 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                 $relecture = $donnees['relecture'] ?? [];
                 // Le pilote qui rédige valide lui-même ; le responsable du projet qui rédige transmet au pilote
                 $delegue = $circuit['mainResponsable'] || $cr->estEnRevision();
-                $etapes = $delegue ? ['Rédaction', 'Transmis au pilote', 'Validation'] : ['Rédaction', 'Validation'];
+                $etapes = $delegue ? ['Rédaction', 'Transmis au pilote', 'Publication'] : ['Rédaction', 'Publication'];
                 $rangC = $cr->estConfirme() ? count($etapes) + 1 : ($cr->estEnRevision() ? 2 : 1);
             @endphp
             <div class="be-circuit">
@@ -892,7 +892,7 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                         @if($circuit['mainResponsable'])
                         <button type="button" onclick="mainCR('pilote', 'Reprendre la main sur la rédaction ? Le rapport est enregistré avant.')" title="La rédaction revient au pilote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>Reprendre la main</button>
                         @elseif($circuit['responsable'])
-                        <button type="button" onclick="mainCR('responsable', 'Passer la main à {{ $circuit['responsable']->nomComplet() }} pour la rédaction ? Il vous transmettra le rapport pour validation ; vous gardez la main sur toutes les rubriques. Le rapport est enregistré avant.')" title="Le responsable du projet rédige puis vous transmet le rapport ; vous gardez la main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>Passer la main à {{ $circuit['responsable']->nomComplet() }}</button>
+                        <button type="button" onclick="mainCR('responsable', 'Passer la main à {{ $circuit['responsable']->nomComplet() }} pour la rédaction ? Il vous transmettra le rapport pour publication ; vous gardez la main sur toutes les rubriques. Le rapport est enregistré avant.')" title="Le responsable du projet rédige puis vous transmet le rapport ; vous gardez la main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>Passer la main à {{ $circuit['responsable']->nomComplet() }}</button>
                         @endif
                     @endif
                 </span>
@@ -902,9 +902,9 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
             @endif
             @endif
             @if($cr->estBrouillon())
-            <div class="be-contrib">L'observation de chaque tâche reprend ce que le développeur a consigné sur sa tâche (blocages, commentaires, qualification). Vous la reformulez librement ; « Actualiser » reprend les nouveaux commentaires sans toucher aux observations que vous avez modifiées. Rédigez le reste (verdict du client, user stories, décisions), puis {{ $user->estPilote() ? 'validez le rapport' : 'transmettez-le au pilote' }}.</div>
+            <div class="be-contrib">L'observation de chaque tâche reprend ce que le développeur a consigné sur sa tâche (blocages, commentaires, qualification). Vous la reformulez librement ; « Actualiser » reprend les nouveaux commentaires sans toucher aux observations que vous avez modifiées. Rédigez le reste (verdict du client, user stories, décisions), puis {{ $user->estPilote() ? 'publiez le rapport' : 'transmettez-le au pilote' }}.</div>
             @elseif($cr->estEnRevision())
-            <div class="be-contrib">Rapport transmis par le responsable du projet : corrigez si besoin, puis validez-le ou renvoyez-le au rédacteur. À la validation, les nouvelles user stories rejoignent le Product Backlog et les décisions deviennent des tâches suivies.</div>
+            <div class="be-contrib">Rapport transmis par le responsable du projet : corrigez si besoin, puis publiez-le ou renvoyez-le au rédacteur. À la publication, les nouvelles user stories rejoignent le Product Backlog et les décisions deviennent des tâches suivies.</div>
             @endif
             <datalist id="be-modules-liste">@foreach(collect($donnees['stories'] ?? [])->pluck('module')->filter()->unique() as $m)<option value="{{ $m }}">@endforeach</datalist>
             <datalist id="be-membres">@foreach($collaborateurs as $c)<option value="{{ $c->nomComplet() }}">@endforeach</datalist>
@@ -925,9 +925,9 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                 <button type="button" class="bt bt-warn" onclick="renvoyerCR()" title="Renvoyer le rapport au rédacteur avec un motif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>Renvoyer</button>
                 @endif
                 @if(!$cr->estConfirme() && $user->estPilote())
-                <button type="button" class="bt bt-ok" onclick="etapeCR('confirm-form', 'Valider le rapport ? Les nouvelles user stories rejoignent le Product Backlog, les décisions deviennent des tâches suivies et le DOCX est généré.')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Valider le rapport</button>
+                <button type="button" class="bt bt-ok" onclick="document.getElementById('dlg-publier').showModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Publier le rapport…</button>
                 @elseif($cr->estBrouillon() && (int) $cr->redacteur_id === (int) $user->id)
-                <button type="button" class="bt bt-prim" onclick="etapeCR('transmettre-form', 'Transmettre le rapport au pilote pour validation ? Il est enregistré avant l\'envoi.')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>Transmettre au pilote</button>
+                <button type="button" class="bt bt-prim" onclick="etapeCR('transmettre-form', 'Transmettre le rapport au pilote, qui le publiera ? Il est enregistré avant l\'envoi.')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>Transmettre au pilote</button>
                 @endif
             @elseif($cr->estBrouillon() && $peutConfirmer)
             <button type="button" class="bt bt-ok" onclick="confirmerCR()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Confirmer le compte rendu</button>
@@ -935,7 +935,9 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
         </div>
     </form>
 
-    @if(!$cr->estConfirme())
+    @if($cr->type === 'demo_sprint')
+    @if(!$cr->estConfirme() && $lecteurs)@include('comptes-rendus._publication', ['editeur' => true])@endif
+    @elseif(!$cr->estConfirme())
     <form method="POST" action="{{ route('comptes-rendus.confirmer', $cr) }}" id="confirm-form" style="display:none">@csrf</form>
     @endif
     @if($circuit && $cr->estBrouillon())
@@ -2196,9 +2198,9 @@ new MutationObserver(muts => {
 } /* fin if(!estReunion) */
 
 /* === Confirmation === */
-/* Étapes du rapport de review : enregistrer d'abord, puis transmettre / valider / passer la main */
+/* Étapes du rapport de review : enregistrer d'abord, puis transmettre / publier / passer la main */
 function etapeCR(formId, question){
-    if(!confirm(question)) return;
+    if(question && !confirm(question)) return;
     syncBeforeSubmit();
     const form = document.getElementById('cr-form');
     fetch(form.action, {method:'POST', body:new FormData(form), headers:{'X-Requested-With':'XMLHttpRequest'}})

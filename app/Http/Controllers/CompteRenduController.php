@@ -128,7 +128,7 @@ class CompteRenduController extends Controller
                 }
             }
             // Rapport de review : on commence par l'évaluation rapide (niveau 1) ; la mise en forme vient ensuite, si besoin
-            if ($cr->type === 'demo_sprint' && $cr->sprint_id) return redirect()->route('comptes-rendus.evaluation', $cr)->with('ok', 'Rapport préparé : évaluez les user stories et les tâches du sprint, puis publiez.');
+            if ($cr->type === 'demo_sprint' && $cr->sprint_id) return redirect()->route('comptes-rendus.evaluation', $cr)->with('ok', 'Rapport préparé : évaluez les user stories et les tâches du sprint, puis appliquez l\'évaluation.');
             return redirect()->route('comptes-rendus.edit', $cr)->with('ok', $cr->type === 'demo_sprint'
                 ? 'Rapport préparé : tableaux et observations des tâches pré-remplis.' : 'Rédacteur désigné. Le formulaire est pré-rempli.');
         } catch (\Throwable $e) {
@@ -198,7 +198,7 @@ class CompteRenduController extends Controller
         if ($cr->estScrum() && $cr->lienScrum()) return redirect($cr->lienScrum());
         $user = $r->user();
         if (!$this->peutModifier($user, $cr) && $cr->type === 'demo_sprint' && (int) $cr->redacteur_id === (int) $user->id) {
-            return redirect()->route('comptes-rendus.show', $cr)->with('ok', $cr->estConfirme() ? 'Rapport validé.' : 'Rapport transmis au pilote : il le valide ou vous le renvoie.');
+            return redirect()->route('comptes-rendus.show', $cr)->with('ok', $cr->estConfirme() ? 'Rapport publié.' : 'Rapport transmis au pilote : il le publie ou vous le renvoie.');
         }
         abort_unless($this->peutModifier($user, $cr), 403);
 
@@ -235,7 +235,8 @@ class CompteRenduController extends Controller
             'indicateurs' => RapportReview::indicateurs($donnees, $cr->sprint),
             'verdicts' => RapportReview::VERDICTS,
         ] : null;
-        return view('comptes-rendus.edit', compact('cr', 'collaborateurs', 'projets', 'donnees', 'user', 'peutConfirmer', 'sprintsRattachables', 'circuit', 'redaction'));
+        $lecteurs = $this->choixLecteurs($cr, $user);
+        return view('comptes-rendus.edit', compact('cr', 'collaborateurs', 'projets', 'donnees', 'user', 'peutConfirmer', 'sprintsRattachables', 'circuit', 'redaction', 'lecteurs'));
     }
 
     /**
@@ -377,10 +378,10 @@ class CompteRenduController extends Controller
                 $donnees['libelles_modules'] = $anciens;
             }
             // Tenus par le serveur : relecture, main du rédacteur, tâches de suivi déjà créées (et anciennes contributions)
-            foreach (['contributions', 'relecture', 'suivi', 'main', 'rapide'] as $k) {
+            foreach (['contributions', 'relecture', 'suivi', 'main', 'rapide', 'publication'] as $k) {
                 if (isset($cr->getDonnees()[$k])) $donnees[$k] = $cr->getDonnees()[$k]; else unset($donnees[$k]);
             }
-            // Évaluation rapide publiée : la mise en forme ne touche plus aux chiffres (ils se corrigent dans l'évaluation)
+            // Évaluation rapide appliquée : la mise en forme ne touche plus aux chiffres (ils se corrigent dans l'évaluation)
             if ($cr->type === 'demo_sprint' && !empty($donnees['rapide']['publie'])) $donnees = EvaluationReview::figerChiffres($cr->getDonnees(), $donnees);
             $score = $this->calculerScoreDemo($donnees['taches'] ?? []);
             if (!empty($donnees['score_manuel'])) {
@@ -525,13 +526,15 @@ class CompteRenduController extends Controller
         if ($cr->estReviewV1()) return redirect()->route('comptes-rendus.review-sprint.edit', $cr);
         if ($cr->estScrum()) return redirect($cr->lienScrum() ?? route('comptes-rendus.index'));
         $user = $r->user();
-        // Le rapport de review est validé par un pilote (directement s'il l'a rédigé) ; les autres comptes rendus, par un pilote ou leur rédacteur
+        // Le rapport de review est publié par un pilote (directement s'il l'a rédigé) ; les autres comptes rendus, par un pilote ou leur rédacteur
         abort_unless($user->estPilote() || ($cr->type !== 'demo_sprint' && $cr->redacteur_id === $user->id), 403);
         if ($cr->estConfirme()) return redirect()->route('comptes-rendus.show', $cr)->with('ok', 'Compte rendu déjà validé.');
+        // Publication du rapport de review : le pilote choisit qui pourra le lire
+        $lecteurs = $cr->type === 'demo_sprint' ? $this->lecteurs($r) : null;
 
         $suites = '';
         try {
-            if ($cr->type === 'demo_sprint') $suites = $this->validerRapportDemo($cr, $user);
+            if ($cr->type === 'demo_sprint') $suites = $this->publierRapport($cr, $user, $lecteurs);
             if (!$cr->estConfirme()) {
                 $cr->statut = 'confirme';
                 $cr->fichier_path = null;
@@ -585,17 +588,17 @@ class CompteRenduController extends Controller
                 }
             }
 
-            return redirect()->route('comptes-rendus.show', $cr)->with('ok', ($cr->type === 'demo_sprint' ? 'Rapport de review validé et DOCX généré.' : 'Compte rendu confirmé et DOCX généré.') . $suites);
+            return redirect()->route('comptes-rendus.show', $cr)->with('ok', ($cr->type === 'demo_sprint' ? 'Rapport publié. ' . $cr->libelleAcces() . '.' : 'Compte rendu confirmé et DOCX généré.') . $suites);
         } catch (\Throwable $e) {
             return redirect()->back()->withErrors(['erreur' => 'Erreur DOCX : ' . $e->getMessage()]);
         }
     }
 
     /**
-     * Validation du rapport de review : bloc « Validation & clôture » complété, nouvelles user stories au Product Backlog,
-     * décisions en tâches de suivi, rapport validé, Review des développeurs ouverte. Rend le résumé des suites.
+     * Publication du rapport de review mis en forme : bloc « Validation & clôture » complété, nouvelles user stories au
+     * Product Backlog, décisions en tâches de suivi, rapport ouvert aux lecteurs choisis par le pilote. Rend le résumé des suites.
      */
-    private function validerRapportDemo(CompteRendu $cr, User $user): string
+    private function publierRapport(CompteRendu $cr, User $user, array $lecteurs): string
     {
         // Validation & clôture : rédacteur, relecteur et pilote qui valide inscrits s'ils ne l'étaient pas
         $d = $cr->getDonnees();
@@ -616,32 +619,99 @@ class CompteRenduController extends Controller
                 }
             }
         }
+        $d['publication'] = ['par' => $user->nomComplet(), 'le' => now()->format('d/m/Y H:i')];
         // Suites : nouvelles user stories au Product Backlog, décisions en tâches suivies (une seule fois, tout ou rien)
-        [$us, $taches] = \Illuminate\Support\Facades\DB::transaction(function () use ($cr, &$d) {
+        [$us, $taches] = \Illuminate\Support\Facades\DB::transaction(function () use ($cr, &$d, $lecteurs) {
             $us = RapportReview::versBacklog($cr, $d);
             $taches = RapportReview::versSuivi($cr, $d);
             $cr->setDonnees($d);
             $cr->statut = 'confirme';
             $cr->fichier_path = null;
+            if (Schema::hasColumn('comptes_rendus', 'acces')) $cr->forceFill($lecteurs);
             $cr->save();
             return [$us, $taches];
         });
         $suites = ($us ? " {$us} user story(s) ajoutée(s) au Product Backlog." : '') . ($taches ? " {$taches} tâche(s) de suivi créée(s) pour les décisions." : '');
-        AuditLog::log('validation_rapport_review', 'sprint', ($cr->sprint?->projet?->code ?? '') . ' S' . ($cr->sprint?->numero ?? ''), trim($suites) ?: 'Rapport de review validé');
-        // La Review des développeurs s'ouvre : chaque membre du sprint est prévenu
+        AuditLog::log('validation_rapport_review', 'sprint', ($cr->sprint?->projet?->code ?? '') . ' S' . ($cr->sprint?->numero ?? ''), trim('Rapport de review publié. ' . $cr->libelleAcces() . '.' . $suites));
         if ($cr->sprint) {
+            // Les membres du sprint qui peuvent le lire sont prévenus ; la Review des développeurs l'a déjà été à l'évaluation
+            $ouvre = !EvaluationReview::appliquee($cr);
             foreach (ScrumService::membres($cr->sprint)->reject(fn($m) => (int) $m->id === (int) $user->id) as $m) {
-                RapportReview::notifier($m->id, "Rapport de review du sprint {$cr->sprint->numero} validé : la Review des développeurs est ouverte.", route('scrum.review', $cr->sprint));
+                if ($cr->lisiblePar($m)) RapportReview::notifier($m->id, "Rapport de review du sprint {$cr->sprint->numero} publié : vous pouvez le consulter.", route('comptes-rendus.show', $cr));
+                if ($ouvre) $this->notifierReviewOuverte($cr, $m);
             }
         }
         return $suites;
+    }
+
+    private function notifierReviewOuverte(CompteRendu $cr, User $m): void
+    {
+        RapportReview::notifier($m->id, "Sprint {$cr->sprint->numero} évalué : la Review des développeurs peut être validée.", route('scrum.review', $cr->sprint));
+    }
+
+    /** Lecteurs choisis par le pilote (règle de la catégorie, tous, ou rôles et personnes). */
+    private function lecteurs(Request $r): array
+    {
+        $v = $r->validate([
+            'acces' => 'required|in:herite,tous,restreint',
+            'acces_roles' => 'nullable|array', 'acces_roles.*' => 'string|exists:roles,code',
+            'acces_users' => 'nullable|array', 'acces_users.*' => 'integer|exists:users,id',
+        ], ['acces.required' => 'Choisissez qui peut voir le rapport avant de le publier.']);
+        if ($v['acces'] === 'restreint' && empty($v['acces_roles']) && empty($v['acces_users'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['acces' => 'Cochez au moins un rôle ou une personne, ou laissez le rapport non publié.']);
+        }
+        return CompteRendu::verrouDepuis($v);
+    }
+
+    /** Rapport publié : le pilote change ses lecteurs. */
+    public function visibilite(Request $r, CompteRendu $cr)
+    {
+        abort_unless($r->user()->estPilote(), 403);
+        abort_unless($cr->type === 'demo_sprint' && $cr->estConfirme(), 404);
+        $cr->forceFill($this->lecteurs($r))->save();
+        AuditLog::log('modification', 'comptes_rendus', $cr->titre, 'visibilité : ' . $cr->libelleAcces());
+        return redirect()->route('comptes-rendus.show', $cr)->with('ok', $cr->libelleAcces() . '.');
+    }
+
+    /** Rapport publié : le pilote le retire. Il redevient un brouillon ; ce qui a été appliqué au sprint et au backlog est conservé. */
+    public function retirerPublication(Request $r, CompteRendu $cr)
+    {
+        abort_unless($r->user()->estPilote(), 403);
+        abort_unless($cr->type === 'demo_sprint' && $cr->estConfirme(), 404);
+        $d = $cr->getDonnees();
+        unset($d['publication']);
+        $cr->setDonnees($d);
+        $cr->statut = 'brouillon';
+        $cr->save();
+        AuditLog::log('modification', 'comptes_rendus', $cr->titre, 'publication retirée');
+        return redirect()->route('comptes-rendus.show', $cr)->with('ok', "Publication retirée : seuls les pilotes et les rédacteurs voient le rapport. Le sprint et le Product Backlog ne changent pas.");
+    }
+
+    /** Fenêtre « Publier / Qui peut voir ? » : choix proposés au pilote (l'équipe du sprint cochée à la première publication). */
+    private function choixLecteurs(CompteRendu $cr, User $user): ?array
+    {
+        if ($cr->type !== 'demo_sprint' || !$user->estPilote()) return null;
+        $pilotes = RessourceController::ROLES_PILOTES;
+        $personnes = User::where('actif', true)->whereNotIn('role', $pilotes)->orderBy('name')->get();
+        $equipe = $cr->sprint ? ScrumService::membres($cr->sprint)->pluck('id')->intersect($personnes->pluck('id'))->values()->all() : [];
+        $premiere = !$cr->estConfirme() && $cr->mode() === 'herite';
+        $regle = \App\Models\CategorieDocumentaire::regle($cr->categorieRessource());
+        return [
+            'roles' => \App\Models\Role::whereNotIn('code', $pilotes)->orderBy('libelle')->get(['code', 'libelle']),
+            'personnes' => $personnes, 'equipe' => $equipe,
+            'mode' => $premiere ? ($equipe ? 'restreint' : 'tous') : $cr->mode(),
+            'rolesCoches' => $cr->acces_roles ?? [],
+            'personnesCochees' => $premiere ? $equipe : array_map('intval', $cr->acces_users ?? []),
+            'regle' => $regle ? CompteRendu::qui($regle['roles'], $regle['users']) : 'tous les collaborateurs',
+        ];
     }
 
     /* ===== RAPPORT DE REVIEW : ÉVALUATION RAPIDE (niveau 1) ===== */
 
     /**
      * Tableau des activités du sprint : verdict par user story, tâches livrées cochées, analyse courte, demandes du client.
-     * Sa publication (pilote) fait foi pour le sprint et le Product Backlog ; la mise en forme (niveau 2) est facultative.
+     * Appliquée par le pilote, elle fait foi pour le sprint et le Product Backlog. Elle reste interne : seul le rapport
+     * mis en forme (niveau 2) se publie.
      */
     public function evaluation(Request $r, CompteRendu $cr)
     {
@@ -655,9 +725,11 @@ class CompteRenduController extends Controller
             ->map(fn($m) => trim((string) $m))->filter()->unique()->values();
         return view('comptes-rendus.evaluation', [
             'cr' => $cr, 'user' => $user, 'tableau' => $tableau, 'modules' => $modules,
-            'rapide' => $cr->getDonnees()['rapide'] ?? [], 'publie' => EvaluationReview::publiee($cr),
+            'rapide' => $cr->getDonnees()['rapide'] ?? [], 'appliquee' => EvaluationReview::appliquee($cr),
             'mesures' => EvaluationReview::mesures($cr->sprint_id), 'verdicts' => EvaluationReview::VERDICTS,
             'mainResponsable' => RapportReview::mainAuResponsable($cr),
+            // Journal des tâches (blocages, commentaires des développeurs) : il éclaire le verdict de chaque story
+            'observations' => array_filter(RapportReview::observationsTaches($cr->sprint)),
         ]);
     }
 
@@ -669,8 +741,8 @@ class CompteRenduController extends Controller
         $this->stockerEvaluation($cr, $user, EvaluationReview::nettoyer($cr, $r->all()));
         // Responsable du projet qui rédige : il transmet au pilote, qui publie
         if ($r->boolean('transmettre') && !$user->estPilote()) return $this->transmettre($r, $cr);
-        return redirect()->route('comptes-rendus.evaluation', $cr)->with('ok', EvaluationReview::publiee($cr)
-            ? 'Évaluation enregistrée. Republiez-la pour appliquer les corrections au sprint.' : 'Évaluation enregistrée (pas encore publiée).');
+        return redirect()->route('comptes-rendus.evaluation', $cr)->with('ok', EvaluationReview::appliquee($cr)
+            ? 'Évaluation enregistrée. Réappliquez-la pour reporter les corrections sur le sprint.' : 'Évaluation enregistrée (pas encore appliquée au sprint).');
     }
 
     private function stockerEvaluation(CompteRendu $cr, User $user, array $saisie): void
@@ -691,11 +763,11 @@ class CompteRenduController extends Controller
     }
 
     /**
-     * Publication par le pilote : statuts des tâches et des stories, taux du sprint et du Product Backlog, demandes
-     * du client au backlog ; à la première publication, le rapport est validé (Review des développeurs ouverte) ;
-     * dans tous les cas le DOCX est régénéré. Republier applique les corrections.
+     * Application par le pilote : statuts des tâches et des stories, taux du sprint et du Product Backlog, demandes
+     * du client au backlog, textes reportés dans la mise en forme. Le rapport n'est pas publié pour autant.
+     * La première fois, la Review des développeurs s'ouvre à la validation. Réappliquer reporte les corrections.
      */
-    public function publierEvaluation(Request $r, CompteRendu $cr)
+    public function appliquerEvaluation(Request $r, CompteRendu $cr)
     {
         abort_unless($cr->type === 'demo_sprint' && $cr->sprint_id, 404);
         $user = $r->user();
@@ -703,21 +775,15 @@ class CompteRenduController extends Controller
         $saisie = EvaluationReview::nettoyer($cr, $r->all());
         $this->stockerEvaluation($cr, $user, $saisie);
         $avant = EvaluationReview::mesures($cr->sprint_id);
+        $ouvre = !EvaluationReview::appliquee($cr) && !$cr->estConfirme();
         try {
             $res = EvaluationReview::appliquer($cr, $saisie);
             // Tableaux du rapport remis à l'état du sprint, puis évaluation reportée dans les blocs du niveau 2
             $d = EvaluationReview::versRapport($this->actualiserTableaux($cr), EvaluationReview::tableau($cr));
+            $n = RapportReview::versBacklog($cr, $d);
             $cr->setDonnees($d);
             $cr->save();
-            if (!$cr->estConfirme()) {
-                $suites = $this->validerRapportDemo($cr, $user);
-            } else {
-                $d = $cr->getDonnees();
-                $n = RapportReview::versBacklog($cr, $d);
-                $cr->setDonnees($d);
-                $cr->save();
-                $suites = $n ? " {$n} user story(s) ajoutée(s) au Product Backlog." : '';
-            }
+            $suites = $n ? " {$n} user story(s) ajoutée(s) au Product Backlog." : '';
             $d = EvaluationReview::numerosDemandes($cr->getDonnees());
             $apres = EvaluationReview::mesures($cr->sprint_id);
             $d['rapide']['publie'] = ['par' => $user->nomComplet(), 'le' => now()->format('d/m/Y H:i'), 'avant' => $avant, 'apres' => $apres, 'res' => $res];
@@ -725,14 +791,16 @@ class CompteRenduController extends Controller
             $cr->fichier_path = null;
             $cr->save();
             EvaluationReview::journaliser($cr, $user, $res);
-            $this->genererDocx($cr);
+            if ($cr->estConfirme()) $this->genererDocx($cr);
+            if ($ouvre) foreach (ScrumService::membres($cr->sprint)->reject(fn($m) => (int) $m->id === (int) $user->id) as $m) $this->notifierReviewOuverte($cr, $m);
         } catch (\Throwable $e) {
-            return redirect()->route('comptes-rendus.evaluation', $cr)->withErrors(['erreur' => 'Publication interrompue : ' . $e->getMessage()]);
+            return redirect()->route('comptes-rendus.evaluation', $cr)->withErrors(['erreur' => 'Application interrompue : ' . $e->getMessage()]);
         }
         $num = $cr->sprint->numero;
         return redirect()->route('comptes-rendus.evaluation', $cr)->with('ok',
-            "Évaluation publiée. Sprint {$num} : {$avant['sprint']['stories_pct']} % → {$apres['sprint']['stories_pct']} % des user stories livrées · "
-            . "Product Backlog : {$avant['backlog']['stories_pct']} % → {$apres['backlog']['stories_pct']} %." . $suites);
+            "Évaluation appliquée. Sprint {$num} : {$avant['sprint']['stories_pct']} % → {$apres['sprint']['stories_pct']} % des user stories livrées · "
+            . "Product Backlog : {$avant['backlog']['stories_pct']} % → {$apres['backlog']['stories_pct']} %." . $suites
+            . ($cr->estConfirme() ? ' Le rapport publié est à jour.' : ' Rapport non publié : mettez-le en forme, puis publiez-le.'));
     }
 
     /** Tableaux du rapport (stories, tâches, score) remis à l'état du sprint ; les observations retouchées sont conservées. */
@@ -767,9 +835,9 @@ class CompteRenduController extends Controller
         $cr->save();
         $relecteurs = RapportReview::relecteurs($cr);
         foreach ($relecteurs->reject(fn($u) => (int) $u->id === (int) $user->id) as $u) {
-            RapportReview::notifier($u->id, "Rapport de review du sprint {$cr->sprint?->numero} transmis par {$user->nomComplet()} : à valider.", route('comptes-rendus.edit', $cr));
+            RapportReview::notifier($u->id, "Rapport de review du sprint {$cr->sprint?->numero} transmis par {$user->nomComplet()} : à relire et publier.", route('comptes-rendus.edit', $cr));
         }
-        return redirect()->route('comptes-rendus.show', $cr)->with('ok', 'Rapport transmis au pilote pour validation.');
+        return redirect()->route('comptes-rendus.show', $cr)->with('ok', 'Rapport transmis au pilote, qui le publiera.');
     }
 
     /** Rapport transmis : le pilote le renvoie au rédacteur avec un motif (ou, pour un ancien rapport, consigne sa relecture). */
@@ -796,9 +864,9 @@ class CompteRenduController extends Controller
         $cr->setDonnees($d);
         $cr->save();
         foreach (User::where('actif', true)->get()->filter(fn($u) => $u->estPilote() && (int) $u->id !== (int) $user->id) as $p) {
-            RapportReview::notifier($p->id, "Rapport de review du sprint {$cr->sprint?->numero} relu par {$user->nomComplet()} : prêt à valider.", route('comptes-rendus.edit', $cr));
+            RapportReview::notifier($p->id, "Rapport de review du sprint {$cr->sprint?->numero} relu par {$user->nomComplet()} : prêt à publier.", route('comptes-rendus.edit', $cr));
         }
-        return redirect()->route('comptes-rendus.edit', $cr)->with('ok', 'Relecture consignée. Le pilote peut valider le rapport.');
+        return redirect()->route('comptes-rendus.edit', $cr)->with('ok', 'Relecture consignée. Le pilote peut publier le rapport.');
     }
 
     /* ===== SUPPRESSION ===== */
@@ -830,7 +898,8 @@ class CompteRenduController extends Controller
         if ($cr->type === 'demo_sprint') $donnees = $this->libellesDemo($donnees);
         $redaction = $this->redaction($cr, $user, false);
         $peutRediger = $this->peutModifier($user, $cr);
-        return view('comptes-rendus.show', compact('cr', 'donnees', 'user', 'redaction', 'peutRediger'));
+        $lecteurs = $this->choixLecteurs($cr, $user);
+        return view('comptes-rendus.show', compact('cr', 'donnees', 'user', 'redaction', 'peutRediger', 'lecteurs'));
     }
 
     /**
@@ -855,7 +924,8 @@ class CompteRenduController extends Controller
     /** Compte rendu validé verrouillé par le pilote (centre de ressources) : seuls les autorisés le consultent. */
     private function verrou(?User $u, CompteRendu $cr): void
     {
-        abort_unless($u && $cr->lisiblePar($u), 403, "Ce compte rendu est en accès restreint : vous n'êtes pas autorisé à le consulter.");
+        abort_unless($u && $cr->lisiblePar($u), 403, $cr->type === 'demo_sprint' && !$cr->estConfirme()
+            ? "Ce rapport de review n'est pas encore publié." : "Ce compte rendu est en accès restreint : vous n'êtes pas autorisé à le consulter.");
     }
 
     /* ===== TÉLÉCHARGEMENT ===== */

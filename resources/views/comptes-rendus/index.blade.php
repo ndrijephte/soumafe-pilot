@@ -117,7 +117,7 @@
         <td class="titre"><a href="{{ $lien }}">{{ $cr->titre }}</a>@if($contexte)<small>{{ $contexte }}</small>@endif</td>
         <td class="col-type"><span class="cr-type {{ $cr->estReunion() ? 'reunion' : '' }}">{{ $formel ? 'CR Review sprint' : $cr->typeCourt() }}</span></td>
         <td class="col-red">{{ $cr->redacteur?->nomComplet() ?? '-' }}</td>
-        <td class="col-statut"><span class="cr-statut {{ $cr->statut }}"><i></i>{{ $statuts[$cr->statut] ?? ucfirst($cr->statut) }}</span></td>
+        <td class="col-statut"><span class="cr-statut {{ $cr->statut }}"><i></i>{{ $cr->type === 'demo_sprint' && $cr->estConfirme() ? 'Publié' : ($statuts[$cr->statut] ?? ucfirst($cr->statut)) }}</span></td>
         <td>
             <div class="cr-acts">
                 <a href="{{ $lien }}" title="Consulter">{!! $icVoir !!}</a>

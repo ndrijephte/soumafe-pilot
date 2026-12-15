@@ -6,7 +6,7 @@
 <style>
 @page{size:A4;margin:20mm 18mm 22mm 18mm}
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->getDonnees()['mise_en_forme'] ?? [])[1] !!};font-size:11pt;color:#1e293b;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->getDonnees()['mise_en_forme'] ?? [], \App\Http\Controllers\CompteRenduController::policeDefaut($cr))[1] !!};font-size:11pt;color:#1e293b;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page{max-width:720px;margin:0 auto;padding:30px 20px}
 @media print{.page{padding:0;max-width:none}.no-print{display:none!important}}
 
@@ -17,6 +17,14 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
 .header .societe{font-size:9pt;color:#64748b;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px}
 .header h1{font-size:14pt;font-weight:700;color:#1F4E79;text-transform:uppercase;letter-spacing:.5px}
 .header .sous{font-size:10pt;color:#475569;margin-top:2px}
+
+/* Fiche signalétique (rapport de review et compte rendu de réunion) : libellés teintés, deux couples par ligne */
+.fiche{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:1.4;margin:0 0 16px;page-break-inside:avoid}
+.fiche td{border:.75pt solid #C9D7E6;padding:5px 9px;vertical-align:middle;color:#404040;text-align:left}
+.fiche td.lib{background:#EEF3F9;color:#1F3864;font-weight:700;font-size:9pt;width:18.2%;white-space:nowrap}
+.fiche td.val{width:31.8%}
+.fiche .pct{font-weight:700}
+.fiche ul,.fiche ol{margin:0 0 0 16px}
 
 /* Infos */
 .info-tbl{width:100%;border-collapse:separate;border-spacing:0;margin-bottom:18px;font-size:10pt;border:1px solid #cfdeee;border-radius:6px;overflow:hidden}
@@ -128,21 +136,90 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
 .tbl.livraison .l-jauge{display:inline-block;width:40px;height:5px;background:#e5eaf1;border-radius:5px;vertical-align:middle;overflow:hidden}
 .tbl.livraison .l-jauge span{display:block;height:100%}
 .tbl.livraison .ok{color:#15803d;font-weight:bold}.tbl.livraison .ko{color:#b91c1c;font-weight:bold}
+/* ===== Charte du rapport de review (modèle « Compte-rendu de démonstration ») ===== */
+body.charte-ref{font-size:12pt;color:#404040;line-height:1.5}
+.bandeau{display:flex;min-height:104px;margin-bottom:8px;page-break-inside:avoid}
+.bandeau .b-logo{flex:0 0 104px;background:#1F3864;display:flex;align-items:center;justify-content:center;padding:8px}
+.bandeau .b-logo img{height:70px;width:auto}
+.bandeau .b-txt{flex:1;background:#0070C0;color:#fff;text-align:center;padding:8px 16px;display:flex;flex-direction:column;justify-content:center;font-size:10pt;line-height:1.35}
+.bandeau .b-dept{color:#D6E4F0}
+.bandeau h1{font-size:16pt;font-weight:700;color:#fff;text-transform:uppercase;letter-spacing:0;margin:3px 0 2px}
+.bandeau .b-proj{font-weight:700;text-transform:uppercase}
+.bandeau .b-sprint{font-weight:700;color:#CBD3DE}
+.bandeau .b-date{font-style:italic;color:#D6E4F0}
+.charte-ref .synthese{width:100%;border-collapse:collapse;font-size:9pt;line-height:1.4;margin-bottom:12px;page-break-inside:avoid}
+.charte-ref .synthese th{background:#2E75B6;color:#fff;font-weight:700;font-size:8.5pt;letter-spacing:.2px;text-align:center;padding:4px 8px;border:none}
+.charte-ref .synthese td{padding:4px 8px;border:none;border-bottom:.5pt solid #DCE3EB;color:#404040;text-align:justify;vertical-align:top}
+.charte-ref .synthese td.lib{width:33%;font-weight:700;color:#1F3864;text-align:left}
+.charte-ref .synthese tr:nth-child(even) td{background:#F7F9FC}
+.charte-ref .synthese tr:last-child td{border-bottom:.75pt solid #2E75B6}
+.charte-ref .section{margin-bottom:8px}
+.charte-ref .section h2{font-size:16pt;color:var(--tm-txt,#1F3864);font-weight:700;letter-spacing:.2px;text-transform:uppercase;background:var(--tm-bg,#D5DCE4);border-bottom:1.25pt solid var(--tm-filet,#2E75B6);padding:4px 8px 3px;margin:16px 0 7px;line-height:1.3;page-break-after:avoid}
+.charte-ref .section h2 .n{color:var(--tm-acc,#2E75B6);margin-right:4px}
+.charte-ref .section h3{font-size:14pt;color:var(--ts-txt,#1F3864);font-weight:700;background:var(--ts-bg,#D5E8F0);border:none;border-bottom:var(--ts-filet,none);padding:3px 8px;margin:11px 0 5px;page-break-after:avoid}
+.charte-ref .section h3 .n{color:var(--ts-acc,#2E75B6);margin-right:6px}
+.charte-ref .bloc h4{font-size:12pt;color:#2E75B6;border-bottom:1px dotted #BDD7EE;margin:8px 0 3px}
+.charte-ref .section .contenu{font-size:12pt;line-height:1.5;padding:0;color:#404040}
+.charte-ref .section .contenu p{margin-bottom:3px}
+.charte-ref .tbl{border-collapse:collapse;border:none;border-radius:0;font-size:9pt;line-height:1.35;margin:4px 0 10px}
+.charte-ref .tbl th{background:var(--th,#1F3864);color:var(--th-txt,#fff);border-bottom:var(--th-bas,none)!important;font-size:8.5pt;font-weight:700;text-transform:none;letter-spacing:.2px;text-align:center;padding:4px 6px;border:none}
+.charte-ref .tbl td{padding:3.5px 6px;border:none;border-bottom:.5pt solid #DCE3EB;color:#404040}
+.charte-ref .tbl tbody tr:nth-child(even) td{background:#F7F9FC}
+.charte-ref .tbl .num{color:#2E75B6;font-weight:700}
+.charte-ref .tbl tbody tr:last-child td{border-bottom:.75pt solid var(--th-filet,var(--th,#1F3864))}
+.charte-ref .tbl.livraison td:nth-child(2){white-space:nowrap}
+.charte-ref .tbl.livraison .l-jauge{width:30px}
+.charte-ref .tbl.livraison tr.l-us td{background:#F3F6FA;border-top:none}
+.charte-ref .tbl.livraison tr.l-tache td{background:#fff;font-size:9pt;color:#404040;border-top:none}
+.charte-ref .tbl td.st{text-align:center;font-weight:700}
+.charte-ref .tbl td.st-ok{background:#E2EFDA!important;color:#375623}
+.charte-ref .tbl td.st-moyen{background:#FCE4D6!important;color:#C55A11}
+.charte-ref .tbl td.st-ko{background:#FFDAD6!important;color:#C00000}
+.charte-ref .kpis{display:flex;gap:3px;margin:4px 0 10px}
+.charte-ref .kpi{flex:1;border:.75pt solid #BDD7EE;border-radius:0;background:#D5E8F0;text-align:center;padding:8px 4px 7px}
+.charte-ref .kpi .v{font-size:22pt;line-height:1.15}
+.charte-ref .kpi .l{font-size:8pt;font-weight:400;color:#404040;text-transform:none;letter-spacing:0}
+.charte-ref .kpi .d{font-size:7.5pt;color:#6B6560}
+.charte-ref .verdict-lib{color:#1F3864}
+.charte-ref .verdict-val{border-radius:0;border:none;padding:1px 8px}
+.charte-ref .encadre{padding:6px 10px;font-size:11pt;line-height:1.45;color:#404040}
+.charte-ref .encadre .lab{font-weight:700}
+.signature{margin-top:30px;padding-top:2px;border-top:1.5px solid #D5DCE4;text-align:right;font-size:9.5pt;line-height:1.45;color:#404040;page-break-inside:avoid}
+.charte-ref .footer{border-top:1px solid #2E75B6;color:#6B6560;font-size:8.5pt;margin-top:14px;padding-top:4px}
 </style>
 @php $mef = $cr->getDonnees()['mise_en_forme'] ?? []; @endphp
 <style>
-@if($mef['num_page'] ?? true)@page{@bottom-right{content:"Page " counter(page) " / " counter(pages);font-size:8pt;color:#94a3b8}}@endif
+@if($cr->type === 'demo_sprint' || $cr->estReunion())
+@php
+    $spP = $cr->sprint;
+    $polP = \App\Http\Controllers\CompteRenduController::police($mef, \App\Http\Controllers\CompteRenduController::policeDefaut($cr))[1];
+    $entG = $mef['entete'] ?? ($cr->type === 'demo_sprint'
+        ? 'SOUMAFÊ  —  ' . ($spP?->projet?->libelle ?? 'SOUMAFÊ') . '  |  Rapport de review'
+        : 'SOUMAFÊ  —  Compte rendu de ' . ($cr->type === 'reunion_extraordinaire' ? 'réunion extraordinaire' : 'réunion ordinaire'));
+    $entD = ($cr->type === 'demo_sprint' ? ($spP ? 'Sprint ' . $spP->numero . '  |  ' : '') : $cr->date_reunion->format('d/m/Y') . '  |  ') . ucfirst($cr->date_reunion->translatedFormat('F Y'));
+    $marge = "font-family:{$polP};font-size:8.5pt;";
+@endphp
+@page{@top-left{content:"{{ addslashes($entG) }}";{!! $marge !!}color:#2E75B6;border-bottom:.5pt solid #2E75B6;vertical-align:bottom;padding-bottom:3pt}
+@top-right{content:"{{ addslashes($entD) }}";{!! $marge !!}color:#6B6560;border-bottom:.5pt solid #2E75B6;vertical-align:bottom;padding-bottom:3pt}
+@bottom-left{content:"{{ addslashes($mef['pied'] ?? 'Confidentiel  —  Usage interne') }}";{!! $marge !!}color:#6B6560;border-top:.5pt solid #2E75B6;vertical-align:top;padding-top:3pt}
+@if($mef['num_page'] ?? true)@bottom-right{content:"Page " counter(page);{!! $marge !!}color:#6B6560;border-top:.5pt solid #2E75B6;vertical-align:top;padding-top:3pt}@endif}
+@elseif($mef['num_page'] ?? true)@page{@bottom-right{content:"Page " counter(page) " / " counter(pages);font-size:8pt;color:#94a3b8}}@endif
 @if(!empty($mef['titre'])).header h1{font-size:{{ (float) $mef['titre'] }}pt}@endif
 @if(!empty($mef['section'])).section h2{font-size:{{ (float) $mef['section'] }}pt}@endif
 @if(!empty($mef['sous_titre'])).section h3{font-size:{{ (float) $mef['sous_titre'] }}pt}@endif
 @if(!empty($mef['sous_sous_titre'])).section h4.sp{font-size:{{ (float) $mef['sous_sous_titre'] }}pt}@endif
+@if($cr->type === 'demo_sprint')
+@php $stM = \App\Http\Controllers\CompteRenduController::styleTitre($mef, 'section'); $stS = \App\Http\Controllers\CompteRenduController::styleTitre($mef, 'sous_titre'); @endphp
+body{--tm-bg:#{{ $stM['fond'] }};--tm-txt:#{{ $stM['texte'] }};--tm-acc:#{{ $stM['accent'] }};--tm-filet:{{ $stM['sombre'] ? 'transparent' : '#' . $stM['accent'] }};--ts-bg:#{{ $stS['fond'] }};--ts-txt:#{{ $stS['texte'] }};--ts-acc:#{{ $stS['accent'] }};--ts-filet:{{ $stS['fond'] === 'FFFFFF' ? '.75pt solid #' . $stS['accent'] : 'none' }}}
+@else
 @if(!empty($mef['couleur_section'])).section h2{color:#{{ $mef['couleur_section'] }};border-bottom-color:#{{ $mef['couleur_section'] }}}@endif
 @if(!empty($mef['couleur_sous_titre'])).section h3{color:#{{ $mef['couleur_sous_titre'] }}}@endif
+@endif
 @if(!empty($mef['texte'])).section .contenu{font-size:{{ (float) $mef['texte'] }}pt}.tbl,.info-tbl{font-size:{{ round((float) $mef['texte'] * 0.95, 2) }}pt}.tbl th{font-size:{{ round((float) $mef['texte'] * 0.9, 2) }}pt}@endif
 </style>
 </head>
 @php $apercu = request()->boolean('apercu'); @endphp
-<body class="{{ $apercu ? 'apercu' : '' }}">
+<body class="{{ $apercu ? 'apercu' : '' }}{{ $cr->type === 'demo_sprint' ? ' charte-ref' : '' }}">
 
 @unless($apercu)
 <div class="print-bar no-print">
@@ -152,7 +229,40 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
 @endunless
 
 <div class="page">
-    {{-- EN-TÊTE --}}
+    {{-- EN-TÊTE : textes générés, reformulés le cas échéant dans l'éditeur --}}
+    @php $txD = \App\Http\Controllers\CompteRenduController::textesDocument($cr); $tv = $txD['v']; @endphp
+    @if($cr->type === 'demo_sprint')
+    @php
+        $spB = $cr->sprint; $dB = $cr->getDonnees();
+        $hB = $cr->heure_debut ? str_replace(':', 'h', substr($cr->heure_debut, 0, 5)) . ($cr->heure_fin ? ' – ' . str_replace(':', 'h', substr($cr->heure_fin, 0, 5)) : '') : '';
+        $logoB = public_path('images/logo_soumafe_blanc.png');
+    @endphp
+    <div class="bandeau">
+        @if(file_exists($logoB) && ($mef['logo'] ?? true))<div class="b-logo"><img src="data:image/png;base64,{{ base64_encode(file_get_contents($logoB)) }}" alt="SOUMAFÊ"></div>@endif
+        <div class="b-txt">
+            <div class="b-dept">{{ $tv['b_dept'] }}</div>
+            <h1>{{ $tv['b_titre'] }}</h1>
+            <div class="b-proj">{{ $tv['b_l1'] }}</div>
+            @if($tv['b_l2'] !== '')<div class="b-sprint">{{ $tv['b_l2'] }}</div>@endif
+            <div class="b-date">{{ $tv['b_l3'] }}</div>
+        </div>
+    </div>
+    @elseif($cr->estReunion())
+    @php
+        $hR = $cr->heure_debut ? str_replace(':', 'h', substr($cr->heure_debut, 0, 5)) . ($cr->heure_fin ? ' – ' . str_replace(':', 'h', substr($cr->heure_fin, 0, 5)) : '') : '';
+        $logoR = public_path('images/logo_soumafe_blanc.png');
+    @endphp
+    <div class="bandeau">
+        @if(file_exists($logoR) && ($mef['logo'] ?? true))<div class="b-logo"><img src="data:image/png;base64,{{ base64_encode(file_get_contents($logoR)) }}" alt="SOUMAFÊ"></div>@endif
+        <div class="b-txt">
+            <div class="b-dept">{{ $tv['b_dept'] }}</div>
+            <h1>{{ $tv['b_titre'] }}</h1>
+            <div class="b-proj" style="text-transform:none">{{ $tv['b_l1'] }}</div>
+            @if($tv['b_l2'] !== '')<div class="b-sprint">{{ $tv['b_l2'] }}</div>@endif
+            <div class="b-date">{{ $tv['b_l3'] }}</div>
+        </div>
+    </div>
+    @else
     <div class="header">
         @php $logoPath = public_path('images/white_logo_v.png'); @endphp
         @if(file_exists($logoPath) && ($mef['logo'] ?? true))
@@ -166,27 +276,39 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
         @endif
         <div class="sous">{{ $cr->titre }}</div>
     </div>
+    @endif
 
     {{-- INFORMATIONS --}}
     @if($cr->type === 'demo_sprint')
     @php $spI = $cr->sprint; $dI = $cr->getDonnees(); $goalI = trim((string) ($dI['objectif'] ?? $spI?->objectif ?? '')); @endphp
-    <table class="info-tbl syno">
-        <tr><td class="lib">Sprint</td><td>@if($spI)<strong>Sprint {{ $spI->numero }}</strong> · {{ $spI->projet?->libelle }} <span class="gris">· du {{ $spI->date_debut->format('d/m/Y') }} au {{ $spI->date_fin->format('d/m/Y') }}</span>@else — @endif</td>
-            <td class="lib">Score</td><td><strong>{{ $dI['score_pourcent'] ?? 0 }} %</strong> <span class="gris">· {{ $dI['points_realises'] ?? 0 }}/{{ $dI['total_points'] ?? 0 }} pts</span></td></tr>
-        <tr><td class="lib">Sprint Goal</td><td colspan="3">@include('comptes-rendus._objectifs', ['texte' => $goalI])</td></tr>
-        <tr><td class="lib">Date de la review</td><td>{{ $cr->date_reunion->format('d/m/Y') }}</td>
-            <td class="lib">Horaires</td><td>{{ $cr->heure_debut ? substr($cr->heure_debut, 0, 5) : '—' }}{{ $cr->heure_fin ? ' → ' . substr($cr->heure_fin, 0, 5) : '' }}</td></tr>
-        <tr><td class="lib">Lieu</td><td>{{ $cr->lieu ?: '—' }}</td>
-            <td class="lib">Rédacteur</td><td>{{ $cr->redacteur?->nomComplet() ?? '—' }}</td></tr>
+    @php
+        $indI = \App\Services\RapportReview::indicateurs($dI, $spI);
+        $bilanI = implode('  ·  ', array_filter([
+            $spI ? $spI->date_debut->format('d/m/Y') . ' – ' . $spI->date_fin->format('d/m/Y') : null,
+            $indI['taches'] ? "{$indI['taches_faites']} tâches terminées sur {$indI['taches']}" : null,
+            ($dI['points_realises'] ?? 0) . '/' . ($dI['total_points'] ?? 0) . ' pts (' . ($dI['score_pourcent'] ?? 0) . ' %)',
+        ]));
+        $hI = $cr->heure_debut ? str_replace(':', 'h', substr($cr->heure_debut, 0, 5)) . ($cr->heure_fin ? ' – ' . str_replace(':', 'h', substr($cr->heure_fin, 0, 5)) : '') : '';
+    @endphp
+    @php $scI = (int) ($dI['score_pourcent'] ?? 0); @endphp
+    <table class="fiche">
+        <tr><td class="lib">Projet</td><td class="val">{{ $tv['f_projet'] }}</td>
+            <td class="lib">Sprint</td><td class="val">{{ $tv['f_sprint'] }}</td></tr>
+        <tr><td class="lib">Date de la review</td><td class="val">{{ $cr->date_reunion->format('d/m/Y') }}</td>
+            <td class="lib">Horaires</td><td class="val">{{ $hI ?: '—' }}</td></tr>
+        <tr><td class="lib">Lieu</td><td class="val">{{ $cr->lieu ?: '—' }}</td>
+            <td class="lib">Rédigé par</td><td class="val">{{ $tv['f_redacteur'] }}</td></tr>
+        <tr><td class="lib">Avancement</td><td colspan="3">@if(isset($txD['perso']['f_avancement'])){{ $tv['f_avancement'] }}@else{{ $txD['avancement_base'] }}  ·  <span class="pct" style="color:#{{ $txD['score_couleur'] }}">{{ $txD['score'] }} %</span>@endif</td></tr>
+        @if($tv['f_goal'] !== '')<tr><td class="lib">Sprint Goal</td><td colspan="3">@include('comptes-rendus._objectifs', ['texte' => $tv['f_goal']])</td></tr>@endif
     </table>
     @elseif($cr->estReunion())
-    <table class="info-tbl syno">
-        <tr><td class="lib">Date</td><td>{{ $cr->date_reunion->format('d/m/Y') }}</td>
-            <td class="lib">Type de réunion</td><td>{{ $cr->type === 'reunion_extraordinaire' ? 'Réunion extraordinaire' : 'Réunion ordinaire' }}</td></tr>
-        <tr><td class="lib">Présidée par</td><td>{{ $cr->president?->nomComplet() ?? '—' }}</td>
-            <td class="lib">Rédigé par</td><td>{{ $cr->redacteur?->nomComplet() ?? '—' }}</td></tr>
-        <tr><td class="lib">Horaires</td><td>{{ $cr->heure_debut ? substr($cr->heure_debut, 0, 5) : '—' }}{{ $cr->heure_fin ? ' → ' . substr($cr->heure_fin, 0, 5) : '' }}</td>
-            <td class="lib">Lieu</td><td>{{ $cr->lieu ?: '—' }}</td></tr>
+    <table class="fiche">
+        <tr><td class="lib">Date</td><td class="val">{{ $cr->date_reunion->format('d/m/Y') }}</td>
+            <td class="lib">Type de réunion</td><td class="val">{{ $cr->type === 'reunion_extraordinaire' ? 'Réunion extraordinaire' : 'Réunion ordinaire' }}</td></tr>
+        <tr><td class="lib">Présidée par</td><td class="val">{{ $cr->president?->nomComplet() ?? '—' }}</td>
+            <td class="lib">Rédigé par</td><td class="val">{{ $tv['f_redacteur'] }}</td></tr>
+        <tr><td class="lib">Horaires</td><td class="val">{{ $hR ?: '—' }}</td>
+            <td class="lib">Lieu</td><td class="val">{{ $cr->lieu ?: '—' }}</td></tr>
     </table>
     @else
     <table class="info-tbl">
@@ -307,21 +429,25 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
         @php $indRapport = \App\Services\RapportReview::indicateurs($d, $cr->sprint); @endphp
         @foreach(\App\Services\RapportReview::modulesVisibles($d) as $mi => $mod)
         <div class="section">
-            <h2>{{ $mi + 1 }}. {{ $mod['titre'] ?? 'Module' }}</h2>
+            <h2><span class="n">{{ $mi + 1 }}.</span> {{ $mod['titre'] ?? 'Module' }}</h2>
             @if(!empty($mod['objectif']))
-            <div class="contenu" style="font-style:italic;color:#64748b;margin-bottom:6px">{{ $mod['objectif'] }}</div>
+            <div class="encadre" style="background:#EAF4FB;border:.75pt solid #BDD7EE;margin-bottom:6px">{{ $mod['objectif'] }}</div>
             @endif
 
             @foreach($mod['sections'] ?? [] as $si => $sec)
                 @if(!empty($sec['titre']))
-                <h3>{{ $mi + 1 }}.{{ $si + 1 }}. {{ $sec['titre'] }}</h3>
+                <h3><span class="n">{{ $mi + 1 }}.{{ $si + 1 }}</span>{{ $sec['titre'] }}</h3>
                 @endif
                 @php $k = 0; @endphp
                 <div class="blocs">
                 @foreach($sec['blocs'] ?? [] as $bloc)
                     @php
                         $coul = \App\Http\Controllers\CompteRenduController::BLOC_COULEURS[$bloc['couleur'] ?? ''] ?? null;
-                        $styleBloc = $coul ? "background:#{$coul[1]};border:1px solid #" . \App\Http\Controllers\CompteRenduController::teinte($coul[2]) . ";padding:8px 12px;border-radius:6px" : '';
+                        $estTab = str_starts_with($bloc['type'] ?? '', 'tableau_');
+                        // En-tête des tableaux du bloc (couleurs composées, sinon couleur du bloc)
+                        $etB = \App\Http\Controllers\CompteRenduController::enteteTableau($bloc);
+                        $styleBloc = ($etB ? "--th:#{$etB['fond']};--th-txt:#{$etB['texte']};--th-filet:#{$etB['filet']};" . ($etB['clair'] ? "--th-bas:1pt solid #{$etB['filet']};" : '') : '')
+                            . ($coul && !$estTab ? "background:#{$coul[1]};border:.75pt solid #" . \App\Http\Controllers\CompteRenduController::teinte($coul[2], 0.4) . ";padding:7px 11px" : '');
                         $lignesSt = \App\Http\Controllers\CompteRenduController::lignesModule($d['stories'] ?? [], $bloc['module'] ?? null, false);
                         $lignesT = \App\Http\Controllers\CompteRenduController::lignesModule($d['taches'] ?? [], $bloc['module'] ?? null, true);
                     @endphp
@@ -332,8 +458,9 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
                         @if(trim(strip_tags($bloc['contenu'] ?? '')) !== '')<div class="contenu" style="--num-prefix:'{{ $mi + 1 }}.{{ $si + 1 }}.'">{!! $bloc['contenu'] !!}</div>@endif
                     @elseif($bloc['type'] === 'indicateurs')
                         <div class="kpis">
-                            @foreach(\App\Services\RapportReview::cartes($indRapport) as [$kv, $kl, $kd])
-                            <div class="kpi"><div class="v">{{ $kv }}</div><div class="l">{{ $kl }}</div>@if($kd)<div class="d">{{ $kd }}</div>@endif</div>
+                            @foreach(\App\Services\RapportReview::cartes($indRapport) as $ki => [$kv, $kl, $kd])
+                            @php $tonK = \App\Http\Controllers\CompteRenduController::tonCarte($kv, $bloc['tons'][$ki] ?? null); @endphp
+                            <div class="kpi" style="background:#{{ $tonK['bg'] }};border-color:#{{ $tonK['bord'] }}"><div class="v" style="color:#{{ $tonK['couleur'] }}">{{ $kv }}</div><div class="l" style="color:#{{ $tonK['label'] }}">{{ $kl }}</div>@if($kd)<div class="d" style="color:#{{ $tonK['detail'] }}">{{ $kd }}</div>@endif</div>
                             @endforeach
                         </div>
                         @if(count($indRapport['par_dev']) > 1)
@@ -346,7 +473,7 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
                         @php $k++; @endphp
                         <h4 style="{{ $coul ? 'color:#' . $coul[2] : '' }}">{{ $mi + 1 }}.{{ $si + 1 }}.{{ $k }}. {{ $bloc['texte'] }}</h4>
                     @elseif($bloc['type'] === 'commentaire' && trim($bloc['contenu'] ?? '') !== '')
-                        <div class="commentaire" style="{{ $coul ? '' : 'background:#f8fafc;border:1px solid #dfe5ec;padding:8px 12px;border-radius:6px' }}">
+                        <div class="commentaire" style="{{ $coul ? '' : 'background:#F5F7FA;border:.75pt solid #D5DCE4;padding:7px 11px' }}">
                             <div class="com-tete">Commentaire · {{ $bloc['auteur'] ?? '' }} · {{ $bloc['date'] ?? '' }}</div>
                             <div style="white-space:pre-line">{{ $bloc['contenu'] }}</div>
                         </div>
@@ -390,7 +517,7 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
                                 @foreach($g['taches'] as $t)
                                 <tr class="l-tache">
                                     <td><span class="{{ !empty($t['termine']) ? 'ok' : 'ko' }}">{!! !empty($t['termine']) ? '&#10003;' : '&#10007;' !!}</span> {{ $t['tache'] }}</td>
-                                    <td class="l-fait">{{ !empty($t['termine']) ? 'Réalisée' : 'Non réalisée' }}</td>
+                                    <td class="l-fait st {{ !empty($t['termine']) ? 'st-ok' : 'st-ko' }}">{{ !empty($t['termine']) ? 'Réalisée' : 'Non réalisée' }}</td>
                                     <td style="text-align:center">{{ $t['points'] ?? '' }}</td>
                                     <td>{{ $t['attribution'] ?? '' }}</td>
                                     <td class="l-obs-col">{{ \App\Models\Tache::libelleQualification($t['observation'] ?? '') }}</td>
@@ -457,7 +584,7 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
                         </table>
                     @elseif($bloc['type'] === 'reference' && !empty($bloc['contenu']))
                         @php [$rLabel, $rBg, $rBorder] = $refStyles[$bloc['ref_type'] ?? 'remarque'] ?? $refStyles['remarque']; @endphp
-                        <div style="background:{{ $rBg }};border:1px solid #{{ \App\Http\Controllers\CompteRenduController::teinte($rBorder) }};border-radius:6px;padding:8px 12px">
+                        <div style="background:{{ $rBg }};border:.75pt solid #{{ \App\Http\Controllers\CompteRenduController::teinte($rBorder, 0.4) }};padding:7px 11px">
                             <div style="font-weight:700;color:{{ $rBorder }};font-size:9.5pt;margin-bottom:3px;text-transform:uppercase">{{ $rLabel }}</div>
                             <div class="contenu" style="padding:0;--num-prefix:'{{ $mi + 1 }}.{{ $si + 1 }}.'">{!! $bloc['contenu'] !!}</div>
                         </div>
@@ -544,8 +671,11 @@ body{font-family:{!! \App\Http\Controllers\CompteRenduController::police($cr->ge
         @endif
     @endif
 
+    @if($cr->type === 'demo_sprint' || $cr->estReunion())
+    <div class="signature">{{ $tv['s_societe'] }}<br><strong>{{ $tv['s_nom'] }}</strong>@if($tv['s_fonction'] !== '')<br><em>{{ $tv['s_fonction'] }}</em>@endif</div>
+    @endif
     {{-- PIED DE PAGE --}}
-    <div class="footer">
+    <div class="footer{{ $cr->type === 'demo_sprint' || $cr->estReunion() ? ' no-print' : '' }}">
         <span>{{ $mef['pied'] ?? 'SOUMAFÊ - Document généré le ' . now()->format('d/m/Y à H:i') }}</span>
         <span>{{ $cr->estConfirme() ? 'Document confirmé' : 'Brouillon' }}</span>
     </div>

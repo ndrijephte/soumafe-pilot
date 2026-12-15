@@ -110,6 +110,26 @@
 .sp-item .rich-editor{min-height:56px;background:#fff}
 .sp-bas{display:block;margin:8px 0 0 22px;border-style:dashed}
 .cr-edit.reu .syno-doc{font-size:var(--r-titre,1.35rem)}
+/* Bandeau du compte rendu de réunion (aperçu de l'en-tête du PDF et du Word) */
+.cr-edit.reu .reu-bandeau{display:flex;min-height:104px;margin-bottom:14px;border-radius:4px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.1)}
+.cr-edit.reu .reu-bandeau .b-logo{flex:0 0 104px;background:#1F3864;display:flex;align-items:center;justify-content:center;padding:8px}
+.cr-edit.reu .reu-bandeau .b-logo img{height:70px;width:auto}
+.cr-edit.reu .reu-bandeau .b-txt{flex:1;background:#0070C0;color:#fff;text-align:center;padding:10px 16px;display:flex;flex-direction:column;justify-content:center;font-size:.82rem;line-height:1.4}
+.cr-edit.reu .reu-bandeau .b-dept{color:#D6E4F0}
+.cr-edit.reu .reu-bandeau .b-titre{font-size:1.3rem;font-weight:700;text-transform:uppercase;margin:3px 0 2px}
+.cr-edit.reu .reu-bandeau .b-proj{font-weight:700}
+.cr-edit.reu .reu-bandeau .b-sprint{font-weight:700;color:#CBD3DE}
+/* Textes générés modifiables : repère discret au survol, crayon une fois reformulés */
+.perso{outline:none;border-radius:2px;cursor:text;padding:0 1px;transition:box-shadow .12s}
+.perso:hover{box-shadow:0 0 0 1px rgba(147,197,253,.95)}
+.perso:focus{box-shadow:0 0 0 2px #93c5fd}
+.perso:empty::before{content:'…';opacity:.55}
+.perso[data-modifie]::after{content:'\270E';font-size:.72em;opacity:.55;margin-left:4px;font-style:normal}
+.perso.goal{display:block;white-space:pre-line}
+.reu-signature{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.06),0 6px 20px rgba(15,23,42,.04);padding:16px 24px;margin:0 0 22px;text-align:right;font-size:.88rem;line-height:1.5;color:#404040}
+.reu-signature .sig-lib{float:left;font-size:.7rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#2e74b5}
+.reu-signature .sig{display:inline-block;border-top:1.5px solid #D5DCE4;padding-top:2px;min-width:240px}
+.cr-edit.reu .reu-bandeau .b-date{font-style:italic;color:#D6E4F0}
 .cr-edit.reu .section-head h3{font-size:var(--r-sec,1.15rem)!important}
 .cr-edit.reu .derou-item > .derou-tete > label{font-size:var(--r-st,1rem)!important}
 .cr-edit.reu .sp-titre,.cr-edit.reu .sp-num{font-size:var(--r-sst,.9rem)}
@@ -450,6 +470,155 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
 .be-livraison tr.be-sous td:first-child{display:flex;align-items:flex-start;gap:6px;padding-left:18px}
 .be-livraison tr.be-sous textarea{font-size:.82rem}
 .be-livraison .be-fleche{color:#94a3b8;margin-top:5px}
+
+/* ===== Rapport de review : éditeur WYSIWYG, la feuille reprend la charte du PDF et du Word ===== */
+.doc-reglages{padding:12px 18px}
+.doc-reglages .reg-ligne{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;font-size:.78rem;color:#64748b}
+.doc-reglages .ep-lib{font-weight:600;color:#1F4E79}
+.doc-reglages .reg-titre{display:inline-flex;align-items:center;gap:6px;flex:1 1 320px}
+.doc-reglages .reg-titre input{flex:1;min-width:0;border:1px solid #e2e8f0;border-radius:6px;padding:4px 8px;font-size:.8rem;color:#1e293b}
+.doc-reglages .reg-titre input:focus{outline:none;border-color:#93c5fd}
+.doc-reglages .reg-ctl{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.doc-reglages .syno-ep{margin-top:10px}
+.cr-edit.demo .feuille{--police:'Times New Roman',Times,serif;--ui:'Segoe UI',Calibri,sans-serif;background:#fff;max-width:880px;margin:0 auto 8px;padding:52px 60px 56px;box-shadow:0 2px 14px rgba(15,23,42,.12);border-radius:2px;color:#404040;font-size:var(--t-txt,12pt);line-height:1.5}
+.cr-edit.demo .feuille,.cr-edit.demo .feuille *{font-family:var(--police)}
+/* Les commandes d'édition gardent la police de l'application */
+.cr-edit.demo .feuille :is(.be-bloc-head,.be-ajout,.be-ajout-menu,.rich-toolbar,.be-reglages,.be-mod-actions,.be-sec-actions,.be-add-sec,.be-add-mod,.be-legende,.be-kpis-note,.be-tab-aide,.be-coul-menu,.be-ctitre-menu,.syno-alerte),
+.cr-edit.demo .feuille :is(.be-bloc-head,.be-ajout,.be-ajout-menu,.rich-toolbar,.be-reglages,.be-mod-actions,.be-sec-actions,.be-legende,.be-coul-menu,.be-ctitre-menu) *{font-family:var(--ui)}
+/* Bandeau */
+.cr-edit.demo .f-bandeau{display:flex;min-height:104px;margin-bottom:8px}
+.cr-edit.demo .f-bandeau .b-logo{flex:0 0 104px;background:#1F3864;display:flex;align-items:center;justify-content:center;padding:8px}
+.cr-edit.demo .f-bandeau .b-logo img{height:70px;width:auto}
+.cr-edit.demo .f-bandeau .b-txt{flex:1;background:#0070C0;color:#fff;text-align:center;padding:8px 16px;display:flex;flex-direction:column;justify-content:center;font-size:10pt;line-height:1.35}
+.cr-edit.demo .f-bandeau .b-dept{color:#D6E4F0}
+.cr-edit.demo .f-bandeau .b-titre{font-size:var(--t-bandeau,16pt);font-weight:700;text-transform:uppercase;margin:3px 0 2px}
+.cr-edit.demo .f-bandeau .b-proj{font-weight:700;text-transform:uppercase}
+.cr-edit.demo .f-bandeau .b-sprint{font-weight:700;color:#CBD3DE}
+.cr-edit.demo .f-bandeau .b-date{font-style:italic;color:#D6E4F0}
+/* Synthèse Volet / Résultat */
+.cr-edit.demo .f-fiche{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:1.4;margin:0 0 16px}
+.cr-edit.demo .f-fiche td{border:1px solid #C9D7E6;padding:5px 9px;vertical-align:middle;color:#404040;text-align:left}
+.cr-edit.demo .f-fiche td.lib{background:#EEF3F9;color:#1F3864;font-weight:700;font-size:9pt;width:18.2%;white-space:nowrap}
+.cr-edit.demo .f-fiche td.val{width:31.8%}
+.cr-edit.demo .f-fiche .pct{font-weight:700}
+.cr-edit.demo .f-fiche :is(input,select){border:1px solid transparent;background:transparent;border-radius:3px;padding:1px 3px;margin:-2px -4px;font-size:9.5pt;color:#404040;max-width:100%}
+.cr-edit.demo .f-fiche :is(input,select):hover{border-color:#cbd5e1;background:#fff}
+.cr-edit.demo .f-fiche :is(input,select):focus{outline:none;border-color:#93c5fd;background:#fff}
+.cr-edit.demo .f-fiche .f-lieu{width:100%}
+.cr-edit.demo .f-fiche .f-heures{white-space:nowrap}
+.cr-edit.demo .f-fiche ul,.cr-edit.demo .f-fiche ol{margin:0 0 0 16px}
+.cr-edit.reu .syno-tbl{border-collapse:collapse;border:none;border-radius:0;overflow:visible}
+.cr-edit.reu .syno-tbl :is(th,td){border:1px solid #C9D7E6}
+.cr-edit.reu .syno-tbl th{background:#EEF3F9;color:#1F3864;font-weight:700;width:18%}
+.cr-edit.reu .syno-tbl tr:last-child :is(th,td){border-bottom:1px solid #C9D7E6}
+.cr-edit.demo .f-synthese{width:100%;border-collapse:collapse;font-size:9pt;line-height:1.4;margin-bottom:12px}
+.cr-edit.demo .f-synthese th{background:#2E75B6;color:#fff;font-weight:700;font-size:8.5pt;letter-spacing:.2px;text-align:center;padding:4px 8px;border:none}
+.cr-edit.demo .f-synthese td{padding:4px 8px;border:none;border-bottom:1px solid #E3E8EF;color:#404040;text-align:justify;vertical-align:middle}
+.cr-edit.demo .f-synthese tbody tr:last-child td{border-bottom:1px solid #2E75B6}
+.cr-edit.demo .f-synthese td.lib{width:33%;font-weight:700;color:#1F3864}
+.cr-edit.demo .f-synthese td.f-review{text-align:left}
+.cr-edit.demo .f-synthese tbody tr:nth-child(even) td{background:#F7F9FC}
+.cr-edit.demo .f-synthese input,.cr-edit.demo .f-synthese select{border:1px solid transparent;background:transparent;border-radius:3px;padding:1px 3px;font-size:9pt;color:#404040;max-width:100%}
+.cr-edit.demo .f-synthese input:hover,.cr-edit.demo .f-synthese select:hover{border-color:#cbd5e1;background:#fff}
+.cr-edit.demo .f-synthese input:focus,.cr-edit.demo .f-synthese select:focus{outline:none;border-color:#93c5fd;background:#fff}
+.cr-edit.demo .f-review{white-space:nowrap}
+.cr-edit.demo .f-review .sep{color:#94a3b8;margin:0 4px}
+.cr-edit.demo .f-review .f-lieu{width:200px}
+/* Grands titres (parties) : bandeau gris-bleu, numéro bleu, intitulé bleu marine en capitales, filet bleu */
+.cr-edit.demo .feuille .be-module{background:none;border:none;border-radius:0;box-shadow:none;margin:0 0 6px;overflow:visible}
+.cr-edit.demo .feuille .be-mod-head{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"num titre" "obj obj";align-items:center;background:none;border:none;border-radius:0;padding:0;margin-top:14px}
+.cr-edit.demo .feuille .be-mod-head .be-handle{position:absolute;left:-26px;top:6px;padding:0}
+.cr-edit.demo .feuille .be-num-mod{grid-area:num;width:auto;height:auto;border-radius:0;margin:0;padding:4px 0 3px 8px;background:var(--tm-bg,#D5DCE4);border-bottom:1.5px solid var(--tm-filet,#2E75B6);color:var(--tm-acc,#2E75B6);font-size:var(--t-mod,16pt);font-weight:700;align-self:stretch;display:flex;align-items:center}
+.cr-edit.demo .feuille .be-num-mod::after{content:'.';margin-right:6px}
+.cr-edit.demo .feuille .be-mod-fields{display:contents}
+.cr-edit.demo .feuille .be-mod-fields .be-mod-titre{display:block;width:100%;resize:none;overflow:hidden;line-height:1.3;font-family:var(--police);grid-area:titre;background:var(--tm-bg,#D5DCE4);border:none;border-bottom:1.5px solid var(--tm-filet,#2E75B6);border-radius:0;padding:4px 8px 3px 0;color:var(--tm-txt,#1F3864);font-size:var(--t-mod,16pt);font-weight:700;text-transform:uppercase;letter-spacing:.2px;align-self:stretch}
+.cr-edit.demo .feuille .be-mod-fields input.be-mod-obj{grid-area:obj;margin-top:6px;background:#EAF4FB;border:1px solid #BDD7EE;border-radius:0;padding:6px 11px;font-size:11pt;font-style:normal;color:#404040}
+.cr-edit.demo .feuille .be-mod-fields input.be-mod-obj:placeholder-shown{background:transparent;border-color:transparent;padding:2px 10px;margin-top:2px}
+.cr-edit.demo .feuille .be-mod-fields input.be-mod-obj:placeholder-shown:not(:focus){height:22px}
+.cr-edit.demo .feuille .be-mod-fields input:focus{outline:none;box-shadow:inset 0 -2px 0 #93c5fd}
+.cr-edit.demo .feuille .be-mod-fields .be-mod-titre::placeholder{text-transform:none;font-weight:400;font-size:.9rem;color:#94a3b8}
+.cr-edit.demo .feuille .be-mod-fields .be-mod-titre:focus{outline:none;box-shadow:inset 0 -2px 0 #93c5fd}
+.cr-edit.demo .feuille .be-mod-fields .be-reglages{position:absolute;z-index:20;right:0;top:-30px;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(15,23,42,.14);padding:3px 6px}
+.cr-edit.demo .feuille .be-mod-actions{position:absolute;right:0;top:-30px;padding:3px 4px;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(15,23,42,.14);display:flex;gap:2px}
+.cr-edit.demo .feuille .be-mod-fields .be-reglages{right:96px}
+.cr-edit.demo .feuille .be-section:has(> .be-sec-head .be-sec-titre:placeholder-shown):not(:hover):not(:focus-within) > .be-sec-head{background:transparent;border-bottom-color:transparent}
+.cr-edit.demo .feuille .be-section:has(> .be-sec-head .be-sec-titre:placeholder-shown):not(:hover):not(:focus-within) > .be-sec-head .be-num-sec{color:#cbd5e1}
+.cr-edit.demo .feuille .be-mod-body{padding:4px 0 0}
+/* Sous-titres (sections) : bandeau bleu clair, liseré bleu, bleu marine */
+.cr-edit.demo .feuille .be-section{margin:8px 0 10px}
+.cr-edit.demo .feuille .be-sec-head{position:relative;background:var(--ts-bg,#D5E8F0);border:none;border-bottom:var(--ts-filet,1px solid transparent);border-radius:0;padding:3px 8px;gap:8px}
+.cr-edit.demo .feuille .be-sec-head .be-handle{position:absolute;left:-26px}
+.cr-edit.demo .feuille .be-num-sec{color:var(--ts-acc,#2E75B6);font-size:var(--t-sec,14pt);font-weight:700}
+.cr-edit.demo .feuille .be-sec-head input{background:transparent;color:var(--ts-txt,#1F3864);font-size:var(--t-sec,14pt);font-weight:700;padding:1px 0}
+.cr-edit.demo .feuille .be-sec-head .be-reglages{position:absolute;right:70px;top:-30px;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(15,23,42,.14);padding:3px 6px}
+/* Blocs : texte du rapport */
+.cr-edit.demo .feuille .be-blocs{padding:4px 0 0;row-gap:8px}
+.cr-edit.demo .feuille .be-bloc-body{padding:2px 0}
+.cr-edit.demo .feuille .be-bloc:hover{background:transparent;box-shadow:0 0 0 1px #e2e8f0}
+.cr-edit.demo .feuille .be-bloc-body .rich-editor{font-size:var(--t-txt,12pt);line-height:1.5;color:#404040;text-align:justify;padding:2px 4px}
+.cr-edit.demo .feuille .be-sstitre{border-bottom:1px dotted #BDD7EE}
+.cr-edit.demo .feuille .be-sstitre .be-num,.cr-edit.demo .feuille .be-sstitre-txt{color:#2E75B6;font-size:12pt;font-weight:700}
+/* Encadrés et blocs colorés : fond teinté, liseré de la couleur du bloc */
+.cr-edit.demo .feuille .be-bloc[data-couleur]{border:1px solid color-mix(in srgb,var(--bc-bd) 40%,#fff);border-radius:0}
+.cr-edit.demo .feuille .be-bloc[data-couleur] .be-bloc-body{border-radius:0;padding:6px 10px}
+.cr-edit.demo .feuille .be-bloc[data-couleur][data-type^="tableau_"]{border:none;--th:var(--bc-bd)}
+.cr-edit.demo .feuille .be-bloc[data-couleur][data-type^="tableau_"] .be-bloc-body{background:none;padding:2px 0}
+.cr-edit.demo .feuille .be-ref{border-radius:0;border:1px solid color-mix(in srgb,currentColor 35%,#fff)!important}
+.cr-edit.demo .feuille .be-com{border-radius:0;background:#F5F7FA;border:1px solid #D5DCE4;padding:7px 11px}
+/* Tableaux : en-tête bleu marine, texte 9 pt, filets gris, lignes alternées */
+.cr-edit.demo .feuille .be-tab{border-collapse:collapse;border:none;border-radius:0;font-size:9pt;line-height:1.35}
+.cr-edit.demo .feuille .be-tab th{background:var(--th,#1F3864);color:var(--th-txt,#fff);box-shadow:inset 0 -1.5px 0 var(--th-bas,transparent);font-size:8.5pt;font-weight:700;text-transform:none;letter-spacing:.2px;text-align:center;padding:5px 6px;border:none}
+.cr-edit.demo .feuille .be-tab td{border:none;border-bottom:1px solid #E3E8EF;padding:4px 6px;color:#404040;font-size:9pt}
+.cr-edit.demo .feuille .be-tab tbody tr:nth-child(even) td{background:#F7F9FC}
+.cr-edit.demo .feuille .be-tab tbody tr:last-child td{border-bottom:1px solid var(--th-filet,var(--th,#1F3864))}
+/* Composition de l'en-tête des tableaux */
+.be-ent-wrap{position:relative;display:inline-flex}
+.be-ent-ico{display:inline-block;width:15px;height:12px;border:1px solid #94a3b8;border-radius:2px;background:linear-gradient(var(--th,#1F3864) 0 4px,#fff 4px);vertical-align:middle}
+.be-ent-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:46;background:#fff;border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.2);padding:12px;width:262px;text-align:left;cursor:default}
+.be-ent-menu,.be-ent-menu *{font-family:var(--ui,'Segoe UI',sans-serif)!important}
+.be-ent-menu .apercu{display:flex;border-radius:4px;overflow:hidden;margin-bottom:10px;font-size:.72rem;font-weight:700;border:1px solid #e2e8f0}
+.be-ent-menu .apercu span{flex:1;text-align:center;padding:6px 2px;background:var(--th,#1F3864);color:var(--th-txt,#fff);box-shadow:inset 0 -1.5px 0 var(--th-bas,transparent)}
+.be-ent-menu .t{font-size:.7rem;font-weight:600;color:#64748b;margin:6px 0 5px}
+.be-ent-menu .g{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.be-ent-menu .g button{height:24px;border-radius:5px;border:1px solid rgba(15,23,42,.15);cursor:pointer;padding:0;font-size:.72rem;font-weight:700}
+.be-ent-menu .g.txt button{border-radius:50%;width:24px;background:#f1f5f9}
+.be-ent-menu .g button.actif{box-shadow:0 0 0 2px #fff,0 0 0 4px #2E75B6}
+.be-ent-menu .act{display:flex;gap:6px;margin-top:10px}
+.be-ent-menu .act button{flex:1;border:1px solid #e2e8f0;background:#f8fafc;border-radius:6px;padding:5px 4px;font-size:.72rem;color:#334155;cursor:pointer}
+.be-ent-menu .act button:hover{border-color:#2E75B6;color:#1F3864}
+.cr-edit.demo .feuille .be-tab tbody tr:hover td{background:#EEF4FB}
+.cr-edit.demo .feuille .be-tab :is(input,select,textarea){font-size:9pt;color:#404040;padding:2px 4px}
+.cr-edit.demo .feuille .be-livraison tr.be-us>td{background:#F3F6FA;border-top:none}
+.cr-edit.demo .feuille .be-tab tr.be-grp td{color:#2E75B6;font-size:10pt}
+/* Cartes d'indicateurs teintées selon le niveau atteint */
+.cr-edit.demo .feuille .be-kpis{display:flex;gap:4px}
+.cr-edit.demo .feuille .be-kpi{position:relative;flex:1;background:var(--k-bg,#D5E8F0);border:1px solid var(--k-bd,#BDD7EE);border-radius:0;text-align:center;padding:9px 4px 8px;cursor:pointer;transition:box-shadow .15s}
+.cr-edit.demo .feuille .be-kpi:hover{box-shadow:0 0 0 2px #93c5fd}
+.cr-edit.demo .feuille .be-kpi .v{font-size:22pt;line-height:1.15;color:var(--k-c,#1F3864)}
+.cr-edit.demo .feuille .be-kpi .l{font-size:8pt;font-weight:400;color:var(--k-l,#404040);text-transform:none;letter-spacing:0}
+.cr-edit.demo .feuille .be-kpi .d{font-size:7.5pt;color:var(--k-d,#6B6560)}
+.be-kpi-menu{display:none;position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);z-index:45;background:#fff;border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.2);padding:10px;width:228px;cursor:default;text-align:left}
+.be-kpi-menu.ouvert{display:block}
+.be-kpi-menu,.be-kpi-menu *{font-family:var(--ui,'Segoe UI',sans-serif)!important}
+.be-kpi-menu .t{font-size:.7rem;font-weight:600;color:#64748b;margin-bottom:6px}
+.be-kpi-menu .g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.be-kpi-menu .g button{height:26px;border-radius:6px;border:1px solid var(--b);background:var(--f);cursor:pointer;padding:0;color:var(--c);font-size:.72rem;font-weight:700}
+.be-kpi-menu .g button.actif{box-shadow:0 0 0 2px #fff,0 0 0 4px #2E75B6}
+.be-kpi-menu .auto{margin-top:8px;width:100%;border:1px dashed #cbd5e1;background:#f8fafc;border-radius:6px;padding:5px;font-size:.74rem;color:#475569;cursor:pointer}
+.be-kpi-menu .auto.actif{border-style:solid;border-color:#2E75B6;color:#1F3864}
+/* Fond des titres : pastilles carrées */
+.be-ftitre-btn span{border-radius:3px!important;border:1px solid rgba(15,23,42,.18)}
+.be-ftitre .be-ctitre-menu{flex-wrap:wrap;width:178px}
+.be-ftitre .be-ctitre-menu button{border-radius:4px;border:1px solid rgba(15,23,42,.15);width:26px;height:22px;font-size:.7rem;font-weight:700}
+/* Verdict */
+.cr-edit.demo .feuille .be-verdict-choix span.lib{color:#1F3864;font-size:9pt}
+.cr-edit.demo .feuille .be-verdict-choix span{border-radius:0;font-size:9pt}
+/* Ajouts : discrets sur la feuille */
+.cr-edit.demo .feuille .be-add-mod{margin-top:18px;border:1px dashed #cbd5e1;border-radius:6px;background:none;color:#94a3b8;font-size:.82rem;font-weight:600;padding:8px}
+.cr-edit.demo .feuille .be-add-mod:hover{border-color:#2E75B6;color:#2E75B6;background:#f8fbff}
+/* Signature */
+.cr-edit.demo .f-signature{margin-top:30px;padding-top:2px;border-top:1.5px solid #D5DCE4;text-align:right;font-size:9.5pt;line-height:1.45;color:#404040}
+@media(max-width:900px){.cr-edit.demo .feuille{padding:24px 16px}.cr-edit.demo .feuille .be-mod-head .be-handle,.cr-edit.demo .feuille .be-sec-head .be-handle{display:none}.cr-edit.demo .f-review{white-space:normal}}
 </style>
 
 <div class="cr-edit {{ $cr->type === 'demo_sprint' ? 'demo' : ($cr->estReunion() ? 'reu' : '') }}">
@@ -483,19 +652,28 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
     @if($cr->type !== 'demo_sprint')<nav class="cr-sommaire" id="cr-sommaire" aria-label="Sections du compte rendu"></nav>@endif
 
     <form method="POST" action="{{ route('comptes-rendus.update', $cr) }}" id="cr-form">
+    @php
+        // Textes générés (bandeau, fiche, signature) : modifiables sur place ; vidés, ils reviennent au texte automatique
+        $txE = \App\Http\Controllers\CompteRenduController::textesDocument($cr, $donnees);
+        $pe = fn(string $cle, string $classe = '', ?string $html = null) => '<span class="perso ' . $classe . '" contenteditable="plaintext-only" spellcheck="false" data-perso="' . $cle . '"'
+            . (isset($txE['perso'][$cle]) ? ' data-modifie="1"' : '') . ' data-auto="' . e($txE['auto'][$cle] ?? '') . '" title="Texte modifiable : videz-le pour revenir au texte automatique">'
+            . ($html !== null && !isset($txE['perso'][$cle]) ? $html : e($txE['v'][$cle] ?? '')) . '</span>';
+    @endphp
+    @if($cr->type === 'demo_sprint' || $cr->estReunion())<input type="hidden" name="perso_json" id="perso-json" value="{{ json_encode((object) $txE['perso'], JSON_UNESCAPED_UNICODE) }}">@endif
         @csrf @method('PUT')
 
         @php
             $mef = $donnees['mise_en_forme'] ?? [];
             $taillesMef = [9, 10, 10.5, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28];
-            // Police de rendu (PDF et Word) : Segoe UI par défaut
+            // Police de rendu (PDF et Word) : Times New Roman pour le rapport de review (charte du modèle), Segoe UI sinon
+            $polDef = \App\Http\Controllers\CompteRenduController::policeDefaut($cr);
             $choixPolice = '<select class="taille police" data-cle="police" title="Police du PDF et du Word">'
-                . collect(\App\Http\Controllers\CompteRenduController::POLICES)->map(fn($p, $k) => '<option value="' . ($k === 'segoe' ? '' : $k) . '" style="font-family:' . e($p[1]) . '"' . (($mef['police'] ?? '') === ($k === 'segoe' ? '' : $k) || (($mef['police'] ?? '') === 'segoe' && $k === 'segoe') ? ' selected' : '') . '>' . e($p[0]) . ($k === 'segoe' ? ' (par défaut)' : '') . '</option>')->join('') . '</select>';
+                . collect(\App\Http\Controllers\CompteRenduController::POLICES)->map(fn($p, $k) => '<option value="' . ($k === $polDef ? '' : $k) . '" style="font-family:' . e($p[1]) . '"' . (($mef['police'] ?? '') === ($k === $polDef ? '' : $k) || (($mef['police'] ?? '') === $polDef && $k === $polDef) ? ' selected' : '') . '>' . e($p[0]) . ($k === $polDef ? ' (par défaut)' : '') . '</option>')->join('') . '</select>';
             // En-tête et pied de page du PDF et du Word : textes libres (vides = textes par défaut), numéro de page, logo
             $coche = fn(string $cle, string $lib) => '<label class="ep-chk"><input type="hidden" name="mise_en_forme[' . $cle . ']" value="0"><input type="checkbox" name="mise_en_forme[' . $cle . ']" value="1"' . (($mef[$cle] ?? true) ? ' checked' : '') . '> ' . $lib . '</label>';
             $entetePied = '<div class="syno-ep"><span class="ep-lib">En-tête et pied de page</span>'
-                . '<label class="ep-txt">En-tête <input name="mise_en_forme[entete]" maxlength="150" value="' . e($mef['entete'] ?? '') . '" placeholder="Par défaut : SOUMAFÊ - Pilotage des opérations"></label>'
-                . '<label class="ep-txt">Pied de page <input name="mise_en_forme[pied]" maxlength="150" value="' . e($mef['pied'] ?? '') . '" placeholder="Par défaut : SOUMAFÊ - Document généré le…"></label>'
+                . '<label class="ep-txt">En-tête <input name="mise_en_forme[entete]" maxlength="150" value="' . e($mef['entete'] ?? '') . '" placeholder="' . ($cr->type === 'demo_sprint' ? 'Par défaut : SOUMAFÊ — projet | Rapport de review' : ($cr->estReunion() ? 'Par défaut : SOUMAFÊ — Compte rendu de réunion' : 'Par défaut : SOUMAFÊ - Pilotage des opérations')) . '"></label>'
+                . '<label class="ep-txt">Pied de page <input name="mise_en_forme[pied]" maxlength="150" value="' . e($mef['pied'] ?? '') . '" placeholder="' . ($cr->type === 'demo_sprint' ? 'Par défaut : Confidentiel — Usage interne' : ($cr->estReunion() ? 'Par défaut : Confidentiel — Usage interne' : 'Par défaut : SOUMAFÊ - Document généré le…')) . '"></label>'
                 . $coche('num_page', 'Numéro de page') . $coche('logo', 'Logo') . '</div>';
             // Lecture seule : valeurs conservées telles quelles à l'enregistrement
             $entetePiedCache = collect(['entete', 'pied'])->map(fn($k) => '<input type="hidden" name="mise_en_forme[' . $k . ']" value="' . e($mef[$k] ?? '') . '">')->join('')
@@ -511,32 +689,16 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
             $taille = fn(string $cle, string $titre) => '<select class="taille" data-cle="' . $cle . '" title="' . e($titre) . '"><option value="">Aa</option>'
                 . collect($taillesMef)->map(fn($pt) => '<option value="' . $pt . '"' . ((string) ($mef[$cle] ?? '') === (string) $pt ? ' selected' : '') . '>' . str_replace('.', ',', $pt) . ' pt</option>')->join('') . '</select>';
         @endphp
-        <section class="syno" data-sect="entete">
-            @foreach(['titre', 'section', 'sous_titre', 'sous_sous_titre', 'texte', 'couleur_section', 'couleur_sous_titre', 'police'] as $cle)<input type="hidden" name="mise_en_forme[{{ $cle }}]" id="mef-{{ $cle }}" value="{{ $mef[$cle] ?? '' }}">@endforeach
-            <div class="syno-tete">
-                <span class="syno-lib">Rapport de Review Sprint</span>
-                <div class="syno-titre">
-                    @if($ecrit)<input name="titre" value="{{ $cr->titre }}" class="syno-doc" placeholder="Titre du document">{!! $taille('titre', 'Taille du titre du document (PDF et Word)') !!}
-                    @else<div class="syno-doc">{{ $cr->titre }}</div>@endif
-                </div>
+        <section class="syno doc-reglages" data-sect="entete">
+            @foreach(['titre', 'section', 'sous_titre', 'sous_sous_titre', 'texte', 'couleur_section', 'couleur_sous_titre', 'fond_section', 'fond_sous_titre', 'police'] as $cle)<input type="hidden" name="mise_en_forme[{{ $cle }}]" id="mef-{{ $cle }}" value="{{ $mef[$cle] ?? '' }}">@endforeach
+            <div class="reg-ligne">
+                <span class="ep-lib">Document</span>
+                <label class="reg-titre">Titre <input name="titre" value="{{ $cr->titre }}" placeholder="Titre du document" maxlength="255"></label>
+                <span class="reg-ctl">Police {!! $choixPolice !!}</span>
+                <span class="reg-ctl">Texte {!! $taille('texte', 'Taille du texte (PDF et Word)') !!}</span>
+                <span class="reg-ctl">Titre du bandeau {!! $taille('titre', 'Taille du titre du bandeau (PDF et Word)') !!}</span>
             </div>
-            <table class="syno-tbl">
-                <tr><th>Sprint</th><td>
-                    @if($sprintsRattachables->isNotEmpty())
-                    <select name="sprint_id"><option value="">— Choisir le sprint : ses user stories et ses tâches seront reprises —</option>
-                        @foreach($sprintsRattachables as $s)<option value="{{ $s->id }}">{{ $s->projet?->libelle }} · Sprint {{ $s->numero }} ({{ $s->date_debut->format('d/m') }} → {{ $s->date_fin->format('d/m/Y') }})</option>@endforeach
-                    </select><div class="syno-alerte">Ce rapport n'est rattaché à aucun sprint : choisissez-le puis enregistrez.</div>
-                    @elseif($sp)<strong>Sprint {{ $sp->numero }}</strong> · {{ $sp->projet?->libelle }} <span class="syno-gris">· du {{ $sp->date_debut->format('d/m/Y') }} au {{ $sp->date_fin->format('d/m/Y') }}</span>
-                    @else — @endif
-                </td>
-                    <th>Score</th><td><strong><span id="be-score-header">{{ $donnees['score_pourcent'] ?? 0 }}%</span></strong> <span class="syno-gris">· {{ $donnees['points_realises'] ?? 0 }}/{{ $donnees['total_points'] ?? 0 }} pts</span></td></tr>
-                <tr><th>Sprint Goal</th><td colspan="3">@include('comptes-rendus._objectifs', ['texte' => $goal])</td></tr>
-                <tr><th>Date de la review</th><td>@if($pilote)<input type="date" name="date_reunion" value="{{ old('date_reunion', $cr->date_reunion->format('Y-m-d')) }}" required>@else{{ $cr->date_reunion->format('d/m/Y') }}@endif</td>
-                    <th>Horaires</th><td>@if($ecrit)<input type="time" name="heure_debut" value="{{ $cr->heure_debut ? substr($cr->heure_debut, 0, 5) : '' }}"> <span class="syno-gris">→</span> <input type="time" name="heure_fin" value="{{ $cr->heure_fin ? substr($cr->heure_fin, 0, 5) : '' }}">@else{{ $cr->heure_debut ? substr($cr->heure_debut, 0, 5) : '—' }}{{ $cr->heure_fin ? ' → ' . substr($cr->heure_fin, 0, 5) : '' }}@endif</td></tr>
-                <tr><th>Lieu</th><td>@if($ecrit)<input name="lieu" value="{{ $cr->lieu }}" placeholder="Lieu de la review">@else{{ $cr->lieu ?: '—' }}@endif</td>
-                    <th>Rédacteur</th><td>{{ $cr->redacteur?->nomComplet() ?? '—' }}</td></tr>
-            </table>
-            @if($ecrit)<div class="syno-pied">Police du document : {!! $choixPolice !!} · Taille du texte : {!! $taille('texte', 'Taille du texte (PDF et Word)') !!} <span class="syno-gris">· les tailles des titres se règlent sur les titres eux-mêmes (Aa).</span></div>{!! $entetePied !!}@else{!! $entetePiedCache !!}@endif
+            {!! $entetePied !!}
         </section>
         @elseif($cr->estReunion())
         {{-- RÉUNION : tableau signalétique (en-tête du document), comme le rapport de review --}}
@@ -545,8 +707,20 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
             $taille = fn(string $cle, string $titre) => '<select class="taille" data-cle="' . $cle . '" title="' . e($titre) . '"><option value="">Aa</option>'
                 . collect($taillesMef)->map(fn($pt) => '<option value="' . $pt . '"' . ((string) ($mef[$cle] ?? '') === (string) $pt ? ' selected' : '') . '>' . str_replace('.', ',', $pt) . ' pt</option>')->join('') . '</select>';
         @endphp
+        {{-- Bandeau du document : même disposition que le PDF et le Word (logo sur bleu marine, intitulés sur bleu vif) --}}
+        @php $logoReu = public_path('images/logo_soumafe_blanc.png'); @endphp
+        <div class="reu-bandeau" id="reu-bandeau">
+            @if(file_exists($logoReu))<div class="b-logo" @if(!($mef['logo'] ?? true)) style="visibility:hidden" @endif><img src="{{ asset('images/logo_soumafe_blanc.png') }}" alt="SOUMAFÊ"></div>@endif
+            <div class="b-txt">
+                <div class="b-dept">{!! $pe('b_dept') !!}</div>
+                <div class="b-titre">{!! $pe('b_titre') !!}</div>
+                <div class="b-proj">{!! $pe('b_l1') !!}</div>
+                <div class="b-sprint">{!! $pe('b_l2') !!}</div>
+                <div class="b-date">{!! $pe('b_l3') !!}</div>
+            </div>
+        </div>
         <section class="syno" data-sect="entete">
-            @foreach(['titre', 'section', 'sous_titre', 'sous_sous_titre', 'texte', 'couleur_section', 'couleur_sous_titre', 'police'] as $cle)<input type="hidden" name="mise_en_forme[{{ $cle }}]" id="mef-{{ $cle }}" value="{{ $mef[$cle] ?? '' }}">@endforeach
+            @foreach(['titre', 'section', 'sous_titre', 'sous_sous_titre', 'texte', 'couleur_section', 'couleur_sous_titre', 'fond_section', 'fond_sous_titre', 'police'] as $cle)<input type="hidden" name="mise_en_forme[{{ $cle }}]" id="mef-{{ $cle }}" value="{{ $mef[$cle] ?? '' }}">@endforeach
             <div class="syno-tete">
                 <span class="syno-lib">Compte rendu de réunion</span>
                 <div class="syno-titre"><input name="titre" value="{{ $cr->titre }}" class="syno-doc" placeholder="Titre du document">{!! $taille('titre', 'Taille du titre du document (PDF et Word)') !!}</div>
@@ -861,6 +1035,9 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                 </div>
             </div>
 
+            {{-- Signature du document (PDF et Word) : textes modifiables --}}
+            <div class="reu-signature"><span class="sig-lib">Signature</span><span class="sig">{!! $pe('s_societe') !!}<br><strong>{!! $pe('s_nom') !!}</strong><br><em>{!! $pe('s_fonction') !!}</em></span></div>
+
         @else
             {{-- ===== DEMO SPRINT - ÉDITEUR BLOC WYSIWYG ===== --}}
             <input type="hidden" name="bloc_data" id="bloc-data-input">
@@ -911,8 +1088,44 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
             @if($user->estPilote())
             <details class="be-libs" id="be-libs"><summary>Libellés des fonctionnalités<span class="aide">noms importés du Product Backlog, à reformuler pour ce rapport</span></summary><div class="be-libs-grille" id="be-libs-grille"></div></details>
             @endif
-            <div id="be-modules"></div>
-            <button type="button" class="be-add-mod" onclick="beAddModule()">+ Ajouter un module</button>
+            {{-- Feuille : le rapport tel qu'il sera restitué (PDF et Word), modifiable sur place --}}
+            @php
+                $indF = \App\Services\RapportReview::indicateurs($donnees, $sp);
+                $hF = $cr->heure_debut ? str_replace(':', 'h', substr($cr->heure_debut, 0, 5)) . ($cr->heure_fin ? ' – ' . str_replace(':', 'h', substr($cr->heure_fin, 0, 5)) : '') : '';
+                $logoF = public_path('images/logo_soumafe_blanc.png');
+            @endphp
+            <div class="feuille" id="feuille" style="--police:{!! e(\App\Http\Controllers\CompteRenduController::police($mef, $polDef)[1]) !!}">
+                <div class="f-bandeau">
+                    @if(file_exists($logoF))<div class="b-logo" @if(!($mef['logo'] ?? true)) style="visibility:hidden" @endif><img src="{{ asset('images/logo_soumafe_blanc.png') }}" alt="SOUMAFÊ"></div>@endif
+                    <div class="b-txt">
+                        <div class="b-dept">{!! $pe('b_dept') !!}</div>
+                        <div class="b-titre">{!! $pe('b_titre') !!}</div>
+                        <div class="b-proj">{!! $pe('b_l1') !!}</div>
+                        <div class="b-sprint">{!! $pe('b_l2') !!}</div>
+                        <div class="b-date">{!! $pe('b_l3') !!}</div>
+                    </div>
+                </div>
+                @php $scF = (int) ($donnees['score_pourcent'] ?? 0); @endphp
+                <table class="f-fiche">
+                    <tr><td class="lib">Projet</td><td class="val">{!! $pe('f_projet') !!}</td>
+                        <td class="lib">Sprint</td><td class="val">
+                        @if($sprintsRattachables->isNotEmpty())
+                        <select name="sprint_id"><option value="">— Choisir le sprint —</option>
+                            @foreach($sprintsRattachables as $s)<option value="{{ $s->id }}">{{ $s->projet?->libelle }} · Sprint {{ $s->numero }} ({{ $s->date_debut->format('d/m') }} → {{ $s->date_fin->format('d/m/Y') }})</option>@endforeach
+                        </select><div class="syno-alerte">Ce rapport n'est rattaché à aucun sprint : choisissez-le puis enregistrez.</div>
+                        @else{!! $pe('f_sprint') !!}@endif
+                    </td></tr>
+                    <tr><td class="lib">Date de la review</td><td class="val">@if($pilote)<input type="date" name="date_reunion" value="{{ old('date_reunion', $cr->date_reunion->format('Y-m-d')) }}" required title="Date de la review">@else{{ $cr->date_reunion->format('d/m/Y') }}@endif</td>
+                        <td class="lib">Horaires</td><td class="val f-heures"><input type="time" name="heure_debut" value="{{ $cr->heure_debut ? substr($cr->heure_debut, 0, 5) : '' }}" title="Début"> – <input type="time" name="heure_fin" value="{{ $cr->heure_fin ? substr($cr->heure_fin, 0, 5) : '' }}" title="Fin"></td></tr>
+                    <tr><td class="lib">Lieu</td><td class="val"><input name="lieu" value="{{ $cr->lieu }}" placeholder="Lieu de la review" class="f-lieu"></td>
+                        <td class="lib">Rédigé par</td><td class="val">{!! $pe('f_redacteur') !!}</td></tr>
+                    <tr><td class="lib">Avancement</td><td colspan="3">{!! $pe('f_avancement', '', e($txE['avancement_base']) . '  ·  <span class="pct" id="be-score-header" style="color:#' . $txE['score_couleur'] . '">' . $txE['score'] . ' %</span>') !!}</td></tr>
+                    <tr><td class="lib">Sprint Goal</td><td colspan="3">{!! $pe('f_goal', 'goal') !!}</td></tr>
+                </table>
+                <div id="be-modules"></div>
+                <button type="button" class="be-add-mod" onclick="beAddModule()">+ Ajouter une partie</button>
+                <div class="f-signature">{!! $pe('s_societe') !!}<br><strong>{!! $pe('s_nom') !!}</strong><br><em>{!! $pe('s_fonction') !!}</em></div>
+            </div>
         @endif
 
         <div class="cr-bottom">
@@ -977,6 +1190,54 @@ let odjIdx = {{ count($donnees['ordre_du_jour'] ?? []) }};
 let decIdx = {{ count($donnees['decisions'] ?? []) }};
 const collabs = @json($collaborateurs->map(fn($c) => $c->nomComplet())->values());
 const estReunion = {{ $cr->estReunion() ? 'true' : 'false' }};
+/* Textes générés modifiables (bandeau, fiche, signature) : seuls les textes reformulés sont enregistrés */
+const bePersoNorm = t => (t || '').replace(/\s+/g, ' ').trim();
+function bePersoSync(){
+    const o = {};
+    document.querySelectorAll('[data-perso][data-modifie]').forEach(el => {
+        const t = el.innerText.trim();
+        if(bePersoNorm(t) && bePersoNorm(t) !== bePersoNorm(el.dataset.auto)) o[el.dataset.perso] = t;
+    });
+    const h = document.getElementById('perso-json'); if(h) h.value = JSON.stringify(o);
+}
+/* Texte automatique recalculé (date, lieu, titre…) : appliqué partout où il n'a pas été reformulé */
+function bePersoAuto(cle, auto){
+    document.querySelectorAll(`[data-perso="${cle}"]`).forEach(el => {
+        el.dataset.auto = auto;
+        if(!el.dataset.modifie) el.textContent = auto;
+    });
+}
+document.addEventListener('input', e => { const el = e.target.closest?.('[data-perso]'); if(!el) return;
+    el.dataset.modifie = '1';
+    // Même texte à plusieurs endroits (signature) : copies synchronisées
+    document.querySelectorAll(`[data-perso="${el.dataset.perso}"]`).forEach(x => { if(x !== el){ x.textContent = el.innerText; x.dataset.modifie = '1'; } });
+    bePersoSync(); });
+document.addEventListener('focusout', e => { const el = e.target.closest?.('[data-perso]'); if(!el) return;
+    if(!bePersoNorm(el.innerText) || bePersoNorm(el.innerText) === bePersoNorm(el.dataset.auto)){ el.textContent = el.dataset.auto; delete el.dataset.modifie; }
+    bePersoSync(); });
+document.addEventListener('keydown', e => { const el = e.target.closest?.('[data-perso]'); if(el && e.key === 'Enter' && el.dataset.perso !== 'f_goal') e.preventDefault(); });
+/* Ligne de date du bandeau : date, horaires et lieu saisis */
+function beLigneDate(){
+    const f = n => document.querySelector(`#cr-form [name="${n}"]`);
+    const h = x => (f(x)?.value || '').replace(':', 'h');
+    const dv = f('date_reunion')?.value;
+    const el = document.querySelector('[data-perso="b_l3"]'); if(!el) return;
+    el.dataset.dateInit = el.dataset.dateInit || el.dataset.auto.split('  |  ')[0];
+    const date = dv ? new Date(dv + 'T12:00').toLocaleDateString('fr-FR', {day: '2-digit', month: 'long', year: 'numeric'}) : el.dataset.dateInit;
+    bePersoAuto('b_l3', [date, h('heure_debut') ? h('heure_debut') + (h('heure_fin') ? ' – ' + h('heure_fin') : '') : '', f('lieu')?.value || ''].filter(Boolean).join('  |  '));
+}
+/* Bandeau du compte rendu de réunion : suit le titre, le type, le président, la date, les horaires et le lieu saisis */
+function reuMajBandeau(){
+    const f = n => document.querySelector(`#cr-form [name="${n}"]`);
+    if(f('titre')) bePersoAuto('b_l1', f('titre').value);
+    if(f('type') && f('type').tagName === 'SELECT') bePersoAuto('b_titre', 'Compte rendu de ' + (f('type').value === 'reunion_extraordinaire' ? 'réunion extraordinaire' : 'réunion ordinaire'));
+    const pr = f('president_id'); if(pr && pr.tagName === 'SELECT') bePersoAuto('b_l2', pr.value ? 'Présidée par ' + pr.selectedOptions[0].text : '');
+    beLigneDate();
+}
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
+    if(estReunion && e.target.closest('#cr-form .syno')) reuMajBandeau();
+    if(!estReunion && e.target.closest('.f-fiche') && e.target.matches('input')) beLigneDate();
+}));
 
 /* === Rich editor === */
 function execRich(cmd, btn){
@@ -1465,6 +1726,8 @@ function renderBloc(bloc, secEl){
     const div = document.createElement('div');
     div.className = 'be-bloc' + (bloc.largeur === 'demi' ? ' demi' : ''); div.dataset.id = bloc.id; div.dataset.type = bloc.type;
     if(bloc.module) div.dataset.module = bloc.module;
+    if(bloc.entete_fond) div.dataset.enteteFond = bloc.entete_fond;
+    if(bloc.entete_texte) div.dataset.enteteTexte = bloc.entete_texte;
     beAppliquerCouleur(div, bloc.couleur || '');
 
     const typeLabels = {verdict:'Verdict du client',indicateurs:'Indicateurs',tableau_backlog:'User stories issues de la review',validation:'Validation',texte:'Texte',sous_titre:'Sous-titre',commentaire:'Commentaire',tableau_stories:'User stories',tableau_taches:'Tâches',tableau_livraison:'Stories et tâches livrées',score:'Score global',actions:'Actions à mener',reference:'Référence',note:'Note'};
@@ -1473,7 +1736,8 @@ function renderBloc(bloc, secEl){
     let headHtml = `<div class="be-bloc-head"><span class="be-handle" title="Glisser pour déplacer le bloc">&#8942;&#8942;</span><span class="be-type-lbl">${typeLbl}</span>`;
     const estTableau = ['tableau_stories', 'tableau_taches', 'tableau_livraison'].includes(bloc.type);
     const legende = estTableau ? `<div class="be-legende"><span class="be-legende-lbl">${typeLbl}</span><select class="be-filtre-module" onchange="beFiltrerModule(this)" title="Fonctionnalité affichée dans ce tableau"><option value="">Toutes les fonctionnalités</option>${beModulesSprint().map(m => `<option value="${beEsc(m)}" ${m === (bloc.module||'') ? 'selected' : ''}>${beEsc(beLib(m))}</option>`).join('')}</select><button type="button" class="be-actualiser" onclick="beActualiser(this)" title="Reprendre l'état actuel du sprint (les observations saisies sont conservées)">&#10227; Actualiser</button>${BE_SANS_SPRINT ? '' : `<span class="be-synchro" title="À l'enregistrement, une tâche cochée est confirmée réalisée et une tâche décochée est remise en cours dans le sprint ; une user story passée « Terminée » ou « Acceptée » termine ses tâches. Le Sprint Planning et la review des développeurs suivent.">&#8644; Synchronisé avec le sprint</span>`}</div>` : '';
-    headHtml += `<div class="be-bloc-bar"><span class="be-coul-wrap"><button type="button" onclick="beMenuCouleur(this)" title="Couleur du bloc"><span class="be-pastille"></span></button><span class="be-coul-menu">${Object.entries(BLOC_COULEURS).map(([k, [lib, bg, bd]]) => `<button type="button" title="${lib}" style="background:#${bg};border-color:#${bd}" onclick="beChoisirCouleur(this,'${k}')"></button>`).join('')}<button type="button" class="aucune" title="Sans couleur" onclick="beChoisirCouleur(this,'')">&#8856;</button></span></span><button type="button" class="be-larg" onclick="beLargeur(this)" title="Demi-largeur : deux blocs côte à côte">&#9707;</button><button type="button" onclick="beMoveBloc(this,-1)" title="Monter">&#9650;</button><button type="button" onclick="beMoveBloc(this,1)" title="Descendre">&#9660;</button><button type="button" onclick="beRemoveBloc(this)" title="Supprimer" style="color:#dc2626">&#10005;</button></div></div>`;
+    const aTableau = BE_TYPES_TABLEAU.includes(bloc.type);
+    headHtml += `<div class="be-bloc-bar">${aTableau ? `<span class="be-ent-wrap"><button type="button" onclick="beMenuEntete(this, event)" title="Couleurs de l'en-tête du tableau (fond et texte)"><span class="be-ent-ico"></span></button></span>` : ''}<span class="be-coul-wrap"><button type="button" onclick="beMenuCouleur(this)" title="Couleur du bloc"><span class="be-pastille"></span></button><span class="be-coul-menu">${Object.entries(BLOC_COULEURS).map(([k, [lib, bg, bd]]) => `<button type="button" title="${lib}" style="background:#${bg};border-color:#${bd}" onclick="beChoisirCouleur(this,'${k}')"></button>`).join('')}<button type="button" class="aucune" title="Sans couleur" onclick="beChoisirCouleur(this,'')">&#8856;</button></span></span><button type="button" class="be-larg" onclick="beLargeur(this)" title="Demi-largeur : deux blocs côte à côte">&#9707;</button><button type="button" onclick="beMoveBloc(this,-1)" title="Monter">&#9650;</button><button type="button" onclick="beMoveBloc(this,1)" title="Descendre">&#9660;</button><button type="button" onclick="beRemoveBloc(this)" title="Supprimer" style="color:#dc2626">&#10005;</button></div></div>`;
 
     let bodyHtml = '<div class="be-bloc-body">' + legende;
 
@@ -1485,8 +1749,8 @@ function renderBloc(bloc, secEl){
         bodyHtml += `<div class="rich-editor" contenteditable="true" id="${edId}" data-bloc-id="${bloc.id}" data-placeholder="Appréciation et retours du client : ce qui est apprécié, ce qu'il demande, l'objectif métier visé">${bloc.contenu||''}</div></div>`;
     }
     else if(bloc.type === 'indicateurs'){
-        bodyHtml += `<div class="be-kpis">${BE_CARTES.map(([v, l, d]) => `<div class="be-kpi"><div class="v">${beEsc(v)}</div><div class="l">${beEsc(l)}</div>${d ? `<div class="d">${beEsc(d)}</div>` : ''}</div>`).join('')}</div>
-            <div class="be-kpis-note">Calculés depuis le rapport (tâches, user stories, verdicts) et le sprint précédent ; mis à jour à chaque enregistrement. Le détail par développeur figure dans le PDF et le Word.</div>`;
+        bodyHtml += `<div class="be-kpis">${BE_CARTES.map(([v, l, d], i) => `<div class="be-kpi" data-i="${i}" data-ton="${beEsc((bloc.tons || {})[i] || '')}" style="${beStyleKpi(v, (bloc.tons || {})[i])}" onclick="beMenuKpi(this, event)" title="Cliquer pour choisir la couleur de cette carte"><div class="v">${beEsc(v)}</div><div class="l">${beEsc(l)}</div>${d ? `<div class="d">${beEsc(d)}</div>` : ''}</div>`).join('')}</div>
+            <div class="be-kpis-note">Calculés depuis le rapport (tâches, user stories, verdicts) et le sprint précédent ; mis à jour à chaque enregistrement. Cliquez sur une carte pour changer sa couleur. Le détail par développeur figure dans le PDF et le Word.</div>`;
     }
     else if(bloc.type === 'sous_titre'){
         bodyHtml += `<div class="be-sstitre"><span class="be-num"></span><input class="be-sstitre-txt" value="${beEsc(bloc.texte)}" placeholder="Sous-titre (niveau 3)"></div>`;
@@ -1651,7 +1915,7 @@ function renderSection(sec, modEl){
     div.innerHTML = `<div class="be-sec-head">
         <span class="be-handle" title="Glisser pour déplacer la section">&#8942;&#8942;</span>
         <span class="be-num-sec"></span>
-        <span class="be-reglages">${beCouleurTitre('couleur_sous_titre', 'Couleur de tous les titres de section')}${beTaille('sous_titre', 'Taille de tous les titres de section (1.1, 1.2…) dans le PDF et le Word')}</span>
+        <span class="be-reglages">${beFondTitre('fond_sous_titre', 'Fond de tous les titres de section')}${beCouleurTitre('couleur_sous_titre', 'Couleur de tous les titres de section')}${beTaille('sous_titre', 'Taille de tous les titres de section (1.1, 1.2…) dans le PDF et le Word')}</span>
         <input type="text" class="be-sec-titre" value="${(sec.titre||'').replace(/"/g,'&quot;')}" placeholder="Titre de la section">
         <div class="be-sec-actions">
             <button type="button" onclick="beMoveSection(this,-1)" title="Monter">&#9650;</button>
@@ -1691,8 +1955,8 @@ function renderModule(mod){
     div.innerHTML = `<div class="be-mod-head">
         <span class="be-handle" title="Glisser pour déplacer le module">&#8942;&#8942;</span>
         <span class="be-num-mod"></span>
-        <div class="be-mod-fields"><span class="be-reglages">${beCouleurTitre('couleur_section', 'Couleur de tous les titres de module')}${beTaille('section', 'Taille de tous les titres de module (1., 2.…) dans le PDF et le Word')}</span>
-            <input type="text" class="be-mod-titre" value="${(mod.titre||'').replace(/"/g,'&quot;')}" placeholder="Titre du module">
+        <div class="be-mod-fields"><span class="be-reglages">${beFondTitre('fond_section', 'Fond de tous les titres de partie')}${beCouleurTitre('couleur_section', 'Couleur de tous les titres de module')}${beTaille('section', 'Taille de tous les titres de module (1., 2.…) dans le PDF et le Word')}</span>
+            <textarea class="be-mod-titre" rows="1" placeholder="Titre de la partie">${beEsc(mod.titre||'')}</textarea>
             <input type="text" class="be-mod-obj" value="${(mod.objectif||'').replace(/"/g,'&quot;')}" placeholder="Objectif ou chapeau du module (facultatif)">
         </div>
         <div class="be-mod-actions">
@@ -1899,7 +2163,14 @@ function beSerialize(){
                     bloc.date = blcEl.querySelector('.be-com-date')?.textContent || '';
                 }
                 else if(['tableau_stories', 'tableau_taches', 'tableau_livraison'].includes(type)) bloc.module = blcEl.dataset.module || null;
+                if(type === 'indicateurs'){
+                    const tons = {};
+                    blcEl.querySelectorAll('.be-kpi[data-ton]').forEach(c => { if(c.dataset.ton) tons[c.dataset.i] = c.dataset.ton; });
+                    if(Object.keys(tons).length) bloc.tons = tons;
+                }
                 if(blcEl.dataset.couleur) bloc.couleur = blcEl.dataset.couleur;
+                if(blcEl.dataset.enteteFond) bloc.entete_fond = blcEl.dataset.enteteFond;
+                if(blcEl.dataset.enteteTexte) bloc.entete_texte = blcEl.dataset.enteteTexte;
                 if(blcEl.classList.contains('demi')) bloc.largeur = 'demi';
                 sec.blocs.push(bloc);
             });
@@ -1941,7 +2212,8 @@ function beAfficherScore(source){
         if(t && t !== source) t.value = tot;
         const s = box.querySelector('.be-score-pct'); if(s) s.textContent = pct;
     });
-    const h = document.getElementById('be-score-header'); if(h) h.textContent = pct + '%';
+    const h = document.getElementById('be-score-header'); if(h){ h.textContent = pct + ' %'; h.style.color = pct >= 80 ? '#375623' : (pct >= 50 ? '#C55A11' : '#C00000'); }
+    const av = document.querySelector('[data-perso="f_avancement"]'); if(av && !av.dataset.modifie) av.dataset.auto = av.innerText.trim();
 }
 function beScoreManuel(input){
     const box = input.closest('.be-score');
@@ -2006,12 +2278,89 @@ function beChoisirCouleurTitre(cle, hex){
     beAppliquerTailles();
 }
 document.addEventListener('click', e => { if(!e.target.closest('.be-ctitre')) document.querySelectorAll('.be-ctitre-menu.ouvert').forEach(m => m.classList.remove('ouvert')); });
+/* Titre de partie : une seule ligne logique (Entrée ne crée pas de retour), hauteur ajustée au texte */
+function beAjusterTitre(el){ el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+document.addEventListener('input', e => { if(e.target.matches('textarea.be-mod-titre')) beAjusterTitre(e.target); });
+document.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.matches('textarea.be-mod-titre')) e.preventDefault(); });
+window.addEventListener('load', () => document.querySelectorAll('textarea.be-mod-titre').forEach(beAjusterTitre));
+
+/* Ton d'une carte d'indicateur (même règle que le PDF et le Word) : couleur choisie, sinon vert ≥ 80 %, ambre ≥ 50 %, rouge en dessous */
+const BE_TONS_KPI = @json(\App\Http\Controllers\CompteRenduController::TONS_KPI);
+function beTonCarte(v, choix){
+    let cle = BE_TONS_KPI[choix] ? choix : 'ciel';
+    const m = String(v).match(/^\s*(-?\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/);
+    if(!BE_TONS_KPI[choix] && m && parseFloat(m[2])){
+        const pct = parseFloat(m[1].replace(',', '.')) / parseFloat(m[2].replace(',', '.')) * 100;
+        cle = pct >= 80 ? 'vert' : (pct >= 50 ? 'ambre' : 'rouge');
+    }
+    const [, bg, c, l, bd] = BE_TONS_KPI[cle];
+    return {bg, c, l, bd, d: c === 'FFFFFF' ? l : '6B6560'};
+}
+function beStyleKpi(v, choix){ const t = beTonCarte(v, choix); return `--k-bg:#${t.bg};--k-c:#${t.c};--k-l:#${t.l};--k-d:#${t.d};--k-bd:#${t.bd}`; }
+/* Menu de couleur d'une carte : tons clairs, tons pleins, ou automatique (d'après le taux) */
+function beMenuKpi(carte, ev){
+    if(ev.target.closest('.be-kpi-menu')) return;
+    document.querySelectorAll('.be-kpi-menu').forEach(m => m.remove());
+    const v = carte.querySelector('.v').textContent, actuel = carte.dataset.ton || '';
+    const menu = document.createElement('div'); menu.className = 'be-kpi-menu ouvert';
+    menu.innerHTML = `<div class="t">Couleur de la carte</div><div class="g">${Object.entries(BE_TONS_KPI).map(([k, [lib, bg, c, , bd]]) =>
+        `<button type="button" class="${k === actuel ? 'actif' : ''}" title="${lib}" style="--f:#${bg};--b:#${bd};--c:#${c}" onclick="beChoisirTonKpi(this,'${k}')">A</button>`).join('')}</div>
+        <button type="button" class="auto ${actuel ? '' : 'actif'}" onclick="beChoisirTonKpi(this,'')">Automatique : selon le taux atteint</button>`;
+    carte.appendChild(menu);
+}
+function beChoisirTonKpi(btn, k){
+    const carte = btn.closest('.be-kpi');
+    carte.dataset.ton = k;
+    carte.setAttribute('style', beStyleKpi(carte.querySelector('.v').textContent, k));
+    btn.closest('.be-kpi-menu').remove();
+}
+document.addEventListener('click', e => { if(!e.target.closest('.be-kpi')) document.querySelectorAll('.be-kpi-menu').forEach(m => m.remove()); });
+
+/* Fond des titres (parties et sections) : même rendu à l'écran, dans le PDF et dans le Word */
+const BE_FONDS_TITRE = @json(\App\Http\Controllers\CompteRenduController::FONDS_TITRE);
+function beFondTitre(cle, titre){
+    const v = document.getElementById('mef-' + cle)?.value || '';
+    const defaut = cle === 'fond_section' ? 'ardoise' : 'ciel';
+    const [, f] = BE_FONDS_TITRE[v] || BE_FONDS_TITRE[defaut];
+    return `<span class="be-ctitre be-ftitre"><button type="button" class="be-ctitre-btn be-ftitre-btn" data-cle="${cle}" title="${titre}" onclick="this.nextElementSibling.classList.toggle('ouvert')"><span style="background:#${f}"></span></button><span class="be-ctitre-menu">${Object.entries(BE_FONDS_TITRE).map(([k, [lib, bg, tx]]) => `<button type="button" title="${lib}${k === defaut ? ' (par défaut)' : ''}" style="background:#${bg};color:#${tx}" onclick="beChoisirFondTitre('${cle}','${k === defaut ? '' : k}')">A</button>`).join('')}</span></span>`;
+}
+function beChoisirFondTitre(cle, k){
+    const champ = document.getElementById('mef-' + cle); if(champ) champ.value = k;
+    document.querySelectorAll('.be-ctitre-menu.ouvert').forEach(m => m.classList.remove('ouvert'));
+    beAppliquerTailles();
+}
+/* Style d'un niveau de titre : même règle que CompteRenduController::styleTitre */
+function beStyleTitre(niveau){
+    const fondCle = document.getElementById('mef-fond_' + niveau)?.value || '';
+    let [, fond, texte, accent] = BE_FONDS_TITRE[fondCle] || BE_FONDS_TITRE[niveau === 'section' ? 'ardoise' : 'ciel'];
+    const sombre = texte === 'FFFFFF', c = document.getElementById('mef-couleur_' + niveau)?.value || '';
+    if(!sombre && c){ if(niveau === 'section') accent = c; else texte = c; }
+    return {fond, texte, accent, sombre};
+}
+const BE_POLICES = @json(collect(\App\Http\Controllers\CompteRenduController::POLICES)->map(fn($p) => $p[1]));
+const BE_POLICE_DEFAUT = @json($polDef ?? 'segoe');
 function beAppliquerTailles(){
+    // Feuille : police et taille du texte choisies, comme dans le PDF et le Word
+    const f = document.getElementById('feuille');
+    if(f){
+        f.style.setProperty('--police', BE_POLICES[document.getElementById('mef-police')?.value || BE_POLICE_DEFAUT] || BE_POLICES[BE_POLICE_DEFAUT]);
+        const tx = parseFloat(document.getElementById('mef-texte')?.value || '');
+        f.style[tx ? 'setProperty' : 'removeProperty']('--t-txt', tx ? tx + 'pt' : '');
+        const tt = parseFloat(document.getElementById('mef-titre')?.value || '');
+        f.style[tt ? 'setProperty' : 'removeProperty']('--t-bandeau', tt ? tt + 'pt' : '');
+    }
     const z = document.getElementById('be-modules'); if(!z) return;
     [['section', '--t-mod'], ['sous_titre', '--t-sec'], ['titre', '--t-doc']].forEach(([cle, v]) => {
         const pt = parseFloat(document.getElementById('mef-' + cle)?.value || '');
         document.querySelector('.cr-edit').style[pt ? 'setProperty' : 'removeProperty'](v, pt ? (pt * 1.333) + 'px' : '');
     });
+    // Fonds et couleurs des titres
+    const ce = document.querySelector('.cr-edit'), tm = beStyleTitre('section'), ts = beStyleTitre('sous_titre');
+    Object.entries({'--tm-bg': tm.fond, '--tm-txt': tm.texte, '--tm-acc': tm.accent, '--ts-bg': ts.fond, '--ts-txt': ts.texte, '--ts-acc': ts.accent})
+        .forEach(([v, hex]) => ce.style.setProperty(v, '#' + hex));
+    ce.style.setProperty('--tm-filet', tm.sombre ? 'transparent' : '#' + tm.accent);
+    ce.style.setProperty('--ts-filet', ts.fond === 'FFFFFF' ? '1px solid #' + ts.accent : '1px solid transparent');
+    document.querySelectorAll('.be-ftitre-btn').forEach(b => { b.querySelector('span').style.background = '#' + (b.dataset.cle === 'fond_section' ? tm : ts).fond; });
     // Couleurs des titres : écran et pastilles des réglages
     [['couleur_section', '--c-mod'], ['couleur_sous_titre', '--c-sec']].forEach(([cle, v]) => {
         const hex = document.getElementById('mef-' + cle)?.value || '';
@@ -2061,7 +2410,72 @@ function beAppliquerCouleur(div, k){
     const c = BLOC_COULEURS[k];
     if(c){ div.dataset.couleur = k; div.style.setProperty('--bc-bg', '#' + c[1]); div.style.setProperty('--bc-bd', '#' + c[2]); }
     else { delete div.dataset.couleur; div.style.removeProperty('--bc-bg'); div.style.removeProperty('--bc-bd'); }
+    beAppliquerEntete(div);
 }
+/* --- En-tête des tableaux : fond et texte composés (même règle que CompteRenduController::enteteTableau) --- */
+const BE_TYPES_TABLEAU = ['tableau_stories', 'tableau_livraison', 'tableau_taches', 'tableau_backlog', 'validation', 'actions', 'indicateurs', 'score'];
+const BE_FONDS_ENT = @json(collect(\App\Http\Controllers\CompteRenduController::FONDS_ENTETE_TAB)->map(fn($l, $h) => [(string) $h, $l])->values());
+const BE_TEXTES_ENT = @json(collect(\App\Http\Controllers\CompteRenduController::TEXTES_ENTETE_TAB)->map(fn($l, $h) => [(string) $h, $l])->values());
+function beClair(hex){ const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.substr(i, 2), 16)); return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6; }
+function beEnteteDe(div){
+    let fond = div.dataset.enteteFond || (BLOC_COULEURS[div.dataset.couleur] ? BLOC_COULEURS[div.dataset.couleur][2] : '');
+    let texte = div.dataset.enteteTexte || '';
+    if(!fond && !texte) return null;
+    fond = fond || '1F3864';
+    const clair = beClair(fond);
+    texte = texte || (clair ? '1F3864' : 'FFFFFF');
+    return {fond, texte, filet: clair ? texte : fond, clair};
+}
+function beVarsEntete(el, e){
+    ['--th', '--th-txt', '--th-filet', '--th-bas'].forEach(v => el.style.removeProperty(v));
+    if(!e) return;
+    el.style.setProperty('--th', '#' + e.fond); el.style.setProperty('--th-txt', '#' + e.texte); el.style.setProperty('--th-filet', '#' + e.filet);
+    if(e.clair) el.style.setProperty('--th-bas', '#' + e.filet);
+}
+function beAppliquerEntete(div){
+    beVarsEntete(div, beEnteteDe(div));
+    const m = div.querySelector('.be-ent-menu'); if(m) beRemplirMenuEntete(m, div);
+}
+function beMenuEntete(btn, ev){
+    ev.stopPropagation();
+    const wrap = btn.closest('.be-ent-wrap'), ouvert = wrap.querySelector('.be-ent-menu');
+    document.querySelectorAll('.be-ent-menu').forEach(m => m.remove());
+    if(ouvert) return;
+    const m = document.createElement('div'); m.className = 'be-ent-menu';
+    m.addEventListener('click', e => e.stopPropagation());
+    wrap.appendChild(m);
+    beRemplirMenuEntete(m, btn.closest('.be-bloc'));
+}
+function beRemplirMenuEntete(m, div){
+    const e = beEnteteDe(div) || {fond: '1F3864', texte: 'FFFFFF'};
+    m.innerHTML = `<div class="apercu"><span>Colonne</span><span>En-tête</span><span>du tableau</span></div>
+        <div class="t">Fond</div><div class="g">${BE_FONDS_ENT.map(([h, lib]) => `<button type="button" class="${h === e.fond && div.dataset.enteteFond ? 'actif' : ''}" title="${lib}" style="background:#${h}" onclick="beChoisirEntete(this,'fond','${h}')"></button>`).join('')}</div>
+        <div class="t">Texte</div><div class="g txt">${BE_TEXTES_ENT.map(([h, lib]) => `<button type="button" class="${h === e.texte && div.dataset.enteteTexte ? 'actif' : ''}" title="${lib}" style="color:#${h};${h === 'FFFFFF' ? 'background:#64748b' : ''}" onclick="beChoisirEntete(this,'texte','${h}')">A</button>`).join('')}</div>
+        <div class="act"><button type="button" onclick="beEnteteTous(this)" title="Donner ces couleurs à tous les tableaux du rapport">Appliquer à tous</button><button type="button" onclick="beEnteteDefaut(this)" title="Revenir à l'en-tête par défaut (ou à la couleur du bloc)">Rétablir</button></div>`;
+    beVarsEntete(m.querySelector('.apercu'), beEnteteDe(div));
+}
+function beChoisirEntete(btn, quoi, hex){
+    const div = btn.closest('.be-bloc');
+    div.dataset[quoi === 'fond' ? 'enteteFond' : 'enteteTexte'] = hex;
+    // Nouveau fond : le texte suit le contraste tant qu'il n'a pas été choisi
+    beAppliquerEntete(div);
+}
+function beEnteteTous(btn){
+    const src = btn.closest('.be-bloc'), f = src.dataset.enteteFond || '', t = src.dataset.enteteTexte || '';
+    document.querySelectorAll('#be-modules .be-bloc').forEach(div => {
+        if(!BE_TYPES_TABLEAU.includes(div.dataset.type)) return;
+        if(f) div.dataset.enteteFond = f; else delete div.dataset.enteteFond;
+        if(t) div.dataset.enteteTexte = t; else delete div.dataset.enteteTexte;
+        beAppliquerEntete(div);
+    });
+}
+function beEnteteDefaut(btn){
+    const div = btn.closest('.be-bloc');
+    delete div.dataset.enteteFond; delete div.dataset.enteteTexte;
+    beAppliquerEntete(div);
+}
+document.addEventListener('click', e => { if(!e.target.closest('.be-ent-wrap')) document.querySelectorAll('.be-ent-menu').forEach(m => m.remove()); });
+
 function beMenuCouleur(btn){
     const m = btn.nextElementSibling;
     document.querySelectorAll('.be-coul-menu.ouvert').forEach(x => { if(x !== m) x.classList.remove('ouvert'); });
@@ -2233,6 +2647,7 @@ function confirmerCR(){
 
 /* === Sync avant soumission === */
 function syncBeforeSubmit(){
+    bePersoSync();
     /* Reunion : sync rich editors */
     syncEditors();
     /* Demo : serialize bloc data */

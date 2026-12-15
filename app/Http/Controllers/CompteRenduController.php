@@ -315,6 +315,13 @@ class CompteRenduController extends Controller
                             // Couleur, largeur, fonctionnalité ; sous-titre et commentaire en texte simple
                             $blc['couleur'] = array_key_exists($blc['couleur'] ?? '', self::BLOC_COULEURS) ? $blc['couleur'] : null;
                             $blc['largeur'] = ($blc['largeur'] ?? '') === 'demi' ? 'demi' : null;
+                            $blc['entete_fond'] = isset(self::FONDS_ENTETE_TAB[(string) ($blc['entete_fond'] ?? '')]) ? (string) $blc['entete_fond'] : null;
+                            $blc['entete_texte'] = isset(self::TEXTES_ENTETE_TAB[(string) ($blc['entete_texte'] ?? '')]) ? (string) $blc['entete_texte'] : null;
+                            if (($blc['type'] ?? '') === 'indicateurs') {
+                                $tons = [];
+                                foreach (is_array($blc['tons'] ?? null) ? $blc['tons'] : [] as $i => $t) if (is_numeric($i) && $i < 20 && isset(self::TONS_KPI[$t])) $tons[(int) $i] = $t;
+                                $blc['tons'] = $tons ?: null;
+                            }
                             $blc['module'] = isset($blc['module']) ? (mb_substr(trim(strip_tags((string) $blc['module'])), 0, 150) ?: null) : null;
                             $court = fn($v, $max = 300) => mb_substr(trim(strip_tags((string) ($v ?? ''))), 0, $max);
                             if (($blc['type'] ?? '') === 'verdict') {
@@ -432,6 +439,7 @@ class CompteRenduController extends Controller
             'mise_en_forme.sous_titre' => 'nullable|numeric|between:8,36', 'mise_en_forme.texte' => 'nullable|numeric|between:8,36',
             'mise_en_forme.sous_sous_titre' => 'nullable|numeric|between:8,36',
             'mise_en_forme.couleur_section' => "nullable|in:{$palette}", 'mise_en_forme.couleur_sous_titre' => "nullable|in:{$palette}",
+            'mise_en_forme.fond_section' => 'nullable|in:' . implode(',', array_keys(self::FONDS_TITRE)), 'mise_en_forme.fond_sous_titre' => 'nullable|in:' . implode(',', array_keys(self::FONDS_TITRE)),
             'mise_en_forme.police' => 'nullable|in:' . implode(',', array_keys(self::POLICES)),
             'mise_en_forme.entete' => 'nullable|string|max:150', 'mise_en_forme.pied' => 'nullable|string|max:150',
             'mise_en_forme.num_page' => 'nullable|boolean', 'mise_en_forme.logo' => 'nullable|boolean',
@@ -439,13 +447,16 @@ class CompteRenduController extends Controller
         if (is_array($mef)) {
             $donnees['mise_en_forme'] = array_map(fn($v) => $v === null || $v === '' ? null : (float) $v,
                 array_intersect_key($mef, array_flip(['titre', 'section', 'sous_titre', 'sous_sous_titre', 'texte'])))
-                + array_map(fn($v) => $v ?: null, array_intersect_key($mef, array_flip(['couleur_section', 'couleur_sous_titre', 'police'])))
+                + array_map(fn($v) => $v ?: null, array_intersect_key($mef, array_flip(['couleur_section', 'couleur_sous_titre', 'fond_section', 'fond_sous_titre', 'police'])))
                 // En-tête et pied de page : textes libres (vides = textes par défaut), numéro de page et logo affichés par défaut
                 + array_map(fn($v) => trim((string) $v) ?: null, array_intersect_key($mef, array_flip(['entete', 'pied'])))
                 + array_map(fn($v) => (bool) $v, array_intersect_key($mef, array_flip(['num_page', 'logo'])));
         } elseif (isset($cr->getDonnees()['mise_en_forme'])) {
             $donnees['mise_en_forme'] = $cr->getDonnees()['mise_en_forme'];
         }
+        // Textes générés reformulés (bandeau, fiche, signature) ; absents de la requête : conservés
+        if ($r->has('perso_json')) $donnees['personnalise'] = self::nettoyerPerso($cr, json_decode((string) $r->input('perso_json'), true));
+        elseif (isset($cr->getDonnees()['personnalise'])) $donnees['personnalise'] = $cr->getDonnees()['personnalise'];
         $donneesAvant = $cr->getDonnees();
         $cr->setDonnees($donnees);
         // Rattachement d'un sprint à un rapport qui n'en avait pas : tableaux, score et Sprint Goal repris du sprint
@@ -1317,6 +1328,8 @@ class CompteRenduController extends Controller
         $donnees = $cr->getDonnees();
         $this->miseEnForme = $donnees['mise_en_forme'] ?? [];
         $this->sprintDocx = $cr->sprint;
+        $this->charteRef = $cr->type === 'demo_sprint';
+        $this->enteteRef = $cr->type === 'demo_sprint' || $cr->estReunion();
         $dir = storage_path('app/comptes-rendus');
         if (!is_dir($dir)) mkdir($dir, 0755, true);
 
@@ -1337,7 +1350,9 @@ class CompteRenduController extends Controller
 
     private function genererDocxReunion(CompteRendu $cr, array $d, string $path): void
     {
-        $logoPath = public_path('images/logo_soumafe.png');
+        // Logo blanc sur le bandeau bleu marine, comme le rapport de review ; logo couleur à défaut
+        $logoPath = public_path('images/logo_soumafe_blanc.png');
+        if (!file_exists($logoPath)) $logoPath = public_path('images/logo_soumafe.png');
         $hasLogo = file_exists($logoPath) && ($this->miseEnForme['logo'] ?? true);
         $cr->load(['redacteur', 'president', 'sprint.projet']);
 
@@ -1346,35 +1361,25 @@ class CompteRenduController extends Controller
         $redTitre = $redacteur?->titre_poste ?? '';
         $projetNom = $cr->sprint?->projet?->libelle ?? 'SOUMAFÊ';
         $typeLabel = $cr->type === 'reunion_ordinaire' ? 'Réunion ordinaire' : 'Réunion extraordinaire';
-        $headerLine = "SOUMAFÊ - {$projetNom} | Compte-rendu de {$typeLabel}";
+        $headerLine = 'SOUMAFÊ  —  Compte rendu de ' . mb_strtolower($typeLabel, 'UTF-8') . "\t" . $cr->date_reunion->format('d/m/Y') . '  |  ' . ucfirst($cr->date_reunion->translatedFormat('F Y'));
 
         $xml = $this->docxHeader();
 
-        // Logo centré (plus grand)
-        if ($hasLogo) $xml .= $this->docxImage($logoPath, 1500000, 1050000);
-
-        // Titre dans bloc bleu
+        // Bandeau : logo sur bleu marine, intitulés sur bleu vif (même disposition que le rapport de review)
         $typeTitre = $cr->type === 'reunion_ordinaire' ? 'RÉUNION ORDINAIRE' : 'RÉUNION EXTRAORDINAIRE';
-        $xml .= $this->titreBloc("COMPTE RENDU DE {$typeTitre}");
-        $xml .= $this->p('');
-
-        // Encadré rédacteur
-        $redLigne = "Rédigé par : {$redNom}";
-        if ($redTitre) $redLigne .= " - {$redTitre}, SOUMAFÊ";
-        $xml .= $this->encadre($redLigne);
-        $xml .= $this->p('');
+        $horaires = $cr->heure_debut ? str_replace(':', 'h', substr($cr->heure_debut, 0, 5)) . ($cr->heure_fin ? ' – ' . str_replace(':', 'h', substr($cr->heure_fin, 0, 5)) : '') : '';
+        $tv = self::textesDocument($cr, $d)['v'];
+        $xml .= $this->docxBannerTable($tv['b_dept'], mb_strtoupper($tv['b_titre'], 'UTF-8'), $tv['b_l1'], $tv['b_l2'], $tv['b_l3'], $hasLogo ? $logoPath : null);
+        $xml .= $this->espace(120);
 
         // Tableau d'information
         $president = $cr->president?->nomComplet() ?? '—';
-        $xml .= $this->docxInfoTable([
-            ['Date', $cr->date_reunion->format('d/m/Y')],
-            ['Heure début', $cr->heure_debut ?? '—'],
-            ['Heure fin', $cr->heure_fin ?? '—'],
-            ['Lieu', $cr->lieu ?? '—'],
-            ['Présidée par', $president],
-            ['Rédigé par', $redNom],
+        $xml .= $this->docxFiche([
+            ['Date', $cr->date_reunion->format('d/m/Y'), 'Type de réunion', $typeLabel],
+            ['Présidée par', $president, 'Rédigé par', $tv['f_redacteur']],
+            ['Horaires', $horaires ?: '—', 'Lieu', $cr->lieu ?: '—'],
         ]);
-        $xml .= $this->p('');
+        $xml .= $this->espace(120);
 
         // --- SECTION 1: CONTEXTE ET OBJECTIFS ---
         $xml .= $this->titreSection('1', 'CONTEXTE ET OBJECTIFS');
@@ -1454,10 +1459,10 @@ class CompteRenduController extends Controller
         }
 
         // Signature
-        $xml .= $this->signatureBloc($redNom, $redTitre, $cr->date_reunion->format('d/m/Y'));
+        $xml .= $this->signatureBloc($tv['s_nom'], $tv['s_fonction'], $cr->date_reunion->format('d/m/Y'), $tv['s_societe']);
 
         $xml .= $this->docxSectPr();
-        $this->ecrireDocx($path, $xml, $hasLogo ? $logoPath : null, $headerLine);
+        $this->ecrireDocx($path, $xml, $hasLogo ? $logoPath : null, $headerLine, 'Confidentiel  —  Usage interne');
     }
 
     /** CR Démo : qualifications des tâches en libellés (« en_retard » → « Réalisée en retard »). */
@@ -1470,7 +1475,9 @@ class CompteRenduController extends Controller
     private function genererDocxDemo(CompteRendu $cr, array $d, string $path): void
     {
         $d = $this->libellesDemo($d);
-        $logoPath = public_path('images/logo_soumafe.png');
+        // Logo blanc sur le bandeau bleu marine (modèle) ; logo couleur à défaut
+        $logoPath = public_path('images/logo_soumafe_blanc.png');
+        if (!file_exists($logoPath)) $logoPath = public_path('images/logo_soumafe.png');
         $hasLogo = file_exists($logoPath) && ($this->miseEnForme['logo'] ?? true);
         $cr->load(['redacteur', 'president', 'sprint.projet']);
 
@@ -1481,35 +1488,38 @@ class CompteRenduController extends Controller
         $sprintLabel = ($d['sprint'] ?? null) ?: ($cr->sprint ? "Sprint {$cr->sprint->numero}" : 'Sprint');
         $d['date_debut'] = ($d['date_debut'] ?? null) ?: $cr->sprint?->date_debut?->format('d/m/Y');
         $d['date_fin'] = ($d['date_fin'] ?? null) ?: $cr->sprint?->date_fin?->format('d/m/Y');
-        $headerLine = "SOUMAFÊ  —  {$projetNom}  —  Rapport de Review Sprint\t{$sprintLabel}  |  " . $cr->date_reunion->translatedFormat('d F Y');
+        $headerLine = "SOUMAFÊ  —  {$projetNom}  |  Rapport de review\t{$sprintLabel}  |  " . ucfirst($cr->date_reunion->translatedFormat('F Y'));
         $footerLine = "Confidentiel  —  Usage interne";
+
+        $horaires = $cr->heure_debut ? str_replace(':', 'h', substr($cr->heure_debut, 0, 5)) . ($cr->heure_fin ? ' – ' . str_replace(':', 'h', substr($cr->heure_fin, 0, 5)) : '') : '';
+        $periode = $d['date_debut'] && $d['date_fin'] ? "{$d['date_debut']} – {$d['date_fin']}" : '';
 
         $xml = $this->docxHeader();
 
-        // Bannière professionnelle avec logo intégré + auteur/date dans la cellule droite
-        $redLigne = "Rédigé par : {$redNom}";
-        if ($redTitre) $redLigne .= " — {$redTitre}, SOUMAFÊ";
-        $xml .= $this->docxBannerTable(
-            "Opérations & Projets — SOUMAFÊ",
-            "RAPPORT DE REVIEW SPRINT",
-            "{$sprintLabel} — {$projetNom}",
-            $redLigne,
-            "Date : " . $cr->date_reunion->translatedFormat('d F Y')
-        );
-        $xml .= $this->p('');
+        // Bandeau : logo sur bleu marine, intitulés sur bleu vif
+        $tx = self::textesDocument($cr, $d);
+        $tv = $tx['v'];
+        $xml .= $this->docxBannerTable($tv['b_dept'], mb_strtoupper($tv['b_titre'], 'UTF-8'), mb_strtoupper($tv['b_l1'], 'UTF-8'), $tv['b_l2'], $tv['b_l3'], $hasLogo ? $logoPath : null);
+        $xml .= $this->espace(80);
 
-        // Table résumé (Volet / Résultat) avec en-tête bleu
-        $periode = $d['date_debut'] && $d['date_fin'] ? "Du {$d['date_debut']} au {$d['date_fin']}" : '—';
-        $scoreTxt = ($d['points_realises'] ?? 0) . '/' . ($d['total_points'] ?? 0) . ' pts (' . ($d['score_pourcent'] ?? 0) . '%)';
-        $xml .= $this->docxResumeTable(['Volet', 'Résultat'], [
-            ['Projet', $projetNom],
-            ['Sprint', $sprintLabel],
-            ['Période', $periode],
-            ['Date de la review', $cr->date_reunion->format('d/m/Y')],
-            ['Score global', $scoreTxt],
-            ...(($goal = trim((string) ($d['objectif'] ?? $cr->sprint?->objectif ?? ''))) ? [['Sprint Goal', $goal]] : []),
+        // Synthèse (Volet / Résultat) : libellés en gras bleu marine, lignes alternées
+        $ind = RapportReview::indicateurs($d, $cr->sprint);
+        $bilanSprint = implode('  ·  ', array_filter([
+            $periode,
+            $ind['taches'] ? "{$ind['taches_faites']} tâches terminées sur {$ind['taches']}" : null,
+            ($d['points_realises'] ?? 0) . '/' . ($d['total_points'] ?? 0) . ' pts (' . ($d['score_pourcent'] ?? 0) . ' %)',
+        ]));
+        // Avancement : pourcentage coloré tant que le texte n'est pas reformulé
+        $avancement = isset($tx['perso']['f_avancement']) ? $tv['f_avancement']
+            : [[$tx['avancement_base'] . '  ·  ', null, false], ["{$tx['score']} %", $tx['score_couleur'], true]];
+        $xml .= $this->docxFiche([
+            ['Projet', $tv['f_projet'], 'Sprint', $tv['f_sprint']],
+            ['Date de la review', $cr->date_reunion->format('d/m/Y'), 'Horaires', $horaires ?: '—'],
+            ['Lieu', $cr->lieu ?: '—', 'Rédigé par', $tv['f_redacteur']],
+            ['Avancement', $avancement],
+            ...($tv['f_goal'] !== '' ? [['Sprint Goal', $tv['f_goal']]] : []),
         ]);
-        $xml .= $this->p('');
+        $xml .= $this->espace(80);
 
         // --- Génération selon le format ---
         if (($d['format'] ?? '') === 'blocs_v1' && !empty($d['modules'])) {
@@ -1519,10 +1529,28 @@ class CompteRenduController extends Controller
         }
 
         // Signature
-        $xml .= $this->signatureBloc($redNom, $redTitre, $cr->date_reunion->format('d/m/Y'));
+        $xml .= $this->signatureBloc($tv['s_nom'], $tv['s_fonction'], $cr->date_reunion->format('d/m/Y'), $tv['s_societe']);
 
         $xml .= $this->docxSectPr();
-        $this->ecrireDocx($path, $xml, $hasLogo ? $logoPath : null, $headerLine);
+        $this->ecrireDocx($path, $xml, $hasLogo ? $logoPath : null, $headerLine, $footerLine);
+    }
+
+    /** Petit espacement vertical entre deux éléments (le modèle n'empile jamais de lignes vides). */
+    private function espace(int $avant = 60): string
+    {
+        return "<w:p><w:pPr><w:spacing w:before=\"{$avant}\" w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/><w:rPr><w:sz w:val=\"8\"/><w:szCs w:val=\"8\"/></w:rPr></w:pPr></w:p>";
+    }
+
+    /** Teinte d'une carte d'indicateur d'après le ratio « a / b » qu'elle affiche (vert ≥ 80 %, orange ≥ 50 %, rouge sinon). */
+    public static function tonCarte(string $valeur, ?string $choix = null): array
+    {
+        $cle = array_key_exists((string) $choix, self::TONS_KPI) ? $choix : 'ciel';
+        if (!isset(self::TONS_KPI[(string) $choix]) && preg_match('#^\s*(-?\d+(?:[.,]\d+)?)\s*/\s*(\d+(?:[.,]\d+)?)#', $valeur, $m) && (float) $m[2] > 0) {
+            $pct = (float) str_replace(',', '.', $m[1]) / (float) str_replace(',', '.', $m[2]) * 100;
+            $cle = $pct >= 80 ? 'vert' : ($pct >= 50 ? 'ambre' : 'rouge');
+        }
+        [, $bg, $valeurC, $label, $bord] = self::TONS_KPI[$cle];
+        return ['bg' => $bg, 'couleur' => $valeurC, 'label' => $label, 'detail' => $valeurC === 'FFFFFF' ? $label : '6B6560', 'bord' => $bord];
     }
 
     /** Génération DOCX blocs_v1 : modules > sections > blocs — rendu élégant */
@@ -1534,9 +1562,6 @@ class CompteRenduController extends Controller
         // Palette de couleurs par module (rotation)
         $palettes = [
             ['titre' => '2E75B6', 'sousTitre' => '1F3864', 'header' => '1F3864', 'encadreBg' => 'D5E8F0', 'encadreBorder' => '2E75B6', 'bilanBg' => 'E2EFDA', 'bilanBorder' => '375623', 'kpiBg1' => 'D5E8F0', 'kpiBg2' => 'E2EFDA'],
-            ['titre' => '0D6E6E', 'sousTitre' => '0D6E6E', 'header' => '0D6E6E', 'encadreBg' => 'E0F2F2', 'encadreBorder' => '0D6E6E', 'bilanBg' => 'E0F2F2', 'bilanBorder' => '0D6E6E', 'kpiBg1' => 'E0F2F2', 'kpiBg2' => 'E2EFDA'],
-            ['titre' => '7B2D8E', 'sousTitre' => '5B1F6E', 'header' => '5B1F6E', 'encadreBg' => 'F0E6F6', 'encadreBorder' => '7B2D8E', 'bilanBg' => 'F0E6F6', 'bilanBorder' => '7B2D8E', 'kpiBg1' => 'F0E6F6', 'kpiBg2' => 'E2EFDA'],
-            ['titre' => 'C55A11', 'sousTitre' => 'C55A11', 'header' => 'C55A11', 'encadreBg' => 'FCE4D6', 'encadreBorder' => 'C55A11', 'bilanBg' => 'FCE4D6', 'bilanBorder' => 'C55A11', 'kpiBg1' => 'FCE4D6', 'kpiBg2' => 'FFF2CC'],
         ];
 
         $indRapport = RapportReview::indicateurs($d, $this->sprintDocx);
@@ -1551,19 +1576,21 @@ class CompteRenduController extends Controller
             // Objectif du module en encadré table coloré
             if (!empty($mod['objectif'])) {
                 $xml .= $this->docxEncadreTable($mod['objectif'], $pal['encadreBg'], $pal['encadreBorder'], $pal['sousTitre']);
-                $xml .= $this->p('');
+                $xml .= $this->espace();
             }
 
             foreach ($mod['sections'] ?? [] as $si => $sec) {
                 $secNum = "{$modNum}." . ($si + 1);
                 if (!empty($sec['titre'])) {
-                    $xml .= $this->demoSousTitre($secNum, $sec['titre'], $this->miseEnForme['couleur_sous_titre'] ?? $pal['sousTitre'], 'FFFFFF', null, 'section');
+                    $xml .= $this->demoSousTitre($secNum, $sec['titre'], $this->miseEnForme['couleur_sous_titre'] ?? '1F3864', 'D5E8F0', null, 'section');
                 }
 
                 $k = 0;
                 foreach ($sec['blocs'] ?? [] as $bloc) {
                     $type = $bloc['type'] ?? '';
+                    $this->enteteBloc = self::enteteTableau($bloc);
                     [, $cBg, $cBd] = self::BLOC_COULEURS[$bloc['couleur'] ?? ''] ?? [null, 'F8FAFC', $pal['encadreBorder']];
+                    $enteteT = !empty($bloc['couleur']) && isset(self::BLOC_COULEURS[$bloc['couleur']]) ? $cBd : $pal['header'];
 
                     if ($type === 'verdict') {
                         if ([$vLib, $vC, $vB] = RapportReview::VERDICTS[$bloc['verdict'] ?? ''] ?? null) {
@@ -1573,35 +1600,38 @@ class CompteRenduController extends Controller
                                 . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$vC}\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$vB}\"/><w:sz w:val=\"22\"/></w:rPr><w:t xml:space=\"preserve\"> " . htmlspecialchars($vLib, ENT_XML1, 'UTF-8') . " </w:t></w:r></w:p>";
                         }
                         if (trim(strip_tags($bloc['contenu'] ?? '')) !== '') $xml .= $this->htmlToOoxml($bloc['contenu'], "{$secNum}.");
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'indicateurs') {
-                        $xml .= $this->docxKpiCards(array_map(fn($c) => ['valeur' => $c[0], 'label' => $c[1], 'detail' => $c[2], 'bg' => 'EAF2FB', 'couleur' => '1F4E79', 'sz' => 32],
-                            RapportReview::cartes($indRapport)));
-                        $xml .= $this->p('');
+                        $cartesK = RapportReview::cartes($indRapport);
+                        $xml .= $this->docxKpiCards(array_map(function ($c, $i) use ($bloc) {
+                            $t = self::tonCarte($c[0], $bloc['tons'][$i] ?? null);
+                            return ['valeur' => $c[0], 'label' => $c[1], 'detail' => $c[2], 'bg' => $t['bg'], 'couleur' => $t['couleur'], 'label_c' => $t['label'], 'detail_c' => $t['detail'], 'bord' => $t['bord']];
+                        }, $cartesK, array_keys($cartesK)));
+                        $xml .= $this->espace();
                         if (count($indRapport['par_dev']) > 1) {
                             $xml .= $this->docxTableMultiAlt(['Développeur', 'Réalisé', 'Engagé', '%'], array_map(fn($dv) => [
                                 $dv['nom'], $dv['realise'] . ' pts', $dv['total'] . ' pts', $dv['pourcent'] . ' %',
                             ], $indRapport['par_dev']), [4200, 1800, 1800, 1800], $pal['header'], 'F2F2F2');
-                            $xml .= $this->p('');
+                            $xml .= $this->espace();
                         }
 
                     } elseif ($type === 'sous_titre' && trim($bloc['texte'] ?? '') !== '') {
                         $k++;
-                        $xml .= $this->demoSousTitre("{$secNum}.{$k}", $bloc['texte'], !empty($bloc['couleur']) ? $cBd : $pal['sousTitre'], 'FFFFFF', max(18, $this->mefSz('sous_titre', 24) - 2), 'sous_titre');
+                        $xml .= $this->demoSousTitre("{$secNum}.{$k}", $bloc['texte'], !empty($bloc['couleur']) ? $cBd : '2E75B6', 'FFFFFF', max(18, $this->mefSz('sous_titre', 24) - 2), 'sous_titre');
 
                     } elseif ($type === 'commentaire' && trim($bloc['contenu'] ?? '') !== '') {
                         $xml .= $this->docxEncadreTable($bloc['contenu'], $cBg, $cBd, $cBd, 'Commentaire - ' . ($bloc['auteur'] ?? '') . ', ' . ($bloc['date'] ?? ''));
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'texte' && !empty($bloc['contenu']) && !empty($bloc['couleur'])) {
                         // Texte coloré : encadré de la couleur choisie
                         $xml .= $this->docxEncadreTable(trim(html_entity_decode(strip_tags(str_replace(['<br>', '</p>', '</div>', '</li>'], "\n", $bloc['contenu'])), ENT_QUOTES, 'UTF-8')), $cBg, $cBd, $cBd);
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'texte' && !empty($bloc['contenu'])) {
                         $xml .= $this->htmlToOoxml($bloc['contenu'], "{$secNum}.");
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'tableau_stories' && ($lignesSt = self::lignesModule($d['stories'] ?? [], $bloc['module'] ?? null, false))) {
                         $rows = [];
@@ -1612,8 +1642,8 @@ class CompteRenduController extends Controller
                                 ($st['taches_terminees'] ?? 0) . '/' . ($st['taches'] ?? 0), (string) ($st['points'] ?? '-'), $st['statut'] ?? ''];
                             $groupe = $ctx;
                         }
-                        $xml .= $this->docxTableMultiAlt(['Module > Epic', 'User story', 'Execution', 'Taches', 'Pts', 'Statut'], $rows, [2000, 3600, 1200, 900, 600, 1300], $pal['header'], 'F2F2F2');
-                        $xml .= $this->p('');
+                        $xml .= $this->docxTableMultiAlt(['Module > Epic', 'User story', 'Execution', 'Taches', 'Pts', 'Statut'], $rows, [2000, 3600, 1200, 900, 600, 1300], $enteteT, 'F2F2F2');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'tableau_livraison' && ($groupes = RapportReview::lignesLivraison($d, $bloc['module'] ?? null))) {
                         // Même tableau que dans l'éditeur : story puis ses tâches, observation en regard de chaque ligne
@@ -1628,8 +1658,8 @@ class CompteRenduController extends Controller
                                     $t['attribution'] ?? '', \App\Models\Tache::libelleQualification($t['observation'] ?? '')];
                             }
                         }
-                        $xml .= $this->docxTableMultiAlt(['User story / tâches', 'Exécution', 'Pts', 'Statut / attribution', 'Observation'], $rows, [3900, 1000, 500, 1700, 2500], $pal['header'], 'F2F2F2');
-                        $xml .= $this->p('');
+                        $xml .= $this->docxTableMultiAlt(['User story / tâches', 'Exécution', 'Pts', 'Statut / attribution', 'Observation'], $rows, [3900, 1000, 500, 1700, 2500], $enteteT, 'F2F2F2');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'tableau_taches' && ($lignesT = self::lignesModule($taches, $bloc['module'] ?? null, true))) {
                         foreach (self::groupesTaches($lignesT, $bloc['module'] ?? null) as $grpNom => $grpLignes) {
@@ -1653,9 +1683,9 @@ class CompteRenduController extends Controller
                         }
                         $xml .= $this->docxTableMultiAlt(
                             ['N', 'Tache', 'PTS', 'Attribution', 'Statut', 'Observation'],
-                            $taskRows, [500, 3200, 600, 1600, 1200, 2500], $pal['header'], 'F2F2F2'
+                            $taskRows, [500, 3200, 600, 1600, 1200, 2500], $enteteT, 'F2F2F2'
                         );
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
                         }
 
                     } elseif ($type === 'score') {
@@ -1668,7 +1698,7 @@ class CompteRenduController extends Controller
                             ['valeur' => "{$scorePct}%", 'label' => 'Score global', 'bg' => $scorePct >= 75 ? 'E2EFDA' : ($scorePct >= 50 ? 'FFF2CC' : 'FFDAD6'), 'couleur' => $scorePct >= 75 ? '375623' : ($scorePct >= 50 ? 'C55A11' : 'C00000')],
                             ['valeur' => $appreciation, 'label' => 'Appreciation', 'bg' => $pal['kpiBg2'], 'couleur' => $pal['sousTitre']],
                         ]);
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                         $bilanBg = $scorePct >= 75 ? 'E2EFDA' : ($scorePct >= 50 ? 'FFF2CC' : 'FFDAD6');
                         $bilanClr = $scorePct >= 75 ? '375623' : ($scorePct >= 50 ? 'C55A11' : 'C00000');
@@ -1687,7 +1717,7 @@ class CompteRenduController extends Controller
                                 $devScoreRows, [3600, 2000, 2000, 2000], '2E75B6', 'F2F2F2'
                             );
                         }
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'actions' && !empty($bloc['items'])) {
                         $actRows = [];
@@ -1706,28 +1736,29 @@ class CompteRenduController extends Controller
                             ['N', 'Action', 'Responsable(s)', 'Priorite', 'Echeance'],
                             $actRows, [500, 3600, 2000, 1200, 2300], '1F3864', 'F2F2F2'
                         );
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'reference' && !empty($bloc['contenu'])) {
                         $refType = $bloc['ref_type'] ?? 'remarque';
                         $xml .= $this->blocAnnote($refType, strip_tags($bloc['contenu']));
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'tableau_backlog' && !empty($bloc['items'])) {
                         $xml .= $this->docxTableMultiAlt(['N°', 'Module', 'User story', 'Priorité', 'Pts'], array_map(fn($it) => [
                             $it['numero'] ?: '-', $it['module'] ?: '-', $it['intitule'], UserStory::MOSCOW[$it['moscow'] ?? ''] ?? '-', (string) ($it['points'] ?? '-'),
                         ], $bloc['items']), [900, 1800, 4500, 1400, 600], $pal['header'], 'F2F2F2');
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
 
                     } elseif ($type === 'validation' && !empty($bloc['items'])) {
                         $xml .= $this->docxTableMultiAlt(['Qualité', 'Nom', 'Date', 'Signature'], array_map(fn($it) => [
                             $it['role'], $it['nom'] ?: '', $it['date'] ? Carbon::parse($it['date'])->format('d/m/Y') : '', '',
                         ], $bloc['items']), [2600, 3000, 1600, 2000], $pal['header'], 'F2F2F2');
-                        $xml .= $this->p('');
+                        $xml .= $this->espace();
                     }
                 }
             }
         }
+        $this->enteteBloc = null;
 
         return $xml;
     }
@@ -2434,8 +2465,15 @@ class CompteRenduController extends Controller
     }
 
     /** Bloc de signature en fin de document */
-    private function signatureBloc(string $nom, string $titre, string $date): string
+    private function signatureBloc(string $nom, string $titre, string $date, string $societe = 'Pour SOUMAFÊ'): string
     {
+        if ($this->enteteRef) {
+            $rpr = fn(string $st) => '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>' . $st . '<w:color w:val="404040"/><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr>';
+            $l = fn(string $txt, string $st, string $pPr = '') => '<w:p><w:pPr><w:keepNext/>' . $pPr . '<w:spacing w:before="10" w:after="0" w:line="280" w:lineRule="auto"/><w:jc w:val="right"/></w:pPr><w:r>' . $rpr($st) . '<w:t xml:space="preserve">' . htmlspecialchars($txt, ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
+            return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="320" w:after="0"/></w:pPr></w:p>'
+                . $l($societe, '', '<w:pBdr><w:top w:val="single" w:sz="12" w:space="1" w:color="D5DCE4"/></w:pBdr>')
+                . $l($nom, '<w:b/>') . ($titre ? $l($titre, '<w:i/>') : '');
+        }
         $xml = $this->p('') . $this->p('');
         $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
         // Trait
@@ -2516,143 +2554,227 @@ class CompteRenduController extends Controller
     // ──────────── Helpers spécifiques rapport de démonstration élégant ────────────
 
     /** Titre de section du rapport de review : fond bleu clair, trait bas bleu */
+    /** Grand titre (modèle) : bandeau gris-bleu, numéro bleu, intitulé bleu marine en capitales, filet bleu */
     private function demoTitre(string $num, string $text): string
     {
         $numE = htmlspecialchars("{$num}. ", ENT_XML1, 'UTF-8');
         $txtE = htmlspecialchars(mb_strtoupper($text, 'UTF-8'), ENT_XML1, 'UTF-8');
         $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
-        return '<w:p><w:pPr>'
-            . '<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="2" w:color="' . ($this->miseEnForme['couleur_section'] ?? '2E74B5') . '"/></w:pBdr>'
-            . '<w:shd w:val="clear" w:color="auto" w:fill="E3EEF9"/>'
-            . '<w:spacing w:before="300" w:after="120" w:line="360" w:lineRule="auto"/>'
-            . '<w:ind w:left="60" w:right="60"/>'
+        ['fond' => $fond, 'texte' => $texte, 'accent' => $accent, 'sombre' => $sombre] = self::styleTitre($this->miseEnForme, 'section');
+        $sz = $this->mefSz('section', 32);
+        $filet = $sombre ? '' : '<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="' . $accent . '"/></w:pBdr>';
+        return '<w:p><w:pPr><w:keepNext/>' . $filet
+            . ($fond !== 'FFFFFF' ? '<w:shd w:val="clear" w:color="auto" w:fill="' . $fond . '"/>' : '')
+            . '<w:spacing w:before="280" w:after="100"/><w:ind w:left="60" w:right="60"/>'
             . '</w:pPr>'
-            . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"" . ($this->miseEnForme['couleur_section'] ?? '1F4E79') . "\"/><w:sz w:val=\"{$this->mefSz('section', 32)}\"/><w:szCs w:val=\"{$this->mefSz('section', 32)}\"/></w:rPr>"
-            . "<w:t xml:space=\"preserve\">{$numE}</w:t></w:r>"
-            . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"" . ($this->miseEnForme['couleur_section'] ?? '1F4E79') . "\"/><w:sz w:val=\"{$this->mefSz('section', 32)}\"/><w:szCs w:val=\"{$this->mefSz('section', 32)}\"/></w:rPr>"
-            . "<w:t xml:space=\"preserve\">{$txtE}</w:t></w:r></w:p>";
+            . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$accent}\"/><w:sz w:val=\"{$sz}\"/><w:szCs w:val=\"{$sz}\"/></w:rPr><w:t xml:space=\"preserve\">{$numE}</w:t></w:r>"
+            . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$texte}\"/><w:sz w:val=\"{$sz}\"/><w:szCs w:val=\"{$sz}\"/></w:rPr><w:t xml:space=\"preserve\">{$txtE}</w:t></w:r></w:p>";
     }
 
-    /** Sous-titre style rapport démo (12pt bold, couleur + fond paramétrable) */
+    /**
+     * Sous-titre (modèle) : bandeau bleu clair et liseré bleu (« 1.1 Sprint Goal »).
+     * Niveau inférieur ($souligne = 'sous_titre') : intitulé bleu en gras, filet pointillé.
+     */
     private function demoSousTitre(string $num, string $text, string $color = '1F3864', string $bg = 'D5E8F0', ?int $sz = null, string $souligne = ''): string
     {
-        $escaped = htmlspecialchars("{$num} {$text}", ENT_XML1, 'UTF-8');
-        return '<w:p><w:pPr>'
-            . "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$bg}\"/>"
-            . ($souligne === 'section' ? '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="9FBFE0"/></w:pBdr>' : '')
-            . ($souligne === 'sous_titre' ? '<w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="2" w:color="9FBFE0"/></w:pBdr>' : '')
-            . '<w:spacing w:before="200" w:after="80" w:line="360" w:lineRule="auto"/>'
+        $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
+        if ($souligne === 'sous_titre') {
+            $s = $sz ?? $this->mefSz('sous_titre', 24);
+            return '<w:p><w:pPr><w:keepNext/><w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="2" w:color="BDD7EE"/></w:pBdr><w:spacing w:before="160" w:after="60"/></w:pPr>'
+                . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$color}\"/><w:sz w:val=\"{$s}\"/><w:szCs w:val=\"{$s}\"/></w:rPr>"
+                . '<w:t xml:space="preserve">' . htmlspecialchars("{$num} {$text}", ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
+        }
+        $s = $sz ?? $this->mefSz('sous_titre', 28);
+        ['fond' => $fond, 'texte' => $texte, 'accent' => $accent] = $this->charteRef ? self::styleTitre($this->miseEnForme, 'sous_titre')
+            : ['fond' => $bg === 'FFFFFF' ? 'D5E8F0' : $bg, 'texte' => $color, 'accent' => '2E75B6'];
+        return '<w:p><w:pPr><w:keepNext/>'
+            . ($fond !== 'FFFFFF' ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$fond}\"/>" : '<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="2" w:color="' . $accent . '"/></w:pBdr>')
+            . '<w:spacing w:before="180" w:after="80"/><w:ind w:left="60" w:right="60"/>'
             . '</w:pPr>'
-            . '<w:r><w:rPr>'
-            . '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
-            . "<w:b/><w:color w:val=\"{$color}\"/>"
-            . '<w:sz w:val="' . ($sz ?? $this->mefSz('sous_titre', 24)) . '"/><w:szCs w:val="' . ($sz ?? $this->mefSz('sous_titre', 24)) . '"/>'
-            . '</w:rPr>'
-            . "<w:t xml:space=\"preserve\">{$escaped}</w:t></w:r></w:p>";
+            . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$accent}\"/><w:sz w:val=\"{$s}\"/><w:szCs w:val=\"{$s}\"/></w:rPr>"
+            . '<w:t xml:space="preserve">' . htmlspecialchars(" {$num}  ", ENT_XML1, 'UTF-8') . '</w:t></w:r>'
+            . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$texte}\"/><w:sz w:val=\"{$s}\"/><w:szCs w:val=\"{$s}\"/></w:rPr>"
+            . '<w:t xml:space="preserve">' . htmlspecialchars($text, ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
     }
 
-    /** Bannière en-tête fidèle au document référence : logo gauche + infos droite */
-    private function docxBannerTable(string $dept, string $titre, string $sousTitre, string $auteur = '', string $date = ''): string
+    /** Bandeau d'en-tête (modèle) : logo sur bleu marine à gauche, intitulés centrés sur bleu vif à droite */
+    private function docxBannerTable(string $dept, string $titre, string $projet, string $sprint, string $date, ?string $logoPath = null): string
     {
         $e = fn($s) => htmlspecialchars($s, ENT_XML1, 'UTF-8');
         $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
-        $noBorders = '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>';
-        $xml = '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/>'
-            . "<w:tblBorders>{$noBorders}</w:tblBorders></w:tblPr>";
-        // Cellule gauche : fond bleu foncé + LOGO embarqué
-        $logoCx = 1200000; $logoCy = 840000;
-        $logoDrawing = '<w:drawing>'
-            . '<wp:inline distT="0" distB="0" distL="0" distR="0">'
-            . "<wp:extent cx=\"{$logoCx}\" cy=\"{$logoCy}\"/>"
-            . '<wp:effectExtent l="0" t="0" r="0" b="0"/>'
-            . '<wp:docPr id="2" name="BannerLogo"/>'
-            . '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
-            . '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-            . '<pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr>'
-            . '<pic:blipFill><a:blip r:embed="rId10"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
-            . "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{$logoCx}\" cy=\"{$logoCy}\"/></a:xfrm>"
-            . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
-            . '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>';
+        $sans = '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>';
+        $ligne = fn(string $txt, string $style, int $avant = 40) => $txt === '' ? '' : '<w:p><w:pPr><w:spacing w:before="' . $avant . '" w:after="0" w:line="276" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>'
+            . "<w:r><w:rPr>{$rpr}{$style}</w:rPr><w:t xml:space=\"preserve\">{$e($txt)}</w:t></w:r></w:p>";
 
-        $xml .= '<w:tr><w:trPr><w:trHeight w:val="1400" w:hRule="atLeast"/></w:trPr>'
-            . '<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/>'
-            . '<w:shd w:val="clear" w:color="auto" w:fill="1F3864"/>'
-            . '<w:vAlign w:val="center"/></w:tcPr>'
-            . '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0" w:before="0"/></w:pPr>'
-            . (($this->miseEnForme['logo'] ?? true) ? "<w:r>{$logoDrawing}</w:r>" : '') . '</w:p></w:tc>';
-        // Cellule droite : fond bleu vif + dept, titre, sprint, auteur, date
-        $xml .= '<w:tc><w:tcPr><w:tcW w:w="7200" w:type="dxa"/>'
-            . '<w:shd w:val="clear" w:color="auto" w:fill="0070C0"/>'
-            . '<w:vAlign w:val="center"/></w:tcPr>';
-        // Ligne département
-        $xml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0" w:before="0"/></w:pPr>'
-            . "<w:r><w:rPr>{$rpr}<w:color w:val=\"D6E4F0\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr>"
-            . "<w:t xml:space=\"preserve\">{$e($dept)}</w:t></w:r></w:p>";
-        // Ligne titre principal (36pt bold blanc)
-        $xml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0" w:before="0"/></w:pPr>'
-            . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"FFFFFF\"/><w:sz w:val=\"{$this->mefSz('titre', 36)}\"/><w:szCs w:val=\"{$this->mefSz('titre', 36)}\"/></w:rPr>"
-            . "<w:t xml:space=\"preserve\">{$e($titre)}</w:t></w:r></w:p>";
-        // Ligne sous-titre sprint (22pt bold blanc)
-        $xml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0" w:before="0"/></w:pPr>'
-            . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"FFFFFF\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr>"
-            . "<w:t xml:space=\"preserve\">{$e($sousTitre)}</w:t></w:r></w:p>";
-        // Ligne auteur (D6E4F0)
-        if ($auteur) {
-            $xml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0" w:before="0"/></w:pPr>'
-                . "<w:r><w:rPr>{$rpr}<w:color w:val=\"D6E4F0\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr>"
-                . "<w:t xml:space=\"preserve\">{$e($auteur)}</w:t></w:r></w:p>";
+        // Logo aux proportions du fichier (jamais déformé)
+        $logo = '';
+        if ($logoPath && ($taille = @getimagesize($logoPath))) {
+            $cy = 1000000; $cx = (int) round($cy * $taille[0] / max(1, $taille[1]));
+            $logo = '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+                . "<wp:extent cx=\"{$cx}\" cy=\"{$cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>"
+                . '<wp:docPr id="2" name="Logo"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+                . '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                . '<pic:pic><pic:nvPicPr><pic:cNvPr id="2" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+                . '<pic:blipFill><a:blip r:embed="rId10"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                . "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{$cx}\" cy=\"{$cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>"
+                . '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
         }
-        // Ligne date (D6E4F0)
-        if ($date) {
-            $xml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0" w:before="0"/></w:pPr>'
-                . "<w:r><w:rPr>{$rpr}<w:color w:val=\"D6E4F0\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr>"
-                . "<w:t xml:space=\"preserve\">{$e($date)}</w:t></w:r></w:p>";
+
+        $szTitre = $this->mefSz('titre', 32);
+        return '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblBorders>' . $sans . '</w:tblBorders><w:tblLayout w:type="fixed"/>'
+            . '<w:tblCellMar><w:left w:w="10" w:type="dxa"/><w:right w:w="10" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+            . '<w:tblGrid><w:gridCol w:w="1560"/><w:gridCol w:w="8040"/></w:tblGrid>'
+            . '<w:tr><w:trPr><w:trHeight w:val="1560" w:hRule="atLeast"/></w:trPr>'
+            . '<w:tc><w:tcPr><w:tcW w:w="1560" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="1F3864"/>'
+            . '<w:tcMar><w:top w:w="140" w:type="dxa"/><w:left w:w="160" w:type="dxa"/><w:bottom w:w="140" w:type="dxa"/><w:right w:w="160" w:type="dxa"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr>'
+            . '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="center"/></w:pPr>' . $logo . '</w:p></w:tc>'
+            . '<w:tc><w:tcPr><w:tcW w:w="8040" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="0070C0"/>'
+            . '<w:tcMar><w:top w:w="120" w:type="dxa"/><w:left w:w="200" w:type="dxa"/><w:bottom w:w="120" w:type="dxa"/><w:right w:w="200" w:type="dxa"/></w:tcMar><w:vAlign w:val="center"/></w:tcPr>'
+            . $ligne($dept, '<w:color w:val="D6E4F0"/><w:sz w:val="20"/><w:szCs w:val="20"/>', 0)
+            . $ligne($titre, "<w:b/><w:color w:val=\"FFFFFF\"/><w:sz w:val=\"{$szTitre}\"/><w:szCs w:val=\"{$szTitre}\"/>", 60)
+            . $ligne($projet, '<w:b/><w:color w:val="FFFFFF"/><w:sz w:val="20"/><w:szCs w:val="20"/>')
+            . $ligne($sprint, '<w:b/><w:color w:val="CBD3DE"/><w:sz w:val="20"/><w:szCs w:val="20"/>')
+            . $ligne($date, '<w:i/><w:color w:val="D6E4F0"/><w:sz w:val="20"/><w:szCs w:val="20"/>')
+            . '</w:tc></w:tr></w:tbl>';
+    }
+
+    /**
+     * Fiche signalétique (en-tête du rapport de review et du compte rendu de réunion) : libellés sur fond bleu très clair,
+     * valeurs en regard, deux couples par ligne ; une ligne à deux éléments occupe toute la largeur.
+     * Une valeur est un texte ou une liste de segments [texte, couleur|null, gras].
+     */
+    private function docxFiche(array $lignes): string
+    {
+        $w = [1750, 3050, 1750, 3050];
+        $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
+        $b = 'w:val="single" w:sz="4" w:space="0" w:color="C9D7E6"';
+        $cellule = function ($contenu, int $largeur, bool $lib, int $span = 1) use ($rpr, $b) {
+            $sz = $lib ? 17 : 18;
+            $paras = '';
+            foreach (is_array($contenu) ? [$contenu] : (preg_split('/\R/u', (string) $contenu) ?: ['']) as $ligne) {
+                $runs = '';
+                foreach (is_array($ligne) ? $ligne : [[$ligne, null, false]] as [$t, $c, $g]) {
+                    $runs .= "<w:r><w:rPr>{$rpr}" . ($lib || $g ? '<w:b/>' : '') . '<w:color w:val="' . ($c ?? ($lib ? '1F3864' : '404040')) . "\"/><w:sz w:val=\"{$sz}\"/><w:szCs w:val=\"{$sz}\"/></w:rPr>"
+                        . '<w:t xml:space="preserve">' . htmlspecialchars((string) $t, ENT_XML1, 'UTF-8') . '</w:t></w:r>';
+                }
+                $paras .= '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="264" w:lineRule="auto"/><w:jc w:val="left"/></w:pPr>' . $runs . '</w:p>';
+            }
+            return "<w:tc><w:tcPr><w:tcW w:w=\"{$largeur}\" w:type=\"dxa\"/>" . ($span > 1 ? "<w:gridSpan w:val=\"{$span}\"/>" : '')
+                . "<w:tcBorders><w:top {$b}/><w:left {$b}/><w:bottom {$b}/><w:right {$b}/></w:tcBorders>"
+                . '<w:shd w:val="clear" w:color="auto" w:fill="' . ($lib ? 'EEF3F9' : 'FFFFFF') . '"/>'
+                . '<w:tcMar><w:top w:w="70" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tcMar>'
+                . '<w:vAlign w:val="center"/></w:tcPr>' . $paras . '</w:tc>';
+        };
+        $xml = '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'
+            . implode('', array_map(fn($x) => "<w:gridCol w:w=\"{$x}\"/>", $w)) . '</w:tblGrid>';
+        foreach ($lignes as $l) {
+            $l = array_values($l);
+            $xml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
+            $xml .= count($l) >= 4
+                ? $cellule($l[0], $w[0], true) . $cellule($l[1], $w[1], false) . $cellule($l[2], $w[2], true) . $cellule($l[3], $w[3], false)
+                : $cellule($l[0], $w[0], true) . $cellule($l[1], $w[1] + $w[2] + $w[3], false, 3);
+            $xml .= '</w:tr>';
         }
-        $xml .= '</w:tc></w:tr></w:tbl>';
+        return $xml . '</w:tbl>';
+    }
+
+    /** Cellule de tableau au format du modèle (bordure fine, marges internes, fond) */
+    private function celluleRef(string $xmlParas, int $w, string $fond, string $bord = 'CCCCCC', int $epBord = 2, array $marges = [60, 100], bool $centre = false): string
+    {
+        $b = "w:val=\"single\" w:sz=\"{$epBord}\" w:space=\"0\" w:color=\"{$bord}\"";
+        return "<w:tc><w:tcPr><w:tcW w:w=\"{$w}\" w:type=\"dxa\"/><w:tcBorders><w:top {$b}/><w:left {$b}/><w:bottom {$b}/><w:right {$b}/></w:tcBorders>"
+            . "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$fond}\"/>"
+            . "<w:tcMar><w:top w:w=\"{$marges[0]}\" w:type=\"dxa\"/><w:left w:w=\"{$marges[1]}\" w:type=\"dxa\"/><w:bottom w:w=\"{$marges[0]}\" w:type=\"dxa\"/><w:right w:w=\"{$marges[1]}\" w:type=\"dxa\"/></w:tcMar>"
+            . ($centre ? '<w:vAlign w:val="center"/>' : '') . "</w:tcPr>{$xmlParas}</w:tc>";
+    }
+
+    /** Cellule de tableau fin : fond, filet bas seulement [couleur, épaisseur en 1/8 pt] (null = aucun), centrée verticalement */
+    private function celluleFine(string $xmlParas, int $w, string $fond, ?array $filet, array $marges = [55, 80]): string
+    {
+        $bas = $filet ? "<w:bottom w:val=\"single\" w:sz=\"{$filet[1]}\" w:space=\"0\" w:color=\"{$filet[0]}\"/>" : '<w:bottom w:val="nil"/>';
+        return "<w:tc><w:tcPr><w:tcW w:w=\"{$w}\" w:type=\"dxa\"/><w:tcBorders><w:top w:val=\"nil\"/><w:left w:val=\"nil\"/>{$bas}<w:right w:val=\"nil\"/></w:tcBorders>"
+            . "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$fond}\"/>"
+            . "<w:tcMar><w:top w:w=\"{$marges[0]}\" w:type=\"dxa\"/><w:left w:w=\"{$marges[1]}\" w:type=\"dxa\"/><w:bottom w:w=\"{$marges[0]}\" w:type=\"dxa\"/><w:right w:w=\"{$marges[1]}\" w:type=\"dxa\"/></w:tcMar>"
+            . "<w:vAlign w:val=\"center\"/></w:tcPr>{$xmlParas}</w:tc>";
+    }
+
+    /** Paragraphe de cellule (modèle) */
+    private function paraRef(string $texte, int $sz, string $couleur, bool $gras = false, string $jc = 'both', int $ligne = 280): string
+    {
+        $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
+        $xml = '';
+        foreach (preg_split('/\R/u', $texte) ?: [''] as $l) {
+            $xml .= "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{$ligne}\" w:lineRule=\"auto\"/><w:jc w:val=\"{$jc}\"/></w:pPr>"
+                . "<w:r><w:rPr>{$rpr}" . ($gras ? '<w:b/>' : '') . "<w:color w:val=\"{$couleur}\"/><w:sz w:val=\"{$sz}\"/><w:szCs w:val=\"{$sz}\"/></w:rPr>"
+                . '<w:t xml:space="preserve">' . htmlspecialchars($l, ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
+        }
         return $xml;
     }
 
-    /** Ligne de KPI cards (tableau 1 ligne, N colonnes colorées, grand chiffre + label) */
+    /** Ligne de cartes d'indicateurs (modèle) : grand chiffre coloré, libellé gris dessous, fond teinté */
     private function docxKpiCards(array $cards): string
     {
-        $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
         $n = count($cards);
         if ($n === 0) return '';
         $w = intdiv(9600, $n);
-        $noBorders = '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:insideV w:val="single" w:sz="8" w:space="0" w:color="FFFFFF"/>';
-        $xml = '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/>'
-            . "<w:tblBorders>{$noBorders}</w:tblBorders></w:tblPr><w:tr>";
+        $xml = '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellSpacing w:w="30" w:type="dxa"/></w:tblPr><w:tblGrid>' . str_repeat("<w:gridCol w:w=\"{$w}\"/>", $n) . '</w:tblGrid><w:tr><w:trPr><w:cantSplit/><w:tblCellSpacing w:w="30" w:type="dxa"/></w:trPr>';
         foreach ($cards as $c) {
-            $val = htmlspecialchars((string)($c['valeur'] ?? ''), ENT_XML1, 'UTF-8');
-            $lab = htmlspecialchars((string)($c['label'] ?? ''), ENT_XML1, 'UTF-8');
-            $bg = $c['bg'] ?? 'D5E8F0';
-            $color = $c['couleur'] ?? '1F3864';
-            $sz = (int) ($c['sz'] ?? 48);
+            $sz = (int) ($c['sz'] ?? 44);
             $det = trim((string) ($c['detail'] ?? ''));
-            $detXml = $det === '' ? '' : '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="60" w:before="0"/></w:pPr>'
-                . "<w:r><w:rPr>{$rpr}<w:color w:val=\"64748B\"/><w:sz w:val=\"16\"/><w:szCs w:val=\"16\"/></w:rPr>"
-                . '<w:t xml:space="preserve">' . htmlspecialchars($det, ENT_XML1, 'UTF-8') . '</w:t></w:r></w:p>';
-            $xml .= "<w:tc><w:tcPr><w:tcW w:w=\"{$w}\" w:type=\"dxa\"/>"
-                . "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$bg}\"/>"
-                . '<w:vAlign w:val="center"/></w:tcPr>'
-                . '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="0" w:before="60"/></w:pPr>'
-                . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$color}\"/><w:sz w:val=\"{$sz}\"/><w:szCs w:val=\"{$sz}\"/></w:rPr>"
-                . "<w:t xml:space=\"preserve\">{$val}</w:t></w:r></w:p>"
-                . '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="' . ($det === '' ? 60 : 0) . '" w:before="0"/></w:pPr>'
-                . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"2E74B5\"/><w:sz w:val=\"16\"/><w:szCs w:val=\"16\"/></w:rPr>"
-                . "<w:t xml:space=\"preserve\">{$lab}</w:t></w:r></w:p>{$detXml}</w:tc>";
+            $paras = $this->paraRef((string) ($c['valeur'] ?? ''), $sz, $c['couleur'] ?? '1F3864', true, 'center', 240)
+                . $this->paraRef((string) ($c['label'] ?? ''), 16, $c['label_c'] ?? '404040', false, 'center', 240)
+                . ($det !== '' ? $this->paraRef($det, 15, $c['detail_c'] ?? '6B6560', false, 'center', 240) : '');
+            $xml .= $this->celluleRef($paras, $w, $c['bg'] ?? 'D5E8F0', $c['bord'] ?? 'BDD7EE', 4, [100, 60], true);
         }
         return $xml . '</w:tr></w:tbl>';
+    }
+
+    /** Tableau de synthèse « Volet / Résultat » (modèle) : en-tête bleu, libellés gras bleu marine, lignes alternées */
+    private function docxResumeTable(array $headers, array $rows, string $headerBg = '2E75B6'): string
+    {
+        $wl = [3200, 6400];
+        $xml = '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="3200"/><w:gridCol w:w="6400"/></w:tblGrid>';
+        $xml .= '<w:tr><w:trPr><w:tblHeader/></w:trPr>';
+        foreach (array_values($headers) as $i => $h) $xml .= $this->celluleRef($this->paraRef($h, 17, 'FFFFFF', true, 'center'), $wl[$i] ?? 3200, $headerBg, $headerBg, 4, [60, 100], true);
+        $xml .= '</w:tr>';
+        $dernier = count($rows) - 1;
+        foreach (array_values($rows) as $ri => $row) {
+            $fond = $ri % 2 === 1 ? 'F7F9FC' : 'FFFFFF';
+            $filet = $ri === $dernier ? [$headerBg, 6] : ['DCE3EB', 4];
+            $row = array_values($row);
+            $xml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>'
+                . $this->celluleFine($this->paraRef((string) ($row[0] ?? ''), 18, '1F3864', true, 'left'), 3200, $fond, $filet, [60, 100])
+                . $this->celluleFine($this->paraRef((string) ($row[1] ?? ''), 18, '404040'), 6400, $fond, $filet, [60, 100])
+                . '</w:tr>';
+        }
+        return $xml . '</w:tbl>';
+    }
+
+    /**
+     * Encadré (modèle) : fond teinté, liseré coloré à gauche ; libellé en gras de la couleur de l'encadré, suivi du texte.
+     */
+    private function docxEncadreTable(string $text, string $bgColor = 'F2F2F2', string $borderColor = '1F3864', string $labelColor = '1F3864', string $label = ''): string
+    {
+        $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
+        $sz = $this->mefSz('texte', 24) - 2;
+        $lignes = preg_split('/\R/u', trim($text)) ?: [''];
+        $paras = '';
+        foreach ($lignes as $i => $l) {
+            $runs = '';
+            if ($i === 0 && $label !== '') {
+                $runs .= "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$labelColor}\"/><w:sz w:val=\"{$sz}\"/><w:szCs w:val=\"{$sz}\"/></w:rPr>"
+                    . '<w:t xml:space="preserve">' . htmlspecialchars(rtrim($label, ' :') . ' : ', ENT_XML1, 'UTF-8') . '</w:t></w:r>';
+            }
+            $runs .= "<w:r><w:rPr>{$rpr}<w:color w:val=\"404040\"/><w:sz w:val=\"{$sz}\"/><w:szCs w:val=\"{$sz}\"/></w:rPr>"
+                . '<w:t xml:space="preserve">' . htmlspecialchars($l, ENT_XML1, 'UTF-8') . '</w:t></w:r>';
+            $paras .= '<w:p><w:pPr><w:spacing w:before="0" w:after="' . ($i === count($lignes) - 1 ? 0 : 60) . '" w:line="300" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr>' . $runs . '</w:p>';
+        }
+        return '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="9600"/></w:tblGrid>'
+            . '<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="9600" w:type="dxa"/>'
+            . (fn($b) => "<w:tcBorders><w:top {$b}/><w:left {$b}/><w:bottom {$b}/><w:right {$b}/></w:tcBorders>")('w:val="single" w:sz="4" w:space="0" w:color="' . self::teinte($borderColor, 0.4) . '"')
+            . "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$bgColor}\"/>"
+            . '<w:tcMar><w:top w:w="110" w:type="dxa"/><w:left w:w="180" w:type="dxa"/><w:bottom w:w="110" w:type="dxa"/><w:right w:w="180" w:type="dxa"/></w:tcMar></w:tcPr>'
+            . $paras . '</w:tc></w:tr></w:tbl>';
     }
 
     /** Card étape numérotée (numéro coloré à gauche + titre + description à droite) */
@@ -2685,75 +2807,6 @@ class CompteRenduController extends Controller
                 . "<w:r><w:rPr>{$rpr}<w:color w:val=\"404040\"/><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr>"
                 . "<w:t xml:space=\"preserve\">{$e($desc)}</w:t></w:r></w:p>";
         }
-        $xml .= '</w:tc></w:tr></w:tbl>';
-        return $xml;
-    }
-
-    /** Table résumé avec en-tête coloré (ex: Volet/Résultat) */
-    private function docxResumeTable(array $headers, array $rows, string $headerBg = '2E75B6'): string
-    {
-        $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
-        $n = count($headers);
-        if ($n === 0) return '';
-        $w = intdiv(9600, $n);
-        $xml = '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblBorders>' . $this->borders() . '</w:tblBorders></w:tblPr>';
-        // En-tête
-        $xml .= '<w:tr><w:trPr><w:tblHeader/></w:trPr>';
-        foreach ($headers as $h) {
-            $e = htmlspecialchars($h, ENT_XML1, 'UTF-8');
-            $xml .= "<w:tc><w:tcPr><w:tcW w:w=\"{$w}\" w:type=\"dxa\"/>"
-                . "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$headerBg}\"/></w:tcPr>"
-                . '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'
-                . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"FFFFFF\"/><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr>"
-                . "<w:t xml:space=\"preserve\">{$e}</w:t></w:r></w:p></w:tc>";
-        }
-        $xml .= '</w:tr>';
-        // Lignes alternées
-        foreach ($rows as $ri => $row) {
-            $bg = ($ri % 2 === 1) ? 'F2F2F2' : 'FFFFFF';
-            $xml .= '<w:tr>';
-            foreach ($row as $val) {
-                $e = htmlspecialchars((string)$val, ENT_XML1, 'UTF-8');
-                $xml .= "<w:tc><w:tcPr><w:tcW w:w=\"{$w}\" w:type=\"dxa\"/>"
-                    . "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$bg}\"/></w:tcPr>"
-                    . '<w:p><w:pPr><w:jc w:val="left"/></w:pPr>'
-                    . "<w:r><w:rPr>{$rpr}<w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/><w:color w:val=\"404040\"/></w:rPr>"
-                    . "<w:t xml:space=\"preserve\">{$e}</w:t></w:r></w:p></w:tc>";
-            }
-            $xml .= '</w:tr>';
-        }
-        return $xml . '</w:tbl>';
-    }
-
-    /** Encadré table 1x1 avec bordure gauche épaisse (fidèle au document référence) */
-    private function docxEncadreTable(string $text, string $bgColor = 'F2F2F2', string $borderColor = '1F3864', string $labelColor = '1F3864', string $label = ''): string
-    {
-        $rpr = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
-        $noBorders = '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>';
-        $xml = '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblBorders>'
-            . '<w:top w:val="single" w:sz="4" w:space="0" w:color="' . self::teinte($borderColor) . '"/>'
-            . "<w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"" . self::teinte($borderColor) . "\"/>"
-            . "<w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"" . self::teinte($borderColor) . "\"/>"
-            . "<w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"" . self::teinte($borderColor) . "\"/>"
-            . '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
-            . '</w:tblBorders></w:tblPr>';
-        $xml .= '<w:tr><w:tc><w:tcPr><w:tcW w:w="9600" w:type="dxa"/>'
-            . "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{$bgColor}\"/></w:tcPr>";
-        if ($label) {
-            $labelE = htmlspecialchars($label, ENT_XML1, 'UTF-8');
-            $xml .= '<w:p><w:pPr><w:spacing w:after="40" w:before="60"/></w:pPr>'
-                . "<w:r><w:rPr>{$rpr}<w:b/><w:color w:val=\"{$labelColor}\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr>"
-                . "<w:t xml:space=\"preserve\">{$labelE}</w:t></w:r></w:p>";
-        }
-        $textE = htmlspecialchars($text, ENT_XML1, 'UTF-8');
-        $xml .= '<w:p><w:pPr><w:spacing w:after="60" w:before="40"/><w:jc w:val="both"/></w:pPr>'
-            . "<w:r><w:rPr>{$rpr}<w:color w:val=\"404040\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr>"
-            . "<w:t xml:space=\"preserve\">{$textE}</w:t></w:r></w:p>";
         $xml .= '</w:tc></w:tr></w:tbl>';
         return $xml;
     }
@@ -2797,6 +2850,7 @@ class CompteRenduController extends Controller
     /** Table avec lignes alternées et largeurs personnalisables */
     private function docxTableMultiAlt(array $headers, array $rows, ?array $widths = null, string $headerBg = '1F4E79', string $altBg = 'F4F7FB'): string
     {
+        if ($this->charteRef) return $this->tableauRef($headers, $rows, $widths, in_array($headerBg, ['1F4E79', '1F3864'], true) ? '1F3864' : $headerBg);
         $n = count($headers);
         $totalW = 9600;
         $defaultW = intdiv($totalW, $n);
@@ -2813,9 +2867,78 @@ class CompteRenduController extends Controller
         return $xml . '</w:tbl>';
     }
 
+    /** Résultats d'exécution mis en couleur dans les tableaux du rapport de review : [fond, texte]. */
+    private const TONS_RESULTAT = [
+        'réalisée' => ['E2EFDA', '375623'], 'livrée' => ['E2EFDA', '375623'], 'acceptée' => ['E2EFDA', '375623'], 'ok' => ['E2EFDA', '375623'],
+        'partielle' => ['FCE4D6', 'C55A11'], 'partiel' => ['FCE4D6', 'C55A11'], 'à reprendre' => ['FCE4D6', 'C55A11'],
+        'non réalisée' => ['FFDAD6', 'C00000'], 'non livrée' => ['FFDAD6', 'C00000'], 'refusée' => ['FFDAD6', 'C00000'], 'bloquant' => ['FFDAD6', 'C00000'], 'bloquée' => ['FFDAD6', 'C00000'],
+    ];
+
+    /** Tableau du modèle : en-tête bleu marine centré, texte 9 pt gris anthracite, lignes alternées, filets gris fins */
+    private function tableauRef(array $headers, array $rows, ?array $widths = null, string $entete = '1F3864'): string
+    {
+        $n = count($headers);
+        $widths = $widths ?: array_fill(0, $n, intdiv(9600, $n));
+        $total = array_sum(array_slice($widths, 0, $n)) ?: 9600;
+        $widths = array_map(fn($w) => (int) round($w * 9600 / $total), array_slice($widths, 0, $n));
+        $sz = max(16, (int) round($this->mefSz('texte', 24) * 18 / 24));
+        $xml = '<w:tbl><w:tblPr><w:tblW w:w="9600" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'
+            . implode('', array_map(fn($w) => "<w:gridCol w:w=\"{$w}\"/>", $widths)) . '</w:tblGrid>';
+        $xml .= '<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>';
+        $eb = $this->enteteBloc;
+        if ($eb) $entete = $eb['fond'];
+        $txtE = $eb['texte'] ?? 'FFFFFF';
+        $filetE = $eb['filet'] ?? $entete;
+        foreach (array_values($headers) as $i => $h) {
+            $para = $this->paraRef((string) $h, $sz, $txtE, true, 'center');
+            // En-tête clair : seulement souligné d'un filet de la couleur du texte
+            $xml .= !empty($eb['clair']) ? $this->celluleFine($para, $widths[$i], $entete, [$filetE, 8], [70, 80])
+                : $this->celluleRef($para, $widths[$i], $entete, $entete, 4, [70, 80], true);
+        }
+        $xml .= '</w:tr>';
+        $dernier = count($rows) - 1;
+        foreach (array_values($rows) as $ri => $row) {
+            $fond = $ri % 2 === 1 ? 'F7F9FC' : 'FFFFFF';
+            $filet = $ri === $dernier ? [$filetE, 6] : ['DCE3EB', 4];
+            $xml .= '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
+            foreach (array_values($row) as $ci => $v) {
+                $v = (string) $v;
+                // Colonne de numéro : centrée, bleue et en gras ; valeurs courtes : centrées
+                $num = $ci === 0 && preg_match('/^[A-Z]?\d+[a-z]?$/u', trim($v));
+                $court = !$num && $ci > 0 && mb_strlen(trim($v)) <= 12 && ($widths[$ci] ?? 0) <= 2000;
+                // Résultat d'exécution coloré comme « OK / Partiel / Bloquant » dans le modèle
+                [$fondC, $coulC] = self::TONS_RESULTAT[mb_strtolower(trim($v))] ?? [$fond, $num ? '2E75B6' : '404040'];
+                $ton = isset(self::TONS_RESULTAT[mb_strtolower(trim($v))]);
+                $xml .= $this->celluleFine($this->paraRef($v, $sz, $coulC, $num || $ton, $num || $court || $ton ? 'center' : 'left', 270), $widths[$ci] ?? 1000, $fondC, $filet, [55, 80]);
+            }
+            $xml .= '</w:tr>';
+        }
+        return $xml . '</w:tbl>';
+    }
+
+    /** En-tête / pied de page du modèle : partie gauche (bleue en tête, grise en pied), partie droite calée à droite, filet bleu */
+    private function entetePiedRef(string $ligne, string $page, bool $entete): string
+    {
+        [$gauche, $droite] = array_pad(explode("\t", $ligne, 2), 2, '');
+        $rpr = fn(string $c) => '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:color w:val="' . $c . '"/><w:sz w:val="17"/><w:szCs w:val="17"/></w:rPr>';
+        $t = fn(string $s) => '<w:t xml:space="preserve">' . htmlspecialchars($s, ENT_XML1, 'UTF-8') . '</w:t>';
+        $corps = '<w:r>' . $rpr($entete ? '2E75B6' : '6B6560') . $t($gauche) . '</w:r>';
+        if ($droite !== '' || $page !== '') {
+            $corps .= '<w:r>' . $rpr('6B6560') . '<w:tab/>' . $t($droite . $page) . '</w:r>';
+            if ($page !== '') $corps .= '<w:r>' . $rpr('6B6560') . '<w:fldChar w:fldCharType="begin"/></w:r><w:r>' . $rpr('6B6560') . '<w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r>' . $rpr('6B6560') . '<w:fldChar w:fldCharType="end"/></w:r>';
+        }
+        $bord = $entete ? '<w:bottom w:val="single" w:sz="4" w:space="4" w:color="2E75B6"/>' : '<w:top w:val="single" w:sz="4" w:space="4" w:color="2E75B6"/>';
+        $racine = $entete ? 'w:hdr' : 'w:ftr';
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . "<{$racine} xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
+            . "<w:p><w:pPr><w:pBdr>{$bord}</w:pBdr><w:tabs><w:tab w:val=\"right\" w:pos=\"9600\"/></w:tabs><w:spacing w:" . ($entete ? 'after' : 'before') . '="60"/></w:pPr>'
+            . $corps . "</w:p></{$racine}>";
+    }
+
     /** Générer le XML du header (en-tête de page) */
     private function genDocxHeaderXml(string $line): string
     {
+        if ($this->enteteRef) return $this->entetePiedRef($line, '', true);
         $escaped = htmlspecialchars($line, ENT_XML1, 'UTF-8');
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
@@ -2836,6 +2959,7 @@ class CompteRenduController extends Controller
     /** Générer le XML du footer (pied de page avec numéro) */
     private function genDocxFooterXml(string $line = 'Confidentiel - Usage interne', bool $numPage = true): string
     {
+        if ($this->enteteRef) return $this->entetePiedRef($line, $numPage ? 'Page ' : '', false);
         $escaped = htmlspecialchars($line, ENT_XML1, 'UTF-8');
         $rpr = '<w:rPr>'
             . '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
@@ -2864,6 +2988,12 @@ class CompteRenduController extends Controller
     private array $miseEnForme = [];
     /** Sprint du rapport en cours de génération (indicateurs : comparaison au sprint précédent). */
     private ?Sprint $sprintDocx = null;
+    /** Charte du rapport de review (modèle RAPPORT_DEMO) : titres, tableaux, encadrés, en-tête et pied de page. */
+    private bool $charteRef = false;
+    /** En-tête et pied de page du modèle (gauche / droite, filet bleu), communs au rapport de review et au compte rendu de réunion. */
+    private bool $enteteRef = false;
+    /** En-tête composé des tableaux du bloc en cours de génération (fond, texte, filet), null = par défaut. */
+    private ?array $enteteBloc = null;
 
     private function mefSz(string $cle, int $defautDemiPt): int
     {
@@ -2888,7 +3018,130 @@ class CompteRenduController extends Controller
     public const BLOC_COULEURS = [
         'bleu' => ['Bleu', 'EFF6FF', '2E74B5'], 'vert' => ['Vert', 'F0FDF4', '15803D'], 'ambre' => ['Ambre', 'FFFBEB', 'B45309'],
         'rouge' => ['Rouge', 'FEF2F2', 'B91C1C'], 'violet' => ['Violet', 'F5F3FF', '7E22CE'], 'gris' => ['Gris', 'F8FAFC', '64748B'],
+        'marine' => ['Marine', 'EEF2F8', '1F3864'], 'ciel' => ['Ciel', 'EAF4FB', '0070C0'], 'turquoise' => ['Turquoise', 'ECFAF8', '0F766E'],
+        'sable' => ['Sable', 'FBF6EC', '9A7410'], 'rose' => ['Rose', 'FDF2F8', 'BE185D'],
     ];
+
+    /** En-tête des tableaux composable : fonds (foncés puis clairs) et couleurs de texte proposés. */
+    public const FONDS_ENTETE_TAB = [
+        '1F3864' => 'Marine', '2E75B6' => 'Bleu roi', '0070C0' => 'Bleu vif', '44546A' => 'Ardoise', '0F766E' => 'Turquoise',
+        '375623' => 'Vert forêt', '7B2C2C' => 'Bordeaux', '5B3A8E' => 'Violet', '262626' => 'Anthracite',
+        'D5E8F0' => 'Ciel', 'DEEBF7' => 'Bleu pâle', 'E2EFDA' => 'Menthe', 'F4ECDC' => 'Sable', 'E6E0EF' => 'Lavande', 'F2F2F2' => 'Perle', 'FFFFFF' => 'Blanc',
+    ];
+    public const TEXTES_ENTETE_TAB = [
+        'FFFFFF' => 'Blanc', '1F3864' => 'Marine', '2E75B6' => 'Bleu', '262626' => 'Noir', '595959' => 'Gris', '375623' => 'Vert', '7B2C2C' => 'Bordeaux', 'C55A11' => 'Orange',
+    ];
+
+    /**
+     * Textes générés de l'en-tête (bandeau, fiche) et de la signature, rapport de review et compte rendu de réunion.
+     * 'auto' : texte calculé ; 'v' : texte imprimé (reformulation du rédacteur, sinon texte calculé) ; 'perso' : reformulations.
+     */
+    public static function textesDocument(CompteRendu $cr, ?array $d = null): array
+    {
+        $d ??= $cr->getDonnees();
+        $sp = $cr->sprint;
+        $h = $cr->heure_debut ? str_replace(':', 'h', substr($cr->heure_debut, 0, 5)) . ($cr->heure_fin ? ' – ' . str_replace(':', 'h', substr($cr->heure_fin, 0, 5)) : '') : '';
+        $red = $cr->redacteur;
+        $a = ['b_dept' => 'Opérations & Projets — SOUMAFÊ'];
+        $score = (int) ($d['score_pourcent'] ?? 0);
+        $base = '';
+        if ($cr->type === 'demo_sprint') {
+            $projet = $sp?->projet?->libelle ?? ($d['projet'] ?? '');
+            $num = ($d['sprint'] ?? null) ?: ($sp ? "Sprint {$sp->numero}" : '');
+            $deb = ($d['date_debut'] ?? null) ?: $sp?->date_debut?->format('d/m/Y');
+            $fin = ($d['date_fin'] ?? null) ?: $sp?->date_fin?->format('d/m/Y');
+            $ind = RapportReview::indicateurs($d, $sp);
+            $base = implode('  ·  ', array_filter([$ind['taches'] ? "{$ind['taches_faites']} tâches terminées sur {$ind['taches']}" : null,
+                ($d['points_realises'] ?? 0) . '/' . ($d['total_points'] ?? 0) . ' story points']));
+            $a += [
+                'b_titre' => 'Rapport de Review Sprint', 'b_l1' => $projet,
+                'b_l2' => $num . ($deb && $fin ? " — du {$deb} au {$fin}" : ''),
+                'f_projet' => $projet ?: '—', 'f_sprint' => ($num ?: '—') . ($deb && $fin ? " — {$deb} – {$fin}" : ''),
+                'f_avancement' => "{$base}  ·  {$score} %",
+                'f_goal' => trim((string) ($d['objectif'] ?? $sp?->objectif ?? '')),
+            ];
+        } else {
+            $a += [
+                'b_titre' => 'Compte rendu de ' . ($cr->type === 'reunion_extraordinaire' ? 'réunion extraordinaire' : 'réunion ordinaire'),
+                'b_l1' => (string) $cr->titre,
+                'b_l2' => $cr->president ? 'Présidée par ' . $cr->president->nomComplet() : '',
+            ];
+        }
+        $a += [
+            'b_l3' => $cr->date_reunion->translatedFormat('d F Y') . ($h ? "  |  {$h}" : '') . ($cr->lieu ? "  |  {$cr->lieu}" : ''),
+            'f_redacteur' => ($red?->nomComplet() ?? '—') . ($red?->titre_poste ? ' — ' . $red->titre_poste : ''),
+            's_societe' => 'Pour SOUMAFÊ', 's_nom' => $red?->nomComplet() ?? '', 's_fonction' => (string) ($red?->titre_poste ?? ''),
+        ];
+        $perso = array_filter(array_intersect_key(is_array($d['personnalise'] ?? null) ? $d['personnalise'] : [], $a), fn($x) => is_string($x) && trim($x) !== '');
+        return ['auto' => $a, 'v' => array_merge($a, $perso), 'perso' => $perso, 'score' => $score, 'avancement_base' => $base,
+            'score_couleur' => $score >= 80 ? '375623' : ($score >= 50 ? 'C55A11' : 'C00000')];
+    }
+
+    /** Reformulations envoyées par l'éditeur : clés connues, texte simple, longueur bornée. */
+    private static function nettoyerPerso(CompteRendu $cr, mixed $p): ?array
+    {
+        $cles = array_keys(self::textesDocument($cr)['auto']);
+        $out = [];
+        foreach (is_array($p) ? $p : [] as $k => $v) {
+            if (!in_array($k, $cles, true) || !is_string($v)) continue;
+            $v = trim(preg_replace("/[ \t]+/u", ' ', strip_tags($v)));
+            if ($v !== '') $out[$k] = mb_substr($v, 0, $k === 'f_goal' ? 3000 : 300);
+        }
+        return $out ?: null;
+    }
+
+    /** Teinte claire (texte foncé lisible dessus) ? */
+    public static function estClair(string $hex): bool
+    {
+        [$r, $g, $b] = array_map('hexdec', str_split(substr(str_pad(ltrim($hex, '#'), 6, '0'), 0, 6), 2));
+        return (0.299 * $r + 0.587 * $g + 0.114 * $b) / 255 > 0.6;
+    }
+
+    /**
+     * En-tête des tableaux d'un bloc : fond et texte composés, sinon couleur du bloc ; null = style par défaut.
+     * Sur fond clair, le texte par défaut est bleu marine et un filet de la couleur du texte souligne l'en-tête.
+     */
+    public static function enteteTableau(array $bloc): ?array
+    {
+        $fond = isset(self::FONDS_ENTETE_TAB[$bloc['entete_fond'] ?? '']) ? (string) $bloc['entete_fond']
+            : (isset(self::BLOC_COULEURS[$bloc['couleur'] ?? '']) ? self::BLOC_COULEURS[$bloc['couleur']][2] : null);
+        $texte = isset(self::TEXTES_ENTETE_TAB[$bloc['entete_texte'] ?? '']) ? (string) $bloc['entete_texte'] : null;
+        if ($fond === null && $texte === null) return null;
+        $fond ??= '1F3864';
+        $clair = self::estClair($fond);
+        $texte ??= $clair ? '1F3864' : 'FFFFFF';
+        return ['fond' => $fond, 'texte' => $texte, 'filet' => $clair ? $texte : $fond, 'clair' => $clair];
+    }
+
+    /** Fonds des titres du rapport : [libellé, fond, texte, accent (numéro et filet)]. */
+    public const FONDS_TITRE = [
+        'ardoise' => ['Ardoise', 'D5DCE4', '1F3864', '2E75B6'], 'ciel' => ['Ciel', 'D5E8F0', '1F3864', '2E75B6'],
+        'perle' => ['Perle', 'F2F2F2', '262626', '7F7F7F'], 'menthe' => ['Menthe', 'E2EFDA', '375623', '548235'],
+        'sable' => ['Sable', 'F4ECDC', '5C4520', 'BF8F00'], 'lavande' => ['Lavande', 'E6E0EF', '3F2A62', '7A5BA6'],
+        'marine' => ['Marine', '1F3864', 'FFFFFF', '9DC3E6'], 'roi' => ['Bleu roi', '2E75B6', 'FFFFFF', 'DEEBF7'],
+        'blanc' => ['Sans fond', 'FFFFFF', '1F3864', '2E75B6'],
+    ];
+
+    /** Tons des cartes d'indicateurs : [libellé, fond, valeur, libellé de la carte, bordure]. Les tons « pleins » ont un texte blanc. */
+    public const TONS_KPI = [
+        'vert' => ['Vert', 'E2EFDA', '375623', '404040', 'C5E0B4'], 'ambre' => ['Ambre', 'FFF2CC', 'C55A11', '404040', 'FFE699'],
+        'rouge' => ['Rouge', 'FFDAD6', 'C00000', '404040', 'F4B6B0'], 'ciel' => ['Ciel', 'D5E8F0', '1F3864', '404040', 'BDD7EE'],
+        'violet' => ['Violet', 'E6E0EF', '5B3A8E', '404040', 'CBBFE0'], 'ardoise' => ['Ardoise', 'E7EBF0', '44546A', '404040', 'CDD5DF'],
+        'marine' => ['Marine (plein)', '1F3864', 'FFFFFF', 'D6E4F0', '1F3864'], 'roi' => ['Bleu roi (plein)', '2E75B6', 'FFFFFF', 'EAF2FB', '2E75B6'],
+        'emeraude' => ['Émeraude (plein)', '375623', 'FFFFFF', 'E2EFDA', '375623'], 'grenat' => ['Grenat (plein)', '9C1C1C', 'FFFFFF', 'FDE2E2', '9C1C1C'],
+    ];
+
+    /** Style d'un niveau de titre ('section' : parties 1., 'sous_titre' : sections 1.1) d'après le fond et la couleur choisis. */
+    public static function styleTitre(array $mef, string $niveau): array
+    {
+        [, $fond, $texte, $accent] = self::FONDS_TITRE[$mef['fond_' . $niveau] ?? ''] ?? self::FONDS_TITRE[$niveau === 'section' ? 'ardoise' : 'ciel'];
+        $sombre = $texte === 'FFFFFF';
+        // La couleur choisie colore le numéro et le filet (parties) ou l'intitulé (sections), sur fond clair seulement
+        if (!$sombre && ($c = $mef['couleur_' . $niveau] ?? null)) {
+            if ($niveau === 'section') $accent = $c; else $texte = $c;
+        }
+        return ['fond' => $fond, 'texte' => $texte, 'accent' => $accent, 'sombre' => $sombre];
+    }
     public const HORS_US = 'Hors user story';
 
     /** Polices proposées pour le rendu (PDF et Word) : [libellé, famille CSS]. Segoe UI par défaut. */
@@ -2903,9 +3156,15 @@ class CompteRenduController extends Controller
     ];
 
     /** Police de rendu d'un document : [libellé Word, famille CSS]. */
-    public static function police(array $miseEnForme): array
+    public static function police(array $miseEnForme, string $defaut = 'segoe'): array
     {
-        return self::POLICES[$miseEnForme['police'] ?? ''] ?? self::POLICES['segoe'];
+        return self::POLICES[$miseEnForme['police'] ?? ''] ?? self::POLICES[$defaut];
+    }
+
+    /** Police par défaut d'un compte rendu : le rapport de review suit la charte du modèle (Times New Roman). */
+    public static function policeDefaut(CompteRendu $cr): string
+    {
+        return $cr->type === 'demo_sprint' ? 'times' : 'segoe';
     }
 
     /** Teinte claire d'une couleur (mélange avec le blanc) : bordure légère des blocs colorés. */
@@ -3116,7 +3375,7 @@ class CompteRenduController extends Controller
         $rpr = fn(array $f) => '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
             . '<w:sz w:val="' . ($f['sz'] ?? $this->mefSz('texte', 24)) . '"/><w:szCs w:val="' . ($f['sz'] ?? $this->mefSz('texte', 24)) . '"/>'
             . (!empty($f['b']) ? '<w:b/>' : '') . (!empty($f['u']) ? '<w:u w:val="single"/>' : '') . (!empty($f['i']) ? '<w:i/>' : '')
-            . (!empty($f['color']) ? '<w:color w:val="' . $f['color'] . '"/>' : '')
+            . (!empty($f['color']) ? '<w:color w:val="' . $f['color'] . '"/>' : ($this->charteRef ? '<w:color w:val="404040"/>' : ''))
             . '</w:rPr>';
 
         $runs = '';
@@ -3129,7 +3388,7 @@ class CompteRenduController extends Controller
         }
         $segs = [];
 
-        $pPr = '<w:jc w:val="both"/><w:spacing w:line="' . $this->ooxmlInterligne . '" w:lineRule="auto"/>';
+        $pPr = '<w:jc w:val="both"/><w:spacing ' . ($this->charteRef ? 'w:after="60" ' : '') . 'w:line="' . $this->ooxmlInterligne . '" w:lineRule="auto"/>';
         if ($label !== null) {
             $suspendu = mb_strlen($label) > 3 ? 720 : 360;
             $gauche = 360 + ($niveau + 1) * 360 + $suspendu;
@@ -3241,7 +3500,7 @@ class CompteRenduController extends Controller
     {
         if (file_exists($path)) unlink($path);
         // Police de rendu choisie (Segoe UI par défaut) : remplace la police de base dans tout le document
-        $police = htmlspecialchars(self::police($this->miseEnForme)[0], ENT_XML1, 'UTF-8');
+        $police = htmlspecialchars(self::police($this->miseEnForme, $this->charteRef ? 'times' : 'segoe')[0], ENT_XML1, 'UTF-8');
         $documentXml = str_replace('Times New Roman', $police, $documentXml);
         // En-tête et pied de page réglés dans le document (sinon textes par défaut)
         $headerLine = $this->miseEnForme['entete'] ?? $headerLine;

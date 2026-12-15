@@ -112,6 +112,17 @@ Route::middleware(['auth'])->group(function () {
     // US-12 : Arbitrages T3
     Route::post('/taches/{tache}/arbitrage', [ArbitrageController::class, 'demander'])->name('arbitrages.demander');
     Route::get('/arbitrages', [ArbitrageController::class, 'index'])->name('arbitrages.index');
+    // Échéances & urgences
+    Route::get('/echeances', [\App\Http\Controllers\EcheanceController::class, 'index'])->name('echeances.index');
+    Route::post('/echeances', [\App\Http\Controllers\EcheanceController::class, 'store'])->name('echeances.store');
+    Route::post('/echeances/urgence', [\App\Http\Controllers\EcheanceController::class, 'urgence'])->name('echeances.urgence');
+    Route::get('/echeances/{echeance}/fiche', [\App\Http\Controllers\EcheanceController::class, 'fiche'])->name('echeances.fiche');
+    Route::post('/echeances/{echeance}/commentaires', [\App\Http\Controllers\EcheanceController::class, 'commenter'])->name('echeances.commenter');
+    Route::put('/echeances/{echeance}', [\App\Http\Controllers\EcheanceController::class, 'update'])->name('echeances.update');
+    Route::patch('/echeances/{echeance}/reporter', [\App\Http\Controllers\EcheanceController::class, 'reporter'])->name('echeances.reporter');
+    Route::patch('/echeances/{echeance}/cloturer', [\App\Http\Controllers\EcheanceController::class, 'cloturer'])->name('echeances.cloturer');
+    Route::patch('/echeances/{echeance}/rouvrir', [\App\Http\Controllers\EcheanceController::class, 'rouvrir'])->name('echeances.rouvrir');
+    Route::delete('/echeances/{echeance}', [\App\Http\Controllers\EcheanceController::class, 'destroy'])->name('echeances.destroy');
     Route::patch('/arbitrages/{arbitrage}', [ArbitrageController::class, 'decider'])->name('arbitrages.decider');
     Route::post('/arbitrages/evenement/{evenement}/recommander', [ArbitrageController::class, 'recommander'])->name('arbitrages.recommander');
 

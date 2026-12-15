@@ -55,7 +55,7 @@ final class JournalActivite
         // Projets & Scrum
         'projet' => 'scrum', 'sprint' => 'scrum', 'sprints' => 'scrum', 'daily' => 'scrum', 'collaborateur' => 'scrum',
         // Tâches
-        'taches' => 'taches', 'blocages' => 'taches', 'saisie' => 'taches',
+        'taches' => 'taches', 'blocages' => 'taches', 'saisie' => 'taches', 'echeance' => 'taches',
         'objectifs' => 'objectifs',
         'observations' => 'observations',
         'pointage' => 'presence', 'planning' => 'presence', 'reunions' => 'presence',
@@ -74,7 +74,7 @@ final class JournalActivite
 
     private const MODULES_LIBELLES = [
         'recette' => 'Recette', 'recettes' => 'Recettes', 'motif_recette' => 'Motif de recette', 'versement' => 'Versement',
-        'recouvrement' => 'Recouvrement', 'penalite' => 'Pénalité', 'paiement_penalite' => 'Paiement de pénalité',
+        'echeance' => 'Échéance', 'recouvrement' => 'Recouvrement', 'penalite' => 'Pénalité', 'paiement_penalite' => 'Paiement de pénalité',
         'maintenance' => 'Maintenance', 'panne' => 'Panne', 'ligne_intervention' => "Ligne d'intervention", 'depense' => 'Dépense',
         'emprunt' => 'Emprunt', 'remboursement_emprunt' => "Remboursement d'emprunt", 'pret_accorde' => 'Prêt accordé',
         'remboursement_pret' => 'Remboursement de prêt', 'autre_ressource' => 'Autre ressource', 'document_parc' => 'Document', 'parametre_parc' => 'Paramétrage du parc',

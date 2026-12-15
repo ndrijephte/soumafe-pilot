@@ -87,6 +87,7 @@
     $duJour = $mesTachesActives->filter(fn ($t) => \App\Http\Controllers\TacheController::estDuJour($t))->count();
     $pctPts = $pointsTotalSprint ? (int) round($pointsLivres / $pointsTotalSprint * 100) : 0;
 @endphp
+@include('echeances._semaine')
 <div class="kpis kpi-v2">
     <div class="kpi signal-info"><x-detail :href="route('taches.index')" titre="mes activités du jour" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg>Aujourd'hui</div><div class="val">{{ $duJour }}</div><div class="sub"><a href="{{ route('saisie.index') }}">Saisie</a></div></div>
     <div class="kpi {{ $enRetard ? 'signal-ko' : '' }}"><x-voyant :niveau="$enRetard ? 'retard' : 'ok'" :titre="$enRetard ? $enRetard . ' tâche(s) en retard' : 'Aucun retard'" :lien="route('taches.index')" lien-texte="Voir le détail" /><x-detail :href="route('taches.index')" titre="mes activités" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>En retard</div><div class="val">{{ $enRetard }}</div></div>

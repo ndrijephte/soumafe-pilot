@@ -39,6 +39,8 @@
         .nav-nb{display:none;min-width:17px;padding:0 5px;border-radius:9px;background:rgba(255,255,255,.12);color:#dbe7f5;font-size:9.5px;letter-spacing:0;line-height:15px;text-align:center}
         .nav-groupe.replie .nav-chev{transform:rotate(-90deg)}
         .nav-groupe.replie .nav-nb{display:inline-block}
+        .nav-alerte{margin-left:auto;min-width:18px;padding:0 5px;border-radius:9px;background:#ef4444;color:#fff;font-size:10px;font-weight:600;line-height:17px;text-align:center}
+        body.reduit .nav-alerte{display:none}
         .nav-groupe.replie:has(a.actif) .nav-nb{background:#fff;color:var(--bleu)}
         .nav-liste{display:grid;grid-template-rows:1fr;transition:grid-template-rows .24s ease,opacity .2s ease}
         .nav-liste>div{overflow:hidden;min-height:0}
@@ -160,6 +162,13 @@
         {!! $svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>') !!}<span class="txt">Daily Scrum</span></a>
     <a href="{{ route('objectifs.index') }}" data-tip="Objectifs" class="{{ request()->routeIs('objectifs.*') ? 'actif' : '' }}">
         {!! $svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>') !!}<span class="txt">Objectifs</span></a>
+    @php
+        // Échéances dépassées ou à rendre aujourd'hui (dépôt interne compris) : pastille dans le menu
+        $nbEchUrg = \Illuminate\Support\Facades\Schema::hasTable('echeances') && $u
+            ? \App\Models\Echeance::visiblesPar($u)->ouvertes()->where(fn($q) => $q->whereDate('date_limite', '<=', today())->orWhereDate('date_interne', '<=', today()))->count() : 0;
+    @endphp
+    <a href="{{ route('echeances.index') }}" data-tip="Échéances & urgences" class="{{ request()->routeIs('echeances.*') ? 'actif' : '' }}">
+        {!! $svg('<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>') !!}<span class="txt">Échéances</span>@if($nbEchUrg)<span class="nav-alerte" title="{{ $nbEchUrg }} échéance(s) dépassée(s) ou à rendre aujourd'hui">{{ $nbEchUrg }}</span>@endif</a>
     @if($u?->estPilote())
     <a href="{{ route('arbitrages.index') }}" data-tip="Arbitrages" class="{{ request()->routeIs('arbitrages.*') ? 'actif' : '' }}">
         {!! $svg('<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>') !!}<span class="txt">Arbitrages</span></a>
@@ -254,6 +263,9 @@
             <button type="button" class="bt-nuit" data-sans-icone onclick="basculerNuit()" title="Passer en mode nuit" aria-label="Mode nuit">
                 <svg class="lune" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                 <svg class="soleil" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            </button>
+            <button type="button" class="bt-urgence" data-sans-icone onclick="document.getElementById('dlg-urgence').showModal();document.getElementById('urg-titre').focus()" title="Signaler une urgence" aria-label="Signaler une urgence">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             </button>
             <div class="notif-wrap" style="position:relative;cursor:pointer" onclick="toggleNotifs()">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
@@ -426,6 +438,7 @@ function demanderMotifSuppression(form,label){
 @stack('hors-formulaire')
 @stack('scripts')
 @include('layouts._boutons')
+@includeWhen(\Illuminate\Support\Facades\Schema::hasTable('echeances'), 'echeances._urgence')
 @include('layouts._formulaires')
 </body>
 </html>

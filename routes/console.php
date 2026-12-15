@@ -16,6 +16,9 @@ Schedule::command('soumafe:controle-saisie')->dailyAt($heure('heureControleSaisi
 // Daily Scrum : création automatique du jour selon la programmation de chaque projet
 Schedule::command('scrum:daily-auto')->dailyAt($heure('heureDailyAuto', '07:00'));
 
+// Échéances & urgences : rappels J-7, J-3, J-1, jour J et escalade des dépassements
+Schedule::command('soumafe:rappels-echeances')->dailyAt('07:30');
+
 // Photos du parc : prépare les versions réduites (vignette, écran) des photos déjà déposées.
 // À lancer une fois après la mise en production ; les nouveaux dépôts sont préparés automatiquement.
 Illuminate\Support\Facades\Artisan::command('parc:miniatures', function () {

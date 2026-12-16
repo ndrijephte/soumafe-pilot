@@ -108,6 +108,7 @@ class SprintScrumController extends Controller
         $dailies = $q->paginate(25)->withQueryString();
         $ids = $dailies->getCollection()->map(fn($d) => $d->roleUserId('scribe'))->filter()->unique();
         return view('scrum.rapports', [
+            'enCours' => $this->sprintEnCours($r),
             'dailies' => $dailies,
             'duJour' => $duJour,
             'scribes' => User::whereIn('id', $ids)->get()->keyBy('id'),
@@ -118,6 +119,30 @@ class SprintScrumController extends Controller
             'heureDefaut' => (new \App\Models\Projet())->configDaily(),
             'peutCreer' => $r->user()->estAdmin(),
         ]);
+    }
+
+    /**
+     * Projet filtré dont un sprint est en cours : accès direct au rapport du jour (édition, ou création pour le pilote)
+     * et au dernier rapport tenu. Null si aucun projet choisi ou aucun sprint en cours.
+     */
+    private function sprintEnCours(Request $r): ?array
+    {
+        if (!ctype_digit((string) $r->projet_id)) return null;
+        $sprint = Sprint::with('projet')->where('projet_id', $r->projet_id)->where('statut', 'en_cours')->orderByDesc('date_debut')->first();
+        if (!$sprint) return null;
+        $auj = $sprint->dailyScrums()->whereDate('date_reunion', today())->first();
+        $dernier = $sprint->dailyScrums()->whereDate('date_reunion', '<', today())->orderByDesc('date_reunion')->first();
+        if ($dernier && !$dernier->visiblePour($r->user())) $dernier = null;
+        return [
+            'sprint' => $sprint,
+            'aujourdhui' => $auj && $auj->visiblePour($r->user()) ? $auj : null,
+            'existe' => (bool) $auj,
+            'editable' => $auj && $this->editionDaily($r, $auj) !== null,
+            'dernier' => $dernier,
+            'programme' => ScrumService::estProgramme($sprint, today()),
+            'depasse' => today()->gt($sprint->date_fin),
+            'peutCreer' => !$auj && $this->peutCreerDaily($r, $sprint) && !CeremoniesScrum::verrouDaily($sprint) && ScrumService::estProgramme($sprint, today()),
+        ];
     }
 
     /** Création d'un Daily : pilote uniquement (administrateur ou chargé des opérations). */

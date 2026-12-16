@@ -27,6 +27,9 @@
 .jour.vide .bas{opacity:0;transition:opacity .15s}
 .jour.vide:hover .bas,.jour.vide:focus-within .bas{opacity:1}
 .jour.vide:hover{border-color:#93c5fd;background:#fff}
+/* Aujourd'hui : l'accès au rapport reste visible sans survol */
+.jour.vide.auj .bas{opacity:1}
+.jour .edit-auj{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--accent)}
 @media(hover:none){.jour.vide .bas{opacity:1}}
 .creer{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .creer .champ{min-width:150px}
@@ -96,6 +99,9 @@ dialog.dlg::backdrop{background:rgba(22,56,92,.35)}
                 <span class="dt">{{ ucfirst($j['date']->translatedFormat('D d/m')) }}</span>
                 <span class="roles">Facilitateur : <b>{{ $nom($d->roleUserId('facilitateur')) }}</b><br>Scribe : <b>{{ $nom($d->roleUserId('scribe')) }}</b></span>
                 @php [$libS, $clsS] = $d->statutPublication(); @endphp
+                @if($auj && (auth()->user()->estPilote() || (!$d->estPublie() && $d->roleUserId('scribe') === (int) auth()->id())))
+                <span class="edit-auj"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Éditer le rapport du jour</span>
+                @endif
                 <span class="bas"><span class="pill {{ $clsS }}">{{ $libS }}</span><span class="pill p-cours">{{ $d->entrees_count }} membre(s)</span>@if($d->defis_count)<span class="pill p-warn">{{ $d->defis_count }} défi(s)</span>@endif</span>
             </a>
             @else
@@ -109,7 +115,7 @@ dialog.dlg::backdrop{background:rgba(22,56,92,.35)}
                     <form method="POST" action="{{ route('scrum.daily.store', $sprint) }}">@csrf
                         <input type="hidden" name="date_reunion" value="{{ $j['date']->toDateString() }}">
                         <input type="hidden" name="heure_debut" value="{{ $heureDefaut }}">
-                        <button class="btn sm sec">+ Créer</button>
+                        <button class="btn sm sec">{{ $auj ? '+ Créer le rapport du jour' : '+ Créer' }}</button>
                     </form>
                 </span>
                 @endif

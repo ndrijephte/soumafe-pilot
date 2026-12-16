@@ -28,6 +28,15 @@
 .du-jour a.carte-jour small{grid-column:1;font-size:11px;color:#64748b}
 .du-jour a.carte-jour .etats{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 .du-jour .aucun{font-size:12.5px;color:#4b6b8f}
+.sp-cours{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid var(--bord);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.sp-cours .sp-info{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}
+.sp-cours .sp-info b{font-size:13.5px;font-weight:600;color:var(--bleu);display:flex;align-items:center;gap:7px}
+.sp-cours .sp-info b i{width:8px;height:8px;border-radius:50%;background:var(--ok,#16a34a);box-shadow:0 0 0 3px #dcfce7}
+.sp-cours .sp-info span{font-size:12px;color:var(--gris)}
+.sp-cours .sp-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp-cours .sp-act form{margin:0}
+.sp-cours .sp-act .note{font-size:12px;color:var(--gris)}
+.sp-cours .btn svg{width:14px;height:14px}
 @media(max-width:700px){.du-jour{grid-template-columns:1fr}.du-jour .titre{border-right:none;padding-right:0}}
 .type-hs{display:inline-block;font-size:10px;font-weight:600;background:#e6f0fa;color:#1f4e79;border-radius:8px;padding:1px 7px;margin-left:4px}
 dialog.dlg{border:none;border-radius:14px;padding:22px;width:620px;max-width:95vw;box-shadow:0 8px 30px rgba(0,0,0,.18);max-height:90vh;overflow-y:auto}
@@ -68,6 +77,41 @@ dialog.dlg::backdrop{background:rgba(22,56,92,.35)}
     <button class="btn sm" style="height:34px">Filtrer</button>
     @if(request()->hasAny(['projet_id', 'type', 'du', 'au']))<a href="{{ route('scrum.rapports') }}" class="btn sm sec" style="height:34px">Réinitialiser</a>@endif
 </form>
+
+@if($enCours)
+@php
+    $spc = $enCours['sprint']; $auj = $enCours['aujourdhui']; $der = $enCours['dernier'];
+    $icCal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+    $icCrayon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+@endphp
+{{-- Projet choisi avec un sprint en cours : le rapport du jour à portée de clic --}}
+<div class="sp-cours">
+    <div class="sp-info">
+        <b><i></i><a href="{{ route('scrum.dailies', $spc) }}" style="color:inherit;text-decoration:none">Sprint {{ $spc->numero }} en cours — {{ $spc->projet->libelle }}</a></b>
+        <span>Du {{ $spc->date_debut->format('d/m/Y') }} au {{ $spc->date_fin->format('d/m/Y') }}@if($spc->objectif) · {{ \Illuminate\Support\Str::limit($spc->objectif, 90) }}@endif</span>
+    </div>
+    <div class="sp-act">
+        <a href="{{ route('scrum.dailies', $spc) }}" class="btn sm" title="Calendrier des Daily du sprint : chaque jour ouvre son rapport">{!! $icCal !!}Vue Daily Scrum du sprint</a>
+        @if($der)<a href="{{ $der->url() }}" class="btn sm sec" title="{{ ucfirst($der->date_reunion->translatedFormat('l d/m/Y')) }}">Dernier rapport (jour {{ $der->numero_jour }})</a>@endif
+        @if($auj)
+            <a href="{{ $auj->url() }}" class="btn sm sec">{!! $enCours['editable'] ? $icCrayon . 'Éditer le rapport du jour' : 'Ouvrir le rapport du jour' !!}</a>
+        @elseif($enCours['peutCreer'])
+            <form method="POST" action="{{ route('scrum.daily.store', $spc) }}">@csrf
+                <input type="hidden" name="date_reunion" value="{{ today()->toDateString() }}">
+                <button class="btn sm sec">{!! $icCrayon !!}Créer et éditer le rapport du jour</button>
+            </form>
+        @elseif($enCours['existe'])
+            <span class="note">Rapport du jour en cours de rédaction par le scribe.</span>
+        @elseif($enCours['depasse'])
+            <span class="note">Sprint arrivé à terme le {{ $spc->date_fin->format('d/m/Y') }} : plus de Daily, il reste à le clôturer.</span>
+        @elseif(!$enCours['programme'])
+            <span class="note">Pas de Daily aujourd’hui (jour non travaillé).</span>
+        @else
+            <span class="note">Le rapport du jour n’est pas encore créé.</span>
+        @endif
+    </div>
+</div>
+@endif
 
 @if($duJour !== null)
 <div class="du-jour">

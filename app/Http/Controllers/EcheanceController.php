@@ -10,7 +10,7 @@ class EcheanceController extends Controller
     public function index(Request $r)
     {
         $u = $r->user();
-        $base = fn() => Echeance::with(['responsable', 'createur', 'projet', 'cloturePar'])->visiblesPar($u);
+        $base = fn() => Echeance::with(['responsable', 'createur', 'demandeur', 'projet', 'cloturePar'])->visiblesPar($u);
         $mien = $r->get('vue') === 'miennes';
         $ouvertes = $base()->ouvertes()->when($mien, fn($q) => $q->where('responsable_id', $u->id))
             ->withCount(['suivis as nb_commentaires' => fn($q) => $q->where('type', 'commentaire')])->get()
@@ -23,7 +23,7 @@ class EcheanceController extends Controller
         $bilan = $this->bilan($closes, $base()->ouvertes()->when($mien, fn($q) => $q->where('responsable_id', $u->id))->whereDate('date_limite', '<', today())->get());
         $types = collect(Echeance::TYPES)->merge(Echeance::distinct()->pluck('type')->diff(array_keys(Echeance::TYPES))->mapWithKeys(fn($t) => [$t => $t]));
         return view('echeances.index', [
-            'ouvertes' => $ouvertes, 'closes' => $closes, 'mien' => $mien, 'types' => $types, 'periode' => $periode, 'bilan' => $bilan,
+            'ouvertes' => $ouvertes, 'closes' => $closes, 'mien' => $mien, 'types' => $types, 'sources' => Echeance::sources(), 'periode' => $periode, 'bilan' => $bilan,
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get(),
             'projets' => Projet::where('statut', '!=', 'termine')->orderBy('libelle')->get(['id', 'libelle']),
         ]);
@@ -90,7 +90,9 @@ class EcheanceController extends Controller
             'details' => 'nullable|string|max:3000',
             'responsable_id' => ['required', Rule::exists('users', 'id')->where('actif', true)],
             'projet_id' => 'nullable|exists:projets,id',
+            'demandeur_id' => ['nullable', Rule::exists('users', 'id')],
             'commanditaire' => 'nullable|string|max:150',
+            'source' => 'nullable|required_if:type,urgence|string|max:80',
             'date_limite' => 'required|date',
             'heure_limite' => 'nullable|date_format:H:i',
             'date_interne' => 'nullable|date|before_or_equal:date_limite',
@@ -100,11 +102,14 @@ class EcheanceController extends Controller
     public function store(Request $r)
     {
         abort_unless($r->user()->estPilote(), 403);
-        $d = $r->validate(array_merge($this->regles(), ['date_limite' => 'required|date|after_or_equal:today']), ['date_interne.before_or_equal' => 'L’échéance interne doit précéder la date limite.', 'date_limite.after_or_equal' => 'La date limite est déjà passée.']);
-        $e = Echeance::create($d + ['cree_par' => $r->user()->id, 'statut' => 'ouverte']);
+        $d = $r->validate(array_merge($this->regles(), ['date_limite' => 'required|date|after_or_equal:today']), $this->messages() + ['source.required_if' => 'Indiquez d’où vient l’urgence.', 'date_interne.before_or_equal' => 'L’échéance interne doit précéder la date limite.', 'date_limite.after_or_equal' => 'La date limite est déjà passée.']);
+        $e = Echeance::create($this->demande($d) + ['cree_par' => $r->user()->id, 'statut' => 'ouverte']);
         $e->tracer('creation', null, $r->user());
         $this->annoncer($e, $r->user());
-        AuditLog::log('creation', 'echeance', $e->titre, $e->libelleType() . ' — date limite ' . $e->dateTexte() . ', ' . $e->responsable->nomComplet());
+        // Le collègue qui a demandé l'action (si quelqu'un d'autre l'a consignée) sait qu'elle est prise en charge
+        if ($e->demandeur && !in_array($e->demandeur_id, [$r->user()->id, $e->responsable_id]))
+            Echeance::notifier([$e->demandeur], "Votre demande « {$e->titre} » est consignée par " . $r->user()->nomComplet() . ' : confiée à ' . $e->responsable->nomComplet() . ', à rendre le ' . $e->dateTexte() . '.', false, null, $e->lien());
+        AuditLog::log('creation', 'echeance', $e->titre, $e->libelleType() . ' — demandée par ' . ($e->demandePar() ?? '—') . ', confiée à ' . $e->responsable->nomComplet() . ', à rendre le ' . $e->dateTexte());
         return redirect()->route('echeances.index')->with('succes', 'Échéance enregistrée : les rappels partiront automatiquement.');
     }
 
@@ -115,12 +120,14 @@ class EcheanceController extends Controller
             'titre' => 'required|string|min:3|max:200', 'details' => 'nullable|string|max:3000',
             'responsable_id' => ['required', Rule::exists('users', 'id')->where('actif', true)],
             'date_limite' => 'required|date|after_or_equal:today', 'heure_limite' => 'nullable|date_format:H:i',
-        ], ['date_limite.after_or_equal' => 'La date limite est déjà passée.']);
+            'source' => 'required|string|max:80', 'commanditaire' => 'nullable|string|max:150',
+        ], ['date_limite.after_or_equal' => 'La date limite est déjà passée.', 'source.required' => 'Indiquez d’où vient l’urgence.']);
         $e = Echeance::create($d + ['type' => 'urgence', 'niveau' => 'critique', 'cree_par' => $r->user()->id, 'statut' => 'ouverte']);
-        $msg = 'Urgence signalée par ' . $r->user()->nomComplet() . " : « {$e->titre} », à traiter par " . $e->responsable->nomComplet() . ' avant le ' . $e->dateTexte() . '.';
+        $origine = implode(' — ', array_filter([$e->libelleSource(), $e->commanditaire]));
+        $msg = 'Urgence signalée par ' . $r->user()->nomComplet() . " : « {$e->titre} » (source : {$origine}), à traiter par " . $e->responsable->nomComplet() . ' avant le ' . $e->dateTexte() . '.';
         $e->tracer('urgence', $e->details, $r->user());
         Echeance::notifier(Echeance::pilotes(true)->push($e->responsable)->reject(fn($x) => $x->id === $r->user()->id), $msg, true, 'URGENT - ' . $e->titre, $e->lien());
-        AuditLog::log('creation', 'echeance', $e->titre, 'Urgence signalée — à traiter par ' . $e->responsable->nomComplet() . ' avant le ' . $e->dateTexte());
+        AuditLog::log('creation', 'echeance', $e->titre, 'Urgence signalée (source : ' . $origine . ') — à traiter par ' . $e->responsable->nomComplet() . ' avant le ' . $e->dateTexte());
         return redirect()->route('echeances.index')->with('succes', 'Urgence signalée : les pilotes et le responsable sont prévenus.');
     }
 
@@ -131,11 +138,11 @@ class EcheanceController extends Controller
         $regles = $this->regles();
         unset($regles['date_limite']);
         $regles['date_interne'] = 'nullable|date|before_or_equal:' . $echeance->date_limite->toDateString();
-        $d = $r->validate($regles, ['date_interne.before_or_equal' => 'L’échéance interne doit précéder la date limite.']);
+        $d = $r->validate($regles, $this->messages() + ['source.required_if' => 'Indiquez d’où vient l’urgence.', 'date_interne.before_or_equal' => 'L’échéance interne doit précéder la date limite.']);
         $ancienResp = $echeance->responsable_id;
         // « 10:00 » saisi et « 10:00:00 » enregistré : même heure, pas de modification
         if (!empty($d['heure_limite']) && substr((string) $echeance->heure_limite, 0, 5) === $d['heure_limite']) $d['heure_limite'] = $echeance->heure_limite;
-        $echeance->update($d);
+        $echeance->update($this->demande($d));
         if ((int) $ancienResp !== (int) $echeance->responsable_id) $this->annoncer($echeance->fresh('responsable'), $r->user());
         $changes = $this->changements($echeance);
         if ($changes) $echeance->tracer('modification', $changes, $r->user());
@@ -157,7 +164,7 @@ class EcheanceController extends Controller
             'date_interne' => $echeance->date_interne && $echeance->date_interne->toDateString() > $d['date_limite'] ? null : $echeance->date_interne]);
         $msg = "Échéance reportée : « {$echeance->titre} », du {$avant} au " . $echeance->dateTexte() . ' — ' . $d['motif'];
         $echeance->tracer('report', "Du {$avant} au " . $echeance->dateTexte() . ' — ' . $d['motif'], $r->user());
-        Echeance::notifier(collect([$echeance->responsable, $echeance->createur])->reject(fn($x) => $x?->id === $r->user()->id), $msg, false, null, $echeance->lien());
+        Echeance::notifier(collect([$echeance->responsable, $echeance->createur, $echeance->demandeur])->reject(fn($x) => $x?->id === $r->user()->id), $msg, false, null, $echeance->lien());
         AuditLog::log('modification', 'echeance', $echeance->titre, "Date limite reportée : {$avant} → " . $echeance->dateTexte() . ' — motif : ' . $d['motif']);
         return redirect()->route('echeances.index')->with('succes', 'Date limite reportée.');
     }
@@ -171,7 +178,7 @@ class EcheanceController extends Controller
         $quoi = $d['statut'] === 'faite' ? 'faite' : 'abandonnée';
         $msg = "« {$echeance->titre} » marquée {$quoi} par " . $r->user()->nomComplet() . (!empty($d['motif']) ? ' — ' . $d['motif'] : '') . '.';
         $echeance->tracer($d['statut'], $d['motif'] ?? null, $r->user());
-        Echeance::notifier(collect([$echeance->responsable, $echeance->createur])->reject(fn($x) => $x?->id === $r->user()->id), $msg, false, null, $echeance->lien());
+        Echeance::notifier(collect([$echeance->responsable, $echeance->createur, $echeance->demandeur])->reject(fn($x) => $x?->id === $r->user()->id), $msg, false, null, $echeance->lien());
         AuditLog::log($d['statut'] === 'faite' ? 'validation' : 'annulation', 'echeance', $echeance->titre, ucfirst($quoi) . (!empty($d['motif']) ? ' — ' . $d['motif'] : ''));
         return redirect()->route('echeances.index')->with('succes', $d['statut'] === 'faite' ? 'Bien joué : échéance tenue.' : 'Échéance abandonnée.');
     }
@@ -193,24 +200,38 @@ class EcheanceController extends Controller
         return redirect()->route('echeances.index')->with('succes', 'Échéance supprimée.');
     }
 
+    /** Demandeur : un collègue (demandeur_id) ou une personne externe (commanditaire), jamais les deux. */
+    private function demande(array $d): array
+    {
+        if (!empty($d['demandeur_id'])) $d['commanditaire'] = null;
+        return $d;
+    }
+
+    private function messages(): array
+    {
+        return ['commanditaire.required_without' => 'Indiquez qui a demandé cette action.'];
+    }
+
     private function annoncer(Echeance $e, User $par): void
     {
         if ((int) $e->responsable_id === (int) $par->id) return;
-        Echeance::notifier([$e->responsable], $par->nomComplet() . " vous confie « {$e->titre} » : à rendre le " . $e->dateTexte() . '.', true, $e->titre, $e->lien());
+        $demande = $e->demandePar() && $e->demandePar() !== $par->nomComplet() ? ' à la demande de ' . $e->demandePar() : '';
+        Echeance::notifier([$e->responsable], $par->nomComplet() . " vous confie « {$e->titre} »{$demande} : à rendre le " . $e->dateTexte() . '.', true, $e->titre, $e->lien());
     }
 
     /** Changements lisibles d'une modification, pour le fil de suivi. */
     private function changements(Echeance $e): string
     {
-        $libelles = ['titre' => 'Intitulé', 'type' => 'Type', 'niveau' => 'Niveau', 'responsable_id' => 'Responsable', 'heure_limite' => 'Heure',
-            'date_interne' => 'Échéance interne', 'commanditaire' => 'Commanditaire', 'projet_id' => 'Projet', 'details' => 'Détails'];
+        $libelles = ['titre' => 'Action', 'type' => 'Type', 'niveau' => 'Niveau', 'demandeur_id' => 'Demandée par', 'responsable_id' => 'Confiée à', 'heure_limite' => 'Heure',
+            'date_interne' => 'Échéance interne', 'source' => 'Source', 'commanditaire' => 'Demandeur externe', 'projet_id' => 'Projet', 'details' => 'Détails'];
         $val = function (string $champ, $v) {
             if ($v === null || $v === '') return '—';
             return match ($champ) {
-                'responsable_id' => User::find($v)?->nomComplet() ?? '—',
+                'responsable_id', 'demandeur_id' => User::find($v)?->nomComplet() ?? '—',
                 'projet_id' => Projet::find($v)?->libelle ?? '—',
                 'niveau' => Echeance::NIVEAUX[$v] ?? $v,
                 'type' => Echeance::TYPES[$v] ?? $v,
+                'source' => Echeance::SOURCES[$v] ?? $v,
                 'date_interne' => \Carbon\Carbon::parse($v)->format('d/m/Y'),
                 'heure_limite' => substr((string) $v, 0, 5),
                 default => \Illuminate\Support\Str::limit((string) $v, 80),

@@ -151,7 +151,7 @@
     $ordre = ['Dépassées', "Aujourd'hui", 'Cette semaine', 'Ce mois-ci', 'Plus tard'];
     $donnees = $ouvertes->mapWithKeys(fn($e) => [$e->id => [
         'titre' => $e->titre, 'type' => $e->type, 'niveau' => $e->niveau, 'details' => $e->details, 'responsable_id' => $e->responsable_id,
-        'projet_id' => $e->projet_id, 'commanditaire' => $e->commanditaire, 'date_limite' => $e->date_limite->toDateString(),
+        'projet_id' => $e->projet_id, 'commanditaire' => $e->commanditaire, 'source' => $e->source, 'demandeur_id' => $e->demandeur_id, 'cree_par' => $e->cree_par, 'date_limite' => $e->date_limite->toDateString(),
         'heure_limite' => $e->heure_limite ? substr($e->heure_limite, 0, 5) : '', 'date_interne' => $e->date_interne?->toDateString(), 'date_texte' => $e->dateTexte(),
     ]]);
     $lien = fn(array $p) => route('echeances.index', array_filter($p + ['tab' => $onglet === 'closes' ? 'bilan' : null, 'vue' => $mien ? 'miennes' : null, 'periode' => $onglet === 'closes' ? $periode : null]));
@@ -169,7 +169,7 @@
     @if($u->estPilote())
     <div class="ech-seg" role="group" aria-label="Échéances affichées">
         <a href="{{ $lien(['vue' => null]) }}" class="{{ !$mien ? 'actif' : '' }}" title="Toutes les échéances de l'équipe">{!! $ic('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') !!}Équipe</a>
-        <a href="{{ $lien(['vue' => 'miennes']) }}" class="{{ $mien ? 'actif' : '' }}" title="Celles dont vous êtes responsable">{!! $ic('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>') !!}Moi</a>
+        <a href="{{ $lien(['vue' => 'miennes']) }}" class="{{ $mien ? 'actif' : '' }}" title="Celles qui vous sont confiées">{!! $ic('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>') !!}Moi</a>
     </div>
     @endif
 </nav>
@@ -198,13 +198,13 @@
         <div class="vide">Aucune échéance à tenir.</div>
         @else
         <table class="ech-table" id="ech-table">
-        <thead><tr><th>Échéance</th><th>Action</th><th class="cache-m cache-p">Responsable</th><th class="cache-m cache-p">Niveau</th><th></th></tr></thead>
+        <thead><tr><th>Échéance</th><th>Action</th><th class="cache-m cache-p">Confiée à</th><th class="cache-m cache-p">Niveau</th><th></th></tr></thead>
         <tbody>
         @foreach($ordre as $g) @if($groupes->has($g))
             <tr class="groupe"><td colspan="5">{{ $g }}<span>{{ $groupes[$g]->count() }}</span></td></tr>
             @foreach($groupes[$g] as $e)
             @php $et = $e->etat(); $nbRep = count($e->reports ?? []); @endphp
-            <tr class="ligne" data-id="{{ $e->id }}" onclick="if(!event.target.closest('button,a,form'))echFiche({{ $e->id }})" data-texte="{{ mb_strtolower($e->titre . ' ' . $e->libelleType() . ' ' . $e->commanditaire . ' ' . $e->responsable?->nomComplet() . ' ' . $e->projet?->libelle) }}">
+            <tr class="ligne" data-id="{{ $e->id }}" onclick="if(!event.target.closest('button,a,form'))echFiche({{ $e->id }})" data-texte="{{ mb_strtolower($e->titre . ' ' . $e->libelleType() . ' ' . $e->libelleSource() . ' ' . $e->demandePar() . ' ' . $e->responsable?->nomComplet() . ' ' . $e->projet?->libelle) }}">
                 <td class="quand">
                     <b class="{{ $et['niveau'] }}"><x-voyant :niveau="$et['niveau']" :titre="$et['libelle']" :lignes="array_filter(['Date limite' => $e->dateTexte(), 'Échéance interne' => $e->date_interne?->format('d/m/Y'), 'Signalée par' => $e->createur?->nomComplet()])" />{{ $et['court'] }}</b>
                     <span class="sec">{{ $e->dateTexte() }}</span>
@@ -212,7 +212,7 @@
                 </td>
                 <td>
                     <span class="titre">{{ $e->titre }}</span>@if($e->nb_commentaires)<span class="com" title="{{ $e->nb_commentaires }} commentaire(s)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>{{ $e->nb_commentaires }}</span>@endif
-                    <span class="sec">{{ implode(' · ', array_filter([$e->libelleType(), $e->commanditaire, $e->projet?->libelle])) }}
+                    <span class="sec">{{ implode(' · ', array_filter([$e->libelleType(), $e->libelleSource(), $e->demandePar() ? 'demandée par ' . $e->demandePar() : null, $e->projet?->libelle])) }}
                         @if($nbRep)<span class="reporte" title="{{ collect($e->reports)->map(fn($x) => \Carbon\Carbon::parse($x['de'])->format('d/m') . ' → ' . \Carbon\Carbon::parse($x['a'])->format('d/m') . ' : ' . $x['motif'] . ' (' . $x['par'] . ')')->join("\n") }}"> · reportée {{ $nbRep }} fois</span>@endif
                     </span>
                 </td>
@@ -252,11 +252,11 @@
         </div>
         @if($bilan['responsables']->isNotEmpty())
         <div class="ech-grille">
-            @foreach(['responsables' => 'Par responsable', 'types' => 'Par type'] as $cle => $titre)
+            @foreach(['responsables' => 'Par personne en charge', 'types' => 'Par type'] as $cle => $titre)
             <div>
                 <div class="ech-titre-s">{{ $titre }}</div>
                 <table class="ech-bilan">
-                <thead><tr><th>{{ $cle === 'types' ? 'Type' : 'Responsable' }}</th><th title="Clôturées sur la période">Clôt.</th><th title="Faites au plus tard le jour de la date limite">À temps</th><th title="Faites après la date limite">Retard</th><th title="Reportées au moins une fois">Report.</th><th title="Encore ouvertes et déjà dépassées">Dépassées</th><th>Tenue</th></tr></thead>
+                <thead><tr><th>{{ $cle === 'types' ? 'Type' : 'Confiée à' }}</th><th title="Clôturées sur la période">Clôt.</th><th title="Faites au plus tard le jour de la date limite">À temps</th><th title="Faites après la date limite">Retard</th><th title="Reportées au moins une fois">Report.</th><th title="Encore ouvertes et déjà dépassées">Dépassées</th><th>Tenue</th></tr></thead>
                 <tbody>
                 @foreach($bilan[$cle] as $l)
                 <tr><td>{{ $l['nom'] }}</td>{!! $n($l['total']) !!}{!! $n($l['tenues']) !!}{!! $n($l['apres'], true) !!}{!! $n($l['reportees']) !!}{!! $n($l['depassees'], true) !!}{!! $pct($l) !!}</tr>
@@ -281,15 +281,15 @@
 
         @else
         <table class="ech-table" id="ech-table">
-        <thead><tr><th>Clôture</th><th>Action</th><th class="cache-m cache-p">Responsable</th><th class="cache-m cache-p">Date limite</th><th></th></tr></thead>
+        <thead><tr><th>Clôture</th><th>Action</th><th class="cache-m cache-p">Confiée à</th><th class="cache-m cache-p">Date limite</th><th></th></tr></thead>
         <tbody>
         @foreach($closes as $e)
             @php $et = $e->etat(); $cat = $e->statut === 'abandonnee' ? 'abandonnee' : ($e->tenue() ? 'tenue' : 'retard'); @endphp
-            <tr class="ligne" data-id="{{ $e->id }}" data-cat="{{ $cat }}" onclick="if(!event.target.closest('button,a,form'))echFiche({{ $e->id }})" data-texte="{{ mb_strtolower($e->titre . ' ' . $e->libelleType() . ' ' . $e->commanditaire . ' ' . $e->responsable?->nomComplet()) }}">
+            <tr class="ligne" data-id="{{ $e->id }}" data-cat="{{ $cat }}" onclick="if(!event.target.closest('button,a,form'))echFiche({{ $e->id }})" data-texte="{{ mb_strtolower($e->titre . ' ' . $e->libelleType() . ' ' . $e->libelleSource() . ' ' . $e->demandePar() . ' ' . $e->responsable?->nomComplet()) }}">
                 <td class="quand"><b class="{{ $cat === 'retard' ? 'retard' : '' }}"><x-voyant :niveau="$cat === 'retard' ? 'retard' : $et['niveau']" :titre="$et['libelle']" />{{ $et['court'] }}</b>
                     <span class="sec">{{ $e->cloture_le?->format('d/m/Y') }}@if($e->statut === 'faite') · {{ $cat === 'tenue' ? 'dans les temps' : 'après la date' }}@endif</span></td>
                 <td><span class="titre">{{ $e->titre }}</span>@if($e->nb_commentaires)<span class="com" title="{{ $e->nb_commentaires }} commentaire(s)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>{{ $e->nb_commentaires }}</span>@endif
-                    <span class="sec">{{ implode(' · ', array_filter([$e->libelleType(), $e->commanditaire, $e->projet?->libelle, $e->motif_cloture])) }}</span></td>
+                    <span class="sec">{{ implode(' · ', array_filter([$e->libelleType(), $e->libelleSource(), $e->demandePar() ? 'demandée par ' . $e->demandePar() : null, $e->projet?->libelle, $e->motif_cloture])) }}</span></td>
                 <td class="cache-m cache-p">{{ $e->responsable?->nomComplet() }}</td>
                 <td class="cache-m cache-p">{{ $e->dateTexte() }}</td>
                 <td class="act">
@@ -317,16 +317,33 @@
 <form method="POST" id="form-ech" action="{{ route('echeances.store') }}">
     @csrf <span id="ech-methode"></span>
     <h3 id="ech-titre-dlg">Nouvelle échéance</h3>
-    <label for="ech-titre">Action à mener</label>
-    <input id="ech-titre" name="titre" required minlength="3" maxlength="200" >
+    <p class="aide">Qui demande quoi, à qui, pour quand. Celui à qui l’action est confiée reçoit les rappels.</p>
+    <label for="ech-titre">Que faut-il faire ?</label>
+    <input id="ech-titre" name="titre" required minlength="3" maxlength="200" placeholder="Ex. : proposer un calendrier de formation">
     <div class="deux">
-        <div><label for="ech-type">Type</label>
-            <select id="ech-type" name="type" required data-modalite="type_echeance" data-modalite-nom="un type d'échéance">
-                @foreach($types as $code => $lib)<option value="{{ $code }}">{{ $lib }}</option>@endforeach
+        <div><label for="ech-dem">Demandé par</label>
+            <select id="ech-dem" name="demandeur_id" onchange="echMajDemandeur()">
+                @foreach($utilisateurs as $uu)<option value="{{ $uu->id }}" @selected($uu->id === $u->id)>{{ $uu->nomComplet() }}</option>@endforeach
+                <option value="">Personne externe…</option>
             </select></div>
-        <div><label for="ech-resp">Responsable</label>
+        <div><label for="ech-resp">Confié à</label>
             <select id="ech-resp" name="responsable_id" required>
                 @foreach($utilisateurs as $uu)<option value="{{ $uu->id }}" @selected($uu->id === $u->id)>{{ $uu->nomComplet() }}</option>@endforeach
+            </select></div>
+    </div>
+    <div id="ech-ligne-ext" hidden>
+        <label for="ech-cmd">Nom de la personne ou de l’organisme<span class="req-auto" aria-hidden="true">*</span></label>
+        <input id="ech-cmd" name="commanditaire" maxlength="150" placeholder="Ex. : client, ministère, partenaire…">
+    </div>
+    <div class="deux">
+        <div><label for="ech-type">Type</label>
+            <select id="ech-type" name="type" required onchange="echMajSource()" data-modalite="type_echeance" data-modalite-nom="un type d'échéance">
+                @foreach($types as $code => $lib)<option value="{{ $code }}">{{ $lib }}</option>@endforeach
+            </select></div>
+        <div id="ech-ligne-source" hidden><label for="ech-source">D’où vient l’urgence ?<span class="req-auto" aria-hidden="true">*</span></label>
+            <select id="ech-source" name="source" data-modalite="source_urgence" data-modalite-nom="une autre source">
+                <option value="">Choisir la source…</option>
+                @foreach($sources as $code => $lib)<option value="{{ $code }}">{{ $lib }}</option>@endforeach
             </select></div>
     </div>
     <label>Niveau</label>
@@ -336,19 +353,16 @@
         <option value="critique" data-couleur="#dc2626">Critique</option>
     </select>
     <div class="trois">
-        <div><label for="ech-date">Date limite</label><input type="date" id="ech-date" name="date_limite" required min="{{ today()->toDateString() }}"></div>
+        <div><label for="ech-date">À rendre le</label><input type="date" id="ech-date" name="date_limite" required min="{{ today()->toDateString() }}"></div>
         <div><label for="ech-heure">Heure</label><input type="time" id="ech-heure" name="heure_limite"></div>
-        <div><label for="ech-interne">Échéance interne</label><input type="date" id="ech-interne" name="date_interne"></div>
+        <div><label for="ech-interne" title="Date à laquelle vous voulez être prêt, avant la date de remise">Échéance interne</label><input type="date" id="ech-interne" name="date_interne"></div>
     </div>
     <details class="plus" id="ech-plus">
-        <summary>Commanditaire, projet, détails</summary>
-        <div class="deux">
-            <div><label for="ech-cmd">Commanditaire</label><input id="ech-cmd" name="commanditaire" maxlength="150"></div>
-            <div><label for="ech-projet">Projet</label>
-                <select id="ech-projet" name="projet_id"><option value="">—</option>@foreach($projets as $p)<option value="{{ $p->id }}">{{ $p->libelle }}</option>@endforeach</select></div>
-        </div>
-        <label for="ech-details">Détails</label>
-        <textarea id="ech-details" name="details" maxlength="3000" rows="3"></textarea>
+        <summary>Projet, précisions</summary>
+        <label for="ech-projet">Projet</label>
+        <select id="ech-projet" name="projet_id"><option value="">—</option>@foreach($projets as $p)<option value="{{ $p->id }}">{{ $p->libelle }}</option>@endforeach</select>
+        <label for="ech-details">Précisions</label>
+        <textarea id="ech-details" name="details" maxlength="3000" rows="3" placeholder="Attendus, format du livrable, personnes à associer…"></textarea>
     </details>
     <div class="pied">
         <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
@@ -428,7 +442,20 @@ function echNouvelle(){
     document.getElementById('ech-titre-dlg').textContent = 'Nouvelle échéance';
     var d = document.getElementById('ech-date'); d.disabled = false; d.title = '';
     document.getElementById('ech-plus').open = false;
+    echMajSource(); echMajDemandeur();
     document.getElementById('dlg-ech').showModal(); document.getElementById('ech-titre').focus();
+}
+/** « Personne externe » : on demande son nom (champ commanditaire). */
+function echMajDemandeur(){
+    var ext = document.getElementById('ech-dem').value === '', c = document.getElementById('ech-cmd');
+    document.getElementById('ech-ligne-ext').hidden = !ext;
+    c.required = ext; c.disabled = !ext;
+}
+/** Une urgence doit dire d'où elle vient : ligne « Source » visible et obligatoire pour ce type seulement. */
+function echMajSource(){
+    var urg = document.getElementById('ech-type').value === 'urgence', s = document.getElementById('ech-source');
+    document.getElementById('ech-ligne-source').hidden = !urg;
+    s.required = urg; s.disabled = !urg;
 }
 function echModifier(id){
     echFermerFiche();
@@ -437,12 +464,15 @@ function echModifier(id){
     document.getElementById('ech-titre-dlg').textContent = "Modifier l'échéance";
     var sel = document.getElementById('ech-type');
     if (![].some.call(sel.options, function(o){ return o.value === e.type; })) sel.insertBefore(new Option(e.type, e.type), sel.querySelector('option[data-ajout]'));
+    var src = document.getElementById('ech-source');
+    if (e.source && ![].some.call(src.options, function(o){ return o.value === e.source; })) src.insertBefore(new Option(e.source, e.source), src.querySelector('option[data-ajout]'));
     [['ech-titre', e.titre], ['ech-type', e.type], ['ech-resp', e.responsable_id], ['ech-niveau', e.niveau], ['ech-heure', e.heure_limite],
-     ['ech-interne', e.date_interne || ''], ['ech-cmd', e.commanditaire || ''], ['ech-projet', e.projet_id || ''], ['ech-details', e.details || '']]
+     ['ech-interne', e.date_interne || ''], ['ech-dem', e.demandeur_id || (e.commanditaire ? '' : e.cree_par)], ['ech-cmd', e.commanditaire || ''], ['ech-source', e.source || ''], ['ech-projet', e.projet_id || ''], ['ech-details', e.details || '']]
         .forEach(function(c){ document.getElementById(c[0]).value = c[1]; });
     // La date limite se reporte (avec un motif), elle ne se modifie pas
     var d = document.getElementById('ech-date'); d.value = e.date_limite; d.disabled = true; d.title = 'Pour changer la date limite, utilisez « Reporter ».';
-    document.getElementById('ech-plus').open = !!(e.commanditaire || e.projet_id || e.details);
+    echMajSource(); echMajDemandeur();
+    document.getElementById('ech-plus').open = !!(e.projet_id || e.details);
     document.getElementById('dlg-ech').showModal();
 }
 function echReporter(id){

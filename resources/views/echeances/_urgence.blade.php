@@ -1,5 +1,8 @@
 {{-- Urgence en un clic (barre du haut, sur tous les écrans) + style commun des fenêtres d'échéance --}}
-@php $urgUsers = \App\Models\User::where('actif', true)->orderBy('name')->get(['id', 'name', 'prenom']); @endphp
+@php
+    $urgUsers = \App\Models\User::where('actif', true)->orderBy('name')->get(['id', 'name', 'prenom']);
+    $urgSources = \Illuminate\Support\Facades\Schema::hasColumn('echeances', 'source') ? \App\Models\Echeance::sources() : collect(\App\Models\Echeance::SOURCES);
+@endphp
 <style>
 .bt-urgence{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:none;background:none;color:#64748b;cursor:pointer}
 .bt-urgence:hover{background:#fee2e2;color:var(--ko)}
@@ -34,6 +37,15 @@
     <h3><span class="pt"></span>Signaler une urgence</h3>
     <label for="urg-titre">Que faut-il traiter ?</label>
     <input id="urg-titre" name="titre" required minlength="3" maxlength="200">
+    <div class="deux">
+        <div><label for="urg-source">D’où vient l’urgence ?</label>
+            <select id="urg-source" name="source" required data-modalite="source_urgence" data-modalite-nom="une autre source">
+                <option value="" disabled selected>Choisir la source…</option>
+                @foreach($urgSources as $code => $lib)<option value="{{ $code }}">{{ $lib }}</option>@endforeach
+            </select></div>
+        <div><label for="urg-qui">Qui précisément ?</label>
+            <input id="urg-qui" name="commanditaire" maxlength="150" placeholder="Nom, service, organisme…"></div>
+    </div>
     <div class="deux">
         <div><label for="urg-resp">À traiter par</label>
             <select id="urg-resp" name="responsable_id" required>

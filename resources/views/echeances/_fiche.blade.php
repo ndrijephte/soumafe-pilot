@@ -2,13 +2,14 @@
     $et = $e->etat();
     $ic = fn($d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . $d . '</svg>';
     $infos = array_filter([
-        'Date limite' => $e->dateTexte(),
+        'Demandée par' => $e->demandePar(),
+        'Source' => $e->libelleSource(),
+        'Confiée à' => $e->responsable?->nomComplet(),
+        'À rendre le' => $e->dateTexte(),
         'Échéance interne' => $e->date_interne?->format('d/m/Y'),
-        'Responsable' => $e->responsable?->nomComplet(),
         'Niveau' => \App\Models\Echeance::NIVEAUX[$e->niveau] ?? $e->niveau,
-        'Commanditaire' => $e->commanditaire,
         'Projet' => $e->projet?->libelle,
-        ($e->type === 'urgence' ? 'Signalée par' : 'Créée par') => $e->createur?->nomComplet() . ' · ' . $e->created_at?->format('d/m/Y'),
+        ($e->type === 'urgence' ? 'Signalée par' : 'Consignée par') => $e->demandeur_id && (int) $e->demandeur_id === (int) $e->cree_par ? 'Le demandeur · ' . $e->created_at?->format('d/m/Y') : $e->createur?->nomComplet() . ' · ' . $e->created_at?->format('d/m/Y'),
         'Clôture' => $e->estOuverte() ? null : ($e->cloture_le?->format('d/m/Y') . ($e->cloturePar ? ' · ' . $e->cloturePar->nomComplet() : '') . ($e->statut === 'faite' ? ($e->tenue() ? ' · dans les temps' : ' · après la date limite') : '')),
     ]);
     $points = ['creation' => 'bleu', 'urgence' => 'ko', 'modification' => 'gris', 'report' => 'warn', 'faite' => 'ok', 'abandonnee' => 'gris', 'reouverture' => 'bleu'];

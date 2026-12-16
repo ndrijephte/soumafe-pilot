@@ -34,7 +34,7 @@
     @foreach($echSemaine->take(6) as $e)
         @php $et = $e->etat(); @endphp
         <li>
-            <x-voyant :niveau="$et['niveau']" :titre="$et['libelle']" :lignes="['Type' => $e->libelleType(), 'Date limite' => $e->dateTexte(), 'Responsable' => $e->responsable?->nomComplet(), 'Niveau' => \App\Models\Echeance::NIVEAUX[$e->niveau] ?? $e->niveau]" :lien="route('echeances.index')" lien-texte="Ouvrir les échéances" />
+            <x-voyant :niveau="$et['niveau']" :titre="$et['libelle']" :lignes="['Type' => $e->libelleType(), 'Date limite' => $e->dateTexte(), 'Confiée à' => $e->responsable?->nomComplet(), 'Niveau' => \App\Models\Echeance::NIVEAUX[$e->niveau] ?? $e->niveau]" :lien="route('echeances.index')" lien-texte="Ouvrir les échéances" />
             <span class="t">{{ $e->titre }}<em>{{ $e->libelleType() }}</em></span>
             <span class="q">{{ $e->responsable?->nomComplet() }}</span>
             <span class="r {{ $et['niveau'] }}">{{ $et['court'] }}</span>

@@ -14,6 +14,27 @@ class Chauffeur extends Model
 
     protected $casts = ['date_naissance' => 'date', 'date_embauche' => 'date'];
 
+    /** Motifs de fin d'activité (passage en « inactif »). */
+    public const MOTIFS_FIN = [
+        'contrat_resilie' => 'Contrat résilié',
+        'fin_contrat' => 'Fin de contrat',
+        'demission' => 'Démission',
+        'cessation' => "Cessation d'activité",
+        'autre' => 'Autre motif',
+    ];
+
+    public function historiqueStatuts(): HasMany
+    {
+        return $this->hasMany(ChauffeurStatut::class)->orderByDesc('date_effet')->orderByDesc('id');
+    }
+
+    /** Dernier passage au statut actuel (date, motif, véhicule), s'il est connu. */
+    public function dernierStatut(): ?ChauffeurStatut
+    {
+        $h = $this->relationLoaded('historiqueStatuts') ? $this->historiqueStatuts : $this->historiqueStatuts()->get();
+        return $h->first(fn($x) => $x->nouveau === $this->statut);
+    }
+
     public function vehicules(): BelongsToMany
     {
         return $this->belongsToMany(Vehicule::class, 'chauffeur_vehicule')

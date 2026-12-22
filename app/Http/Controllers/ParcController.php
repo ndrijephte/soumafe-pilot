@@ -31,7 +31,7 @@ class ParcController extends Controller
         AlerteParcService::verifier();
         $vehicules = Vehicule::with('chauffeurs')->orderBy('immatriculation')->get();
         $chauffeurs = Schema::hasTable('chauffeurs')
-            ? Chauffeur::with('vehicules')->orderBy('nom')->get()
+            ? Chauffeur::with(['vehicules', ...(Schema::hasTable('chauffeur_statuts') ? ['historiqueStatuts.vehicule:id,immatriculation'] : [])])->orderBy('nom')->get()
             : collect();
         $collaborateurs = User::where('actif', true)->orderBy('name')->get();
 
@@ -118,7 +118,7 @@ class ParcController extends Controller
 
         // Carte : lieux des pannes, maintenances et pénalités de la période ; communes proposées dans les formulaires
         $communes = \App\Models\CommuneParc::actives();
-        $carte = $avecLieu ? \App\Services\CarteParc::donnees($pannes, $maintenances, $penalites) : ['points' => [], 'sansLieu' => []];
+        $carte = $avecLieu ? \App\Services\CarteParc::donnees($pannes, $maintenances, $penalites) : ['points' => [], 'sansLieu' => [], 'aLocaliser' => [], 'centres' => []];
 
         return view('parc.index', compact(
             'docsResume', 'docsARenouveler', 'accueil', 'communes', 'carte',
@@ -376,6 +376,8 @@ class ParcController extends Controller
         ));
 
         $this->syncChauffeurs($vehicule, $r);
+        if (Schema::hasTable('vehicule_statuts')) \App\Models\VehiculeStatut::create(['vehicule_id' => $vehicule->id, 'ancien' => null, 'nouveau' => $vehicule->statut,
+            'date_effet' => $vehicule->date_mise_en_service ?? today(), 'motif' => 'Entrée dans le parc', 'par_id' => $r->user()->id]);
 
         AuditLog::log('creation', 'vehicule', $vehicule->immatriculation,
             trim(ucfirst((string) $vehicule->categorie) . " {$vehicule->marque} {$vehicule->modele}") . ', objectif : ' . AuditLog::f($vehicule->objectif_recette) . ' / jour');
@@ -396,7 +398,6 @@ class ParcController extends Controller
             'date_mise_en_service' => 'nullable|date',
             'chauffeur_affecte' => 'nullable|string|max:100',
             'kilometrage' => 'nullable|integer|min:0',
-            'statut' => 'required|in:en_service,immobilise,reforme',
             'objectif_recette' => 'nullable|integer|min:0',
             'observations' => 'nullable|string|max:500',
         ]);
@@ -404,7 +405,7 @@ class ParcController extends Controller
         $vehicule->update(array_merge(
             $r->only(['immatriculation', 'categorie', 'marque', 'modele', 'numero_chassis',
                 'nombre_places', 'proprietaire', 'date_mise_en_service',
-                'chauffeur_affecte', 'kilometrage', 'statut', 'observations']),
+                'chauffeur_affecte', 'kilometrage', 'observations']),
             ['objectif_recette' => $r->objectif_recette ?? 0]
         ));
         $ecarts = AuditLog::ecarts($vehicule);
@@ -413,6 +414,48 @@ class ParcController extends Controller
 
         AuditLog::log('modification', 'vehicule', $vehicule->immatriculation, $ecarts);
         return redirect()->route('parc.index', ['tab' => 'vehicules'])->with('succes', 'Véhicule mis à jour.');
+    }
+
+    /**
+     * Changement de statut : en service, immobilisé (hors service temporaire) ou hors service définitif.
+     * Date d'effet et motif obligatoires hors remise en service ; retour prévu pour un arrêt temporaire.
+     * Hors service définitif : les chauffeurs affectés au véhicule sont libérés.
+     */
+    public function changerStatutVehicule(Request $r, Vehicule $vehicule)
+    {
+        $this->autoriser($r);
+        abort_if($r->user()->aRole('direction'), 403, 'La direction consulte le parc sans le modifier.');
+        $v = $r->validate([
+            'statut' => ['required', \Illuminate\Validation\Rule::in(array_keys(Vehicule::STATUTS)), \Illuminate\Validation\Rule::notIn([$vehicule->statut])],
+            'date_effet' => 'required|date|before_or_equal:' . today()->addDays(30)->toDateString(),
+            'motif' => 'required_unless:statut,en_service|nullable|string|min:3|max:500',
+            'retour_prevu' => 'nullable|date|after_or_equal:date_effet',
+        ], [
+            'statut.not_in' => 'Le véhicule a déjà ce statut.',
+            'motif.required_unless' => 'Indiquez le motif de la mise hors service.',
+            'retour_prevu.after_or_equal' => 'Le retour prévu doit suivre la date d’effet.',
+        ]);
+        $ancien = $vehicule->statut;
+        $libres = collect();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($vehicule, $v, $ancien, $r, &$libres) {
+            $vehicule->update(['statut' => $v['statut']]);
+            \App\Models\VehiculeStatut::create([
+                'vehicule_id' => $vehicule->id, 'ancien' => $ancien, 'nouveau' => $v['statut'], 'date_effet' => $v['date_effet'],
+                'retour_prevu' => $v['statut'] === 'immobilise' ? ($v['retour_prevu'] ?? null) : null,
+                'motif' => trim((string) ($v['motif'] ?? '')) ?: null, 'par_id' => $r->user()->id,
+            ]);
+            if ($v['statut'] === 'reforme') {
+                $libres = $vehicule->chauffeurs()->wherePivot('actif', true)->get();
+                if ($libres->isNotEmpty()) $vehicule->chauffeurs()->newPivotStatement()->where('vehicule_id', $vehicule->id)->where('actif', true)->update(['actif' => false, 'updated_at' => now()]);
+            }
+        });
+        $lib = Vehicule::STATUTS[$v['statut']][1];
+        $detail = (Vehicule::STATUTS[$ancien][0] ?? $ancien) . ' → ' . $lib . ' au ' . \Carbon\Carbon::parse($v['date_effet'])->format('d/m/Y')
+            . (!empty($v['motif']) ? ' — ' . trim($v['motif']) : '')
+            . ($v['statut'] === 'immobilise' && !empty($v['retour_prevu']) ? ' (retour prévu le ' . \Carbon\Carbon::parse($v['retour_prevu'])->format('d/m/Y') . ')' : '')
+            . ($libres->isNotEmpty() ? ' ; chauffeur(s) libéré(s) : ' . $libres->map->nomComplet()->join(', ') : '');
+        AuditLog::log('modification', 'vehicule', $vehicule->immatriculation, 'Statut : ' . $detail);
+        return back()->with('succes', "{$vehicule->immatriculation} : {$lib}." . ($libres->isNotEmpty() ? ' Chauffeur(s) libéré(s) : ' . $libres->map->nomComplet()->join(', ') . '.' : ''));
     }
 
     public function destroyVehicule(Request $r, Vehicule $vehicule)
@@ -585,7 +628,7 @@ class ParcController extends Controller
         $data['panne_id'] = $panne->id;
 
         $ligne = LigneInterventionPanne::create($data);
-        $panne->recalculerCout();
+        $panne->recalculerCout(); $this->suivreEmpruntPanne($panne);
         AuditLog::log('creation', 'ligne_intervention', "Panne #{$panne->id}", "Ligne: {$data['designation']}, Montant: {$data['montant']} F");
 
         if ($r->ajax()) {
@@ -609,7 +652,7 @@ class ParcController extends Controller
         $data['montant'] = $data['quantite'] * $data['prix_unitaire'];
 
         $ligne->update($data);
-        $ligne->panne->recalculerCout();
+        $ligne->panne->recalculerCout(); $this->suivreEmpruntPanne($ligne->panne);
         AuditLog::log('modification', 'ligne_intervention', "Panne #{$ligne->panne_id}", "Ligne: {$data['designation']}");
 
         if ($r->ajax()) {
@@ -622,6 +665,83 @@ class ParcController extends Controller
         return redirect()->route('parc.index', ['tab' => 'pannes'])->with('succes', 'Ligne mise a jour.');
     }
 
+    /* ===== FACTURE : modification après coup (panne même clôturée, maintenance réalisée) ===== */
+    public function facturePanne(Request $r, Panne $panne)
+    {
+        return $this->modifierFacture($r, $panne);
+    }
+
+    public function factureMaintenance(Request $r, MaintenancePreventive $maintenance)
+    {
+        abort_unless($maintenance->estRealisee(), 422, 'La facture se saisit à la réalisation de l\'entretien.');
+        return $this->modifierFacture($r, $maintenance);
+    }
+
+    private function modifierFacture(Request $r, Panne|MaintenancePreventive $objet)
+    {
+        $this->autoriser($r);
+        abort_if($r->user()->aRole('direction'), 403, 'La direction consulte le parc sans le modifier.');
+        $estPanne = $objet instanceof Panne;
+        $v = $r->validate([
+            'lignes' => ($estPanne ? 'nullable' : 'required') . '|array' . ($estPanne ? '' : '|min:1'),
+            'lignes.*.designation' => 'required|string|max:200',
+            'lignes.*.quantite' => 'required|integer|min:1',
+            'lignes.*.prix_unitaire' => 'required|integer|min:0',
+            'prestataire' => $estPanne ? 'nullable' : 'required|string|max:150',
+            'date_realisation' => $estPanne ? 'nullable' : 'required|date',
+            'motif' => 'nullable|string|max:300',
+        ], [
+            'lignes.required' => 'La facture doit compter au moins une ligne.',
+            'lignes.min' => 'La facture doit compter au moins une ligne.',
+            'lignes.*.designation.required' => 'Chaque ligne doit avoir une désignation.',
+            'lignes.*.quantite.min' => 'La quantité doit être d\'au moins 1.',
+        ]);
+        $lignes = collect($v['lignes'] ?? [])->map(fn($l) => [
+            'designation' => trim($l['designation']), 'quantite' => (int) $l['quantite'], 'prix_unitaire' => (int) $l['prix_unitaire'],
+            'montant' => (int) $l['quantite'] * (int) $l['prix_unitaire'],
+        ]);
+        $avant = (int) ($estPanne ? $objet->cout_reel : $objet->cout);
+        $total = (int) $lignes->sum('montant');
+        $nbAvant = $objet->lignes()->count();
+        $emp = null;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($objet, $estPanne, $lignes, $total, $v, &$emp) {
+            $objet->lignes()->delete();
+            foreach ($lignes as $l) $objet->lignes()->create($l);
+            if ($estPanne) {
+                $objet->update(['cout_reel' => $total]);
+                $emp = $objet->emprunt_id ? Emprunt::find($objet->emprunt_id) : null;
+            } else {
+                $objet->update(['cout' => $total, 'prestataire' => trim($v['prestataire']), 'date_realisation' => $v['date_realisation'], 'derniere_realisation' => $v['date_realisation']]);
+                $dep = $objet->depense_id ? Depense::find($objet->depense_id) : null;
+                if ($dep) {
+                    $dep->update(['montant' => $total, 'date_depense' => $v['date_realisation']]);
+                    $emp = $dep->emprunt_id ? Emprunt::find($dep->emprunt_id) : null;
+                } elseif ($total > 0) {
+                    $dep = Depense::create([
+                        'date_depense' => $v['date_realisation'], 'type_depense' => 'maintenance', 'vehicule_id' => $objet->vehicule_id, 'montant' => $total,
+                        'commentaire' => 'Maintenance ' . $objet->typeLabel() . ' - ' . ($objet->vehicule->immatriculation ?? ''), 'cree_par' => auth()->user()->name,
+                    ]);
+                    $objet->update(['depense_id' => $dep->id]);
+                }
+            }
+            // L'emprunt qui finance l'intervention suit la facture (jamais sous ce qui est déjà remboursé)
+            if ($emp && (int) $emp->montant !== $total) {
+                $emp->montant = max($total, (int) $emp->montant_rembourse);
+                $emp->statut = $emp->montant_rembourse >= $emp->montant ? 'rembourse' : 'en_cours';
+                $emp->save();
+                $this->entreeEmprunt($emp);
+            }
+        });
+
+        $cible = $estPanne ? $objet->vehicule?->immatriculation : $objet->typeLabel() . ' — ' . ($objet->vehicule?->immatriculation ?? '');
+        AuditLog::log('modification', $estPanne ? 'panne' : 'maintenance', $cible,
+            'Facture modifiée : ' . AuditLog::f($avant) . ' → ' . AuditLog::f($total) . " ({$nbAvant} → {$lignes->count()} ligne(s))"
+            . (!empty($v['motif']) ? ' — motif : ' . trim($v['motif']) : '') . ($emp ? ' ; emprunt ajusté' : ''));
+        return redirect()->route('parc.index', ['tab' => $estPanne ? 'pannes' : 'maint'])
+            ->with('succes', 'Facture mise à jour : ' . number_format($total, 0, ',', ' ') . ' F' . ($emp ? ' (emprunt ajusté).' : '.'));
+    }
+
     public function destroyLigneIntervention(Request $r, LigneInterventionPanne $ligne)
     {
         $this->autoriser($r);
@@ -630,7 +750,7 @@ class ParcController extends Controller
         $desig = $ligne->designation;
         AuditLog::log('suppression', 'ligne_intervention', "Panne #{$panneId}", "Ligne: {$desig}");
         $ligne->delete();
-        $panne->recalculerCout();
+        $panne->recalculerCout(); $this->suivreEmpruntPanne($panne);
 
         if ($r->ajax()) {
             return response()->json([
@@ -1563,6 +1683,8 @@ class ParcController extends Controller
             'observations' => 'nullable|string',
         ]);
         $ch = Chauffeur::create($data);
+        if (Schema::hasTable('chauffeur_statuts')) \App\Models\ChauffeurStatut::create(['chauffeur_id' => $ch->id, 'ancien' => null, 'nouveau' => $ch->statut,
+            'date_effet' => $ch->date_embauche ?? today(), 'motif' => 'Entrée dans le parc', 'par_id' => $r->user()->id]);
         AuditLog::log('creation', 'chauffeur', trim("{$ch->prenom} {$ch->nom}"), trim(($ch->telephone ? "Tél. {$ch->telephone}" : '') . ($ch->numero_permis ? " ; permis {$ch->numero_permis}" : ''), ' ;') ?: null);
         return redirect()->route('parc.index', ['tab' => 'chauffeurs'])->with('succes', 'Chauffeur enregistré.');
     }
@@ -1580,12 +1702,57 @@ class ParcController extends Controller
             'personne_contact' => 'nullable|string|max:150',
             'numero_permis' => 'nullable|string|max:30|unique:chauffeurs,numero_permis,' . $chauffeur->id,
             'telephone' => 'nullable|string|max:20',
-            'statut' => 'required|in:actif,inactif',
             'observations' => 'nullable|string',
         ]);
-        $chauffeur->update($data);
+        $chauffeur->update($data); // le statut change par l'action dédiée (historisée)
         AuditLog::log('modification', 'chauffeur', trim("{$chauffeur->prenom} {$chauffeur->nom}"), AuditLog::ecarts($chauffeur));
         return redirect()->route('parc.index', ['tab' => 'chauffeurs'])->with('succes', 'Chauffeur mis à jour.');
+    }
+
+    /** Statut d'un chauffeur : mise en inactivité (contrat résilié, cessation d'activité…) ou retour en activité, historisés. */
+    public function changerStatutChauffeur(Request $r, Chauffeur $chauffeur)
+    {
+        $this->autoriser($r);
+        abort_if($r->user()->aRole('direction'), 403, 'La direction consulte le parc sans le modifier.');
+        $v = $r->validate([
+            'statut' => ['required', 'in:actif,inactif', \Illuminate\Validation\Rule::notIn([$chauffeur->statut])],
+            'date_effet' => 'required|date|before_or_equal:' . today()->addDays(30)->toDateString(),
+            'motif_type' => ['required_if:statut,inactif', 'nullable', \Illuminate\Validation\Rule::in(array_keys(Chauffeur::MOTIFS_FIN))],
+            'vehicule_id' => 'nullable|exists:vehicules,id',
+            'motif' => 'required_if:motif_type,autre|nullable|string|max:500',
+        ], [
+            'statut.not_in' => 'Le chauffeur a déjà ce statut.',
+            'motif_type.required_if' => 'Indiquez le motif de fin d\'activité (contrat résilié, démission…).',
+            'motif.required_if' => 'Précisez le motif.',
+        ]);
+        $ancien = $chauffeur->statut;
+        $aff = $chauffeur->vehicules()->wherePivot('actif', true)->get();
+        $inactif = $v['statut'] === 'inactif';
+        $libAff = $aff->map(fn($x) => $x->immatriculation . ' (' . ($x->pivot->role ?? 'principal') . ')')->join(', ');
+        \Illuminate\Support\Facades\DB::transaction(function () use ($chauffeur, $v, $ancien, $r, $aff, $inactif, $libAff) {
+            $chauffeur->update(['statut' => $v['statut']]);
+            if ($inactif && $aff->isNotEmpty()) {
+                $chauffeur->vehicules()->newPivotStatement()->where('chauffeur_id', $chauffeur->id)->where('actif', true)->update(['actif' => false, 'updated_at' => now()]);
+            }
+            \App\Models\ChauffeurStatut::create([
+                'chauffeur_id' => $chauffeur->id, 'ancien' => $ancien, 'nouveau' => $v['statut'], 'date_effet' => $v['date_effet'],
+                'motif_type' => $inactif ? $v['motif_type'] : null,
+                'vehicule_id' => $v['vehicule_id'] ?? ($inactif && $aff->count() === 1 ? $aff->first()->id : null),
+                'motif' => trim((string) ($v['motif'] ?? '')) ?: null,
+                'affectations' => $inactif && $libAff ? mb_substr($libAff, 0, 255) : null,
+                'par_id' => $r->user()->id,
+            ]);
+        });
+        $nom = $chauffeur->nomComplet();
+        $vehLib = !empty($v['vehicule_id']) ? Vehicule::find($v['vehicule_id'])?->immatriculation : null;
+        $detail = ucfirst($ancien) . ' → ' . ucfirst($v['statut']) . ' au ' . \Carbon\Carbon::parse($v['date_effet'])->format('d/m/Y')
+            . ($inactif ? ' — ' . Chauffeur::MOTIFS_FIN[$v['motif_type']] : '') . ($vehLib ? " ({$vehLib})" : '')
+            . (!empty($v['motif']) ? ' : ' . trim($v['motif']) : '')
+            . ($inactif && $libAff ? " ; affectation(s) clôturée(s) : {$libAff}" : '');
+        AuditLog::log('modification', 'chauffeur', $nom, 'Statut : ' . $detail);
+        return redirect()->route('parc.index', ['tab' => 'chauffeurs'])->with('succes', $inactif
+            ? "{$nom} : inactif (" . mb_strtolower(Chauffeur::MOTIFS_FIN[$v['motif_type']]) . ')' . ($libAff ? ". Affectation(s) clôturée(s) : {$libAff}." : '.')
+            : "{$nom} : de nouveau actif. Affectez-lui un véhicule si besoin.");
     }
 
     public function destroyChauffeur(Request $r, Chauffeur $chauffeur)
@@ -1801,10 +1968,12 @@ class ParcController extends Controller
         $d = ['type' => $type, 'docs' => $docs, 'debut' => $debut, 'fin' => $fin, 'estDG' => $r->user()->aRole('direction')];
 
         if ($type === 'vehicule') {
-            $v = Vehicule::with('chauffeurs')->findOrFail($id);
+            $v = Vehicule::with(['chauffeurs', 'historiqueStatuts.par:id,name,prenom'])->findOrFail($id);
             $rec = RecetteVehicule::where('vehicule_id', $v->id)->whereBetween('date', [$debut, $fin])->orderByDesc('date')->get();
             $d += [
                 'v' => $v, 'recettes' => $rec,
+                'departs' => Schema::hasTable('chauffeur_statuts')
+                    ? \App\Models\ChauffeurStatut::with('chauffeur:id,nom,prenom')->where('vehicule_id', $v->id)->where('nouveau', 'inactif')->orderByDesc('date_effet')->limit(5)->get() : collect(),
                 'lies' => Schema::hasTable('documents') ? \App\Models\Document::piecesOperations($v, ['deposePar:id,name']) : collect(),
                 'pannes' => Panne::where('vehicule_id', $v->id)->orderByRaw("statut = 'cloturee'")->orderByDesc('date_declaration')->limit(5)->get(),
                 'pannesOuvertes' => Panne::where('vehicule_id', $v->id)->whereIn('statut', ['declaree', 'en_diagnostic', 'en_intervention'])->count(),
@@ -1818,7 +1987,7 @@ class ParcController extends Controller
         } elseif ($type === 'maintenance') {
             $d += ['m' => MaintenancePreventive::with(['vehicule', 'lignes'])->findOrFail($id), 'recettes' => collect()];
         } else {
-            $c = Chauffeur::with('vehicules')->findOrFail($id);
+            $c = Chauffeur::with(['vehicules', 'historiqueStatuts.vehicule:id,immatriculation', 'historiqueStatuts.par:id,name,prenom'])->findOrFail($id);
             $nom = $c->nomComplet();
             $d += [
                 'c' => $c,
@@ -2362,6 +2531,17 @@ class ParcController extends Controller
     /* ═══════════════════════════ EMPRUNTS ═══════════════════════════ */
 
     /** L'argent emprunté entre en caisse générale (puis sort pour payer l'intervention qu'il finance). */
+    /** L'emprunt qui finance une panne suit le total de sa facture (jamais sous ce qui est déjà remboursé). */
+    private function suivreEmpruntPanne(Panne $panne): void
+    {
+        $emp = $panne->emprunt_id ? Emprunt::find($panne->emprunt_id) : null;
+        if (!$emp || (int) $emp->montant === (int) $panne->cout_reel) return;
+        $emp->montant = max((int) $panne->cout_reel, (int) $emp->montant_rembourse);
+        $emp->statut = $emp->montant_rembourse >= $emp->montant ? 'rembourse' : 'en_cours';
+        $emp->save();
+        $this->entreeEmprunt($emp);
+    }
+
     private function entreeEmprunt(Emprunt $emp): void
     {
         if (!Schema::hasTable('mouvements_caisse')) return;

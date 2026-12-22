@@ -616,6 +616,45 @@ dialog.dlg-sr form{display:flex;flex-direction:column;max-height:calc(100dvh - m
 .parc-periode .reinit{font-size:12px;color:#2e74b5;text-decoration:none;font-weight:600}
 .parc-periode .reinit:hover{text-decoration:underline}
 @media(max-width:800px){.parc-periode form{margin-left:0}}
+
+.apx-statut{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;padding:8px 12px;border-radius:10px;background:#f8fafc;font-size:12.5px}
+.apx-statut p{margin:0;line-height:1.5}
+.apx-statut strong{font-weight:600}
+.apx-statut .motif{color:var(--mute)}
+.apx-statut .ko{color:#b91c1c;font-weight:600}
+.apx-statut .btn{flex:none;margin-left:auto}
+.apx-statut.nu{background:none;padding:0;margin:6px 0 2px}
+.apx-histo small{display:block;color:var(--mute);font-size:11.5px}
+/* Modifier la facture */
+.fa-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
+.fa-table th{background:#BFDBFE;color:#12355B;font-weight:600;padding:6px 8px;text-align:left;border-bottom:2px solid #2E74B5}
+.fa-table th.c,.fa-table td.c{text-align:center}.fa-table th.d,.fa-table td.d{text-align:right;white-space:nowrap}
+.fa-table td{padding:4px 6px;border-bottom:1px solid #e5e9f0;vertical-align:middle}
+.fa-table td input{padding:5px 7px;font-size:12.5px;border-radius:6px}
+.fa-table td input.q{width:62px;text-align:center}.fa-table td input.pu{width:100px;text-align:right}
+.fa-table tfoot td{border:none;font-weight:600;padding:7px 8px}
+.fa-table tfoot .fa-avant td{font-weight:400;color:var(--mute);padding-top:0;font-size:12px}
+.fa-table .vide td{color:var(--mute);text-align:center;padding:12px}
+.fa-note{margin:8px 0 0;padding:7px 12px;border-radius:8px;background:#eff6ff;color:#1e40af;font-size:12px}
+.ch-fin{display:block;font-size:11.5px;color:var(--mute);font-weight:400;margin-top:1px}
+/* Changement de statut véhicule */
+.vs-actuel{margin:0 0 10px;color:var(--mute);font-size:13px}
+.vs-choix{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.vs-opt{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border:1px solid var(--bord,#e2e8f0);border-radius:10px;cursor:pointer;margin:0}
+.vs-opt:hover{background:#f8fafc}
+.vs-opt input{margin-top:3px;flex:none;width:auto}
+.vs-opt strong{display:block;font-size:13.5px;font-weight:600;color:var(--texte,#1e293b)}
+.vs-opt small{display:block;color:var(--mute);font-size:12px;line-height:1.4;margin-top:1px}
+.vs-opt:has(input:checked){border-color:#93c5fd;background:#eff6ff}
+.vs-opt.courant{opacity:.55;cursor:not-allowed}
+.vs-opt .vs-courant{display:none;margin-left:auto;font-size:11px;font-style:normal;color:var(--mute);white-space:nowrap}
+.vs-opt.courant .vs-courant{display:inline}
+.vs-point{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px;padding:0}
+.vs-point.p-ok{background:#16a34a}.vs-point.p-warn{background:#d97706}.vs-point.p-ko{background:#dc2626}
+.vs-alerte{margin:10px 0 0;padding:8px 12px;border-radius:8px;background:#fef2f2;color:#991b1b;font-size:12.5px}
+.vs-info{display:flex;align-items:center;gap:8px;min-height:34px}
+.btn.danger{background:#b91c1c;border-color:#b91c1c}
+.lien-btn{white-space:nowrap;background:none;border:none;padding:0;color:var(--bleu,#1d4ed8);font-size:12.5px;cursor:pointer;text-decoration:underline}
 </style>
 @endpush
 @section('contenu')
@@ -627,7 +666,9 @@ $icWallet = $ic('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 1
 $icCalCheck = $ic('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M9 16l2 2 4-4"/>');
 $icAlert = $ic('<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>');
 $icLieu = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+$icStatutV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6"/><path d="M18.4 6.6a9 9 0 11-12.8 0"/></svg>';
 $icEdit = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+$icFacture = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
 $icDel = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>';
 $icPlus = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
 $icEye = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -763,7 +804,7 @@ sort($marquesSugg);
     </div>
     @include('parc._filtre', ['cible' => 'tbl-vehicules', 'champs' => [
         'categorie' => ['Toutes catégories', ['taxi' => 'Taxi', 'vtc' => 'VTC']],
-        'statut' => ['Tous les statuts', ['en_service' => 'En service', 'immobilise' => 'Immobilisé', 'reforme' => 'Réformé']],
+        'statut' => ['Tous les statuts', collect(\App\Models\Vehicule::STATUTS)->map(fn($s) => $s[0])->all()],
         'chauffeur' => true, 'recherche' => 'Immatriculation, marque…']])
 
     <table id="tbl-vehicules">
@@ -778,12 +819,13 @@ sort($marquesSugg);
         <td>{{ $chAff->isNotEmpty() ? $chAff->map(fn($c) => $c->nomComplet())->join(', ') : '—' }}</td>
         <td>{{ $v->kilometrage ? number_format($v->kilometrage, 0, ',', ' ') : '—' }}</td>
         <td>{{ $v->date_mise_en_service ? $v->date_mise_en_service->format('d/m/Y') : '—' }}</td>
-        <td><span class="pill {{ $v->statut === 'en_service' ? 'p-ok' : ($v->statut === 'immobilise' ? 'p-warn' : 'p-ko') }}">{{ $v->statutLabel() }}</span></td>
+        <td><span class="pill {{ $v->statutClasse() }}">{{ $v->statutLabel() }}</span></td>
         <td>
             <div class="act-row">
                 <button class="act-btn info" title="Aperçu : informations et documents" aria-label="Aperçu" onclick="event.stopPropagation();ouvrirApercu('vehicule', {{ $v->id }})">{!! $icEye !!}</button>
                 @include('parc._doc_btn', ['t' => 'vehicule', 'id' => $v->id])
-                @if(!$estDG)<button class="act-btn" title="Modifier" aria-label="Modifier" onclick="editVehicule({{ $v->id }})">{!! $icEdit !!}</button>@endif
+                @if(!$estDG)<button class="act-btn" title="Modifier" aria-label="Modifier" onclick="editVehicule({{ $v->id }})">{!! $icEdit !!}</button>
+                <button class="act-btn" title="Changer le statut (en service, immobilisé, hors service)" aria-label="Changer le statut" onclick="event.stopPropagation();changerStatutVehicule({{ $v->id }})">{!! $icStatutV !!}</button>@endif
                 @if(auth()->user()->estAdmin())
                 <form method="POST" action="{{ route('parc.vehicules.destroy', $v) }}" onsubmit="return demanderMotifSuppression(this,'ce véhicule')">@csrf @method('DELETE')
                     <input type="hidden" name="motif_suppression" class="motif-suppr-input">
@@ -867,6 +909,8 @@ sort($marquesSugg);
                 @include('parc._doc_btn', ['t' => 'panne', 'id' => $p->id])
                 @if($p->statut !== 'cloturee')
                 <button class="act-btn" title="Statuer" onclick="statuerPanne({{ $p->id }})" style="color:var(--accent)">{!! $icWrench !!}</button>
+                @elseif(!$estDG)
+                <button class="act-btn" title="Modifier la facture" aria-label="Modifier la facture" onclick="event.stopPropagation();modifierFacture('panne', {{ $p->id }})">{!! $icFacture !!}</button>
                 @endif
                 @if(!$estDG && $avecLieu)<button class="act-btn lieu-act{{ $p->localisation?->estConfirmee() ? ' ok' : '' }}" title="{{ $p->localisation?->estConfirmee() ? 'Lieu confirmé sur le terrain : voir ou corriger' : 'Lieu : indiquer ou confirmer sur le terrain' }}" aria-label="Lieu" onclick="confirmerLieu('panne', {{ $p->id }})">{!! $icLieu !!}</button>@endif
                 <button class="act-btn" title="Modifier" onclick="editPanne({{ $p->id }})">{!! $icEdit !!}</button>
@@ -1238,6 +1282,8 @@ sort($marquesSugg);
                 @include('parc._doc_btn', ['t' => 'maintenance', 'id' => $m->id])
                 @if(!$estReal && !$estDG)
                 <button class="act-btn" title="Réaliser" onclick="realiserMaint({{ $m->id }})" style="color:var(--ok)">{!! $icWrench !!}</button>
+                @elseif($estReal && !$estDG)
+                <button class="act-btn" title="Modifier la facture" aria-label="Modifier la facture" onclick="event.stopPropagation();modifierFacture('maintenance', {{ $m->id }})">{!! $icFacture !!}</button>
                 @endif
                 @if(!$estDG)
                 @if($avecLieu)<button class="act-btn lieu-act{{ $m->localisation?->estConfirmee() ? ' ok' : '' }}" title="{{ $m->localisation?->estConfirmee() ? 'Lieu confirmé sur le terrain : voir ou corriger' : 'Lieu : indiquer ou confirmer sur le terrain' }}" aria-label="Lieu" onclick="confirmerLieu('maintenance', {{ $m->id }})">{!! $icLieu !!}</button>@endif
@@ -1568,12 +1614,13 @@ sort($marquesSugg);
         $affectations = $ch->vehicules->where('pivot.actif', true);
     @endphp
     <tr class="apx-ligne-clic" data-apercu="chauffeur-{{ $ch->id }}" onclick="if(!event.target.closest('button,a,form'))ouvrirApercu('chauffeur', {{ $ch->id }})" data-statut="{{ $ch->statut }}" data-affecte="{{ $affectations->count() > 0 ? '1' : '0' }}" data-nom="{{ strtolower($ch->nomComplet()) }}">
-        <td><strong>{{ $ch->nomComplet() }}</strong></td>
+        @php $chDernier = $ch->statut === 'inactif' && $ch->relationLoaded('historiqueStatuts') ? $ch->dernierStatut() : null; @endphp
+        <td><strong>{{ $ch->nomComplet() }}</strong>@if($chDernier)<small class="ch-fin">{{ $chDernier->motifLabel() ?? 'Inactif' }} · {{ $chDernier->date_effet->format('d/m/Y') }}{{ $chDernier->vehicule ? ' · ' . $chDernier->vehicule->immatriculation : '' }}</small>@endif</td>
         <td>{{ $ch->numero_permis ?? '—' }}</td>
         <td>{{ $ch->telephone ?? '—' }}</td>
         <td>@if($affectations->isEmpty()) - @else @foreach($affectations as $aff)<span style="display:inline-flex;align-items:center;gap:3px;margin-right:6px">{{ $aff->immatriculation }}@if(!auth()->user()->aRole('direction'))<form method="POST" action="{{ route('parc.chauffeurs.detacher', [$aff, $ch]) }}" style="display:inline" onsubmit="return demanderMotifSuppression(this,'ce détachement')">@csrf @method('DELETE')<input type="hidden" name="motif_suppression" class="motif-suppr-input"><button class="act-btn del" title="Détacher" style="padding:1px 3px"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></form>@endif</span>@endforeach @endif</td>
         <td>{{ $affectations->map(fn($v) => ucfirst($v->pivot->role))->join(', ') ?: '—' }}</td>
-        <td><span class="pill {{ $ch->statut === 'actif' ? 'p-ok' : 'p-gris' }}">{{ ucfirst($ch->statut) }}</span></td>
+        <td><span class="pill {{ $ch->statut === 'actif' ? 'p-ok' : 'p-gris' }}" @if($chDernier) title="{{ ($chDernier->motifLabel() ?? 'Inactif') . ' le ' . $chDernier->date_effet->format('d/m/Y') . ($chDernier->motif ? ' — ' . $chDernier->motif : '') }}" @endif>{{ ucfirst($ch->statut) }}</span></td>
         <td>
             <div class="act-row">
                 <button class="act-btn info" title="Aperçu : informations et documents" aria-label="Aperçu" onclick="event.stopPropagation();ouvrirApercu('chauffeur', {{ $ch->id }})">{!! $icEye !!}</button>
@@ -1581,6 +1628,7 @@ sort($marquesSugg);
                 @if(!$estDG)
                 <button class="act-btn" title="Affecter à un véhicule" aria-label="Affecter à un véhicule" onclick="affecterChauffeur({{ $ch->id }})">{!! $icCar !!}</button>
                 <button class="act-btn" title="Modifier" aria-label="Modifier" onclick="editChauffeur({{ $ch->id }})">{!! $icEdit !!}</button>
+                <button class="act-btn" title="{{ $ch->statut === 'actif' ? 'Fin d’activité : contrat résilié, démission, cessation…' : 'Remettre en activité' }}" aria-label="Changer le statut" onclick="event.stopPropagation();changerStatutChauffeur({{ $ch->id }})">{!! $icStatutV !!}</button>
                 @endif
                 @if(auth()->user()->estAdmin())
                 <form method="POST" action="{{ route('parc.chauffeurs.destroy', $ch) }}" onsubmit="return demanderMotifSuppression(this,'ce chauffeur')">@csrf @method('DELETE')
@@ -1719,8 +1767,11 @@ sort($marquesSugg);
         <div><label>Catégorie <span class="req">*</span></label>
             <select data-pastilles name="categorie" id="v-cat"><option value="taxi">Taxi</option><option value="vtc">VTC</option></select>
         </div>
-        <div><label>Statut <span class="req">*</span></label>
-            <select data-pastilles name="statut" id="v-statut"><option value="en_service">En service</option><option value="immobilise">Immobilisé</option><option value="reforme">Réformé</option></select>
+        <div id="v-statut-bloc"><label>Statut à l’entrée <span class="req">*</span></label>
+            <select data-pastilles name="statut" id="v-statut"><option value="en_service">En service</option><option value="immobilise">Immobilisé / hors service temporaire</option><option value="reforme">Hors service définitif</option></select>
+        </div>
+        <div id="v-statut-info" hidden><label>Statut</label>
+            <div class="vs-info"><span id="v-statut-pill" class="pill"></span> <button type="button" class="lien-btn" onclick="var id=this.dataset.id;this.closest('dialog').close();changerStatutVehicule(id)" id="v-statut-lien">Changer…</button></div>
         </div>
     </div>
     <div class="form-row">
@@ -1745,6 +1796,103 @@ sort($marquesSugg);
     </div>
 </form>
 </dialog>
+
+{{-- Changement de statut d'un véhicule --}}
+@if(!$estDG)
+<dialog id="dlg-statut-vehicule" style="max-width:560px">
+<h3 id="dlg-statut-vehicule-titre">{!! $icStatutV !!} Changer le statut</h3>
+<form id="form-statut-vehicule" method="POST" action="">
+    @csrf @method('PATCH')
+    <p class="vs-actuel">Véhicule <strong id="vst-immat"></strong> · statut actuel <span id="vst-actuel" class="pill"></span></p>
+    <div class="vs-choix">
+        @foreach(\App\Models\Vehicule::STATUTS as $code => [$court, $long, $expl])
+        <label class="vs-opt" data-code="{{ $code }}">
+            <input type="radio" name="statut" value="{{ $code }}" required onchange="vsMaj()">
+            <span class="vs-point {{ ['en_service' => 'p-ok', 'immobilise' => 'p-warn', 'reforme' => 'p-ko'][$code] }}"></span>
+            <span><strong>{{ $long }}</strong><small>{{ $expl }}</small></span>
+            <em class="vs-courant">statut actuel</em>
+        </label>
+        @endforeach
+    </div>
+    <div class="form-row">
+        <div><label>Date d’effet <span class="req">*</span></label><input type="date" name="date_effet" id="vst-date" required max="{{ today()->addDays(30)->toDateString() }}"></div>
+        <div id="vst-retour-bloc" hidden><label>Retour en service prévu</label><input type="date" name="retour_prevu" id="vst-retour"></div>
+    </div>
+    <div><label>Motif <span class="req" id="vst-motif-req">*</span></label>
+        <textarea name="motif" id="vst-motif" rows="2" maxlength="500" placeholder="Ex. : panne moteur au garage, accident, saisie, vente, épave…"></textarea></div>
+    <p class="vs-alerte" id="vst-alerte" hidden>Sortie définitive : le véhicule n’apparaîtra plus parmi les véhicules en service et ses chauffeurs affectés seront libérés<span id="vst-chauffs"></span>.</p>
+    <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
+        <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
+        <button class="btn" id="vst-valider">Enregistrer le statut</button>
+    </div>
+</form>
+</dialog>
+@endif
+
+{{-- Modifier la facture : panne (même clôturée) ou maintenance réalisée --}}
+@if(!$estDG)
+<dialog id="dlg-facture" style="max-width:680px">
+<h3>{!! $icFacture !!} Modifier la facture</h3>
+<form id="form-facture" method="POST" action="" onsubmit="return faValider()">
+    @csrf @method('PUT')
+    <div class="op-resume"><strong id="fa-objet"></strong> <span class="op-resume-sec" id="fa-sous"></span></div>
+    <div class="form-row" id="fa-maint">
+        <div><label>Prestataire <span class="req">*</span></label><input name="prestataire" id="fa-prest" maxlength="150"></div>
+        <div><label>Date de réalisation <span class="req">*</span></label><input type="date" name="date_realisation" id="fa-date"></div>
+    </div>
+    <div class="dlg-section">Lignes de la facture</div>
+    <div class="fac-ajout">
+        <input type="text" id="fa-n-desig" placeholder="Désignation (pièce, main d'œuvre…)" style="flex:2" onkeydown="if(event.key==='Enter'){event.preventDefault();faAjouter()}">
+        <input type="number" id="fa-n-qte" value="1" min="1" style="width:64px;text-align:center" title="Quantité">
+        <input type="number" id="fa-n-pu" placeholder="P.U. (F)" min="0" style="width:104px;text-align:right" title="Prix unitaire" onkeydown="if(event.key==='Enter'){event.preventDefault();faAjouter()}">
+        <button type="button" class="btn sm" onclick="faAjouter()" style="white-space:nowrap">+ Ajouter</button>
+    </div>
+    <table class="fa-table">
+        <thead><tr><th>Désignation</th><th class="c">Qté</th><th class="d">P.U. (F)</th><th class="d">Montant</th><th></th></tr></thead>
+        <tbody id="fa-body"></tbody>
+        <tfoot><tr><td colspan="3" class="d">Total</td><td class="d"><span id="fa-total">0</span> F</td><td></td></tr>
+        <tr class="fa-avant"><td colspan="3" class="d">Avant modification</td><td class="d"><span id="fa-avant">0</span> F</td><td></td></tr></tfoot>
+    </table>
+    <p class="fa-note" id="fa-emprunt" hidden>Intervention financée par emprunt : son montant suivra le nouveau total (jamais en dessous de ce qui est déjà remboursé).</p>
+    <div><label>Motif de la modification</label><input name="motif" maxlength="300" placeholder="Ex. : facture définitive du garage, erreur de saisie, pièce ajoutée…"></div>
+    <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
+        <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
+        <button class="btn">Enregistrer la facture</button>
+    </div>
+</form>
+</dialog>
+@endif
+
+{{-- Statut d'un chauffeur : fin d'activité (contrat résilié, cessation…) ou retour en activité --}}
+@if(!$estDG)
+<dialog id="dlg-statut-chauffeur" style="max-width:560px">
+<h3>{!! $icStatutV !!} <span id="cs-titre">Fin d’activité du chauffeur</span></h3>
+<form id="form-statut-chauffeur" method="POST" action="">
+    @csrf @method('PATCH')
+    <input type="hidden" name="statut" id="cs-statut">
+    <p class="vs-actuel">Chauffeur <strong id="cs-nom"></strong> · statut actuel <span id="cs-actuel" class="pill"></span></p>
+    <div id="cs-fin">
+        <label>Motif <span class="req">*</span></label>
+        <select data-pastilles name="motif_type" id="cs-motif-type" onchange="csMaj()">
+            @foreach(\App\Models\Chauffeur::MOTIFS_FIN as $code => $lib)<option value="{{ $code }}">{{ $lib }}</option>@endforeach
+        </select>
+        <div class="form-row">
+            <div><label>Véhicule concerné</label><select name="vehicule_id" id="cs-vehic"></select></div>
+            <div><label>Date d’effet <span class="req">*</span></label><input type="date" name="date_effet" id="cs-date" required max="{{ today()->addDays(30)->toDateString() }}"></div>
+        </div>
+    </div>
+    <div id="cs-retour" style="display:none">
+        <div class="form-row"><div><label>Date de reprise <span class="req">*</span></label><input type="date" id="cs-date2" max="{{ today()->addDays(30)->toDateString() }}"></div><div></div></div>
+    </div>
+    <div><label id="cs-motif-lib">Précisions</label><textarea name="motif" id="cs-motif" rows="2" maxlength="500" placeholder="Ex. : résiliation notifiée par courrier du…, véhicule restitué au propriétaire…"></textarea></div>
+    <p class="vs-alerte" id="cs-alerte" hidden></p>
+    <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
+        <button type="button" class="btn sec" onclick="this.closest('dialog').close()">Annuler</button>
+        <button class="btn" id="cs-valider">Enregistrer</button>
+    </div>
+</form>
+</dialog>
+@endif
 
 {{-- Dialog Resume Recette --}}
 <dialog id="dlg-resume-recette" style="max-width:420px;width:calc(100% - 32px);border-radius:14px;border:none;box-shadow:0 12px 40px rgba(0,0,0,.2);padding:0;overflow:hidden">
@@ -2191,8 +2339,11 @@ sort($marquesSugg);
         <div><label>Téléphone</label><input name="telephone" id="ch-tel"></div>
     </div>
     <div class="form-row">
-        <div><label>Statut</label>
+        <div id="ch-statut-bloc"><label>Statut à l’entrée</label>
             <select data-pastilles name="statut" id="ch-statut"><option value="actif">Actif</option><option value="inactif">Inactif</option></select>
+        </div>
+        <div id="ch-statut-info" style="display:none"><label>Statut</label>
+            <div class="vs-info"><span id="ch-statut-pill" class="pill"></span> <button type="button" class="lien-btn" id="ch-statut-lien" onclick="var id=this.dataset.id;this.closest('dialog').close();changerStatutChauffeur(id)">Changer…</button></div>
         </div>
         <div></div>
     </div>
@@ -2763,6 +2914,8 @@ foreach($vehicules as $_v) {
         'kilometrage' => $_v->kilometrage,
         'date_mise_en_service' => $_v->date_mise_en_service ? $_v->date_mise_en_service->format('Y-m-d') : '',
         'statut' => $_v->statut,
+        'statut_label' => $_v->statutLabel(),
+        'statut_classe' => $_v->statutClasse(),
         'objectif_recette' => $_v->objectif_recette,
         'observations' => $_v->observations,
         'chauffeurs' => $_vChauffs,
@@ -2845,6 +2998,8 @@ foreach($maintenances as $_m) {
         'prestataire' => $_m->prestataire,
         'vehicule_label' => $_m->vehicule->immatriculation ?? '?',
         'type_label' => $_m->typeLabel(),
+        'emprunt' => (bool) ($_m->depense_id && \App\Models\Depense::whereKey($_m->depense_id)->whereNotNull('emprunt_id')->exists()),
+        'lignes' => $_m->lignes->map(fn($l) => ['designation' => $l->designation, 'quantite' => $l->quantite, 'prix_unitaire' => $l->prix_unitaire])->values()->toArray(),
         'loc' => $_m->relationLoaded('localisation') ? $_m->localisation?->pourFormulaire() : null,
     ];
 }
@@ -2873,6 +3028,7 @@ foreach($chauffeurs as $_ch) {
         'telephone' => $_ch->telephone,
         'statut' => $_ch->statut,
         'observations' => $_ch->observations,
+        'affectations' => $_ch->vehicules->where('pivot.actif', true)->map(fn($x) => ['id' => $x->id, 'immat' => $x->immatriculation, 'role' => $x->pivot->role ?? 'principal'])->values()->toArray(),
     ];
 }
 $_depData = [];
@@ -3019,6 +3175,38 @@ var vLabels = @json($_vLabels);
 
 function toggleDetail(id){var r=document.getElementById(id);if(r)r.style.display=r.style.display==='none'?'':'none';}
 
+/* Statut : saisi à l'entrée dans le parc, puis changé uniquement par l'action dédiée (historisée) */
+function vStatutMode(id, d){
+    var bloc=document.getElementById('v-statut-bloc'), info=document.getElementById('v-statut-info'), sel=document.getElementById('v-statut');
+    if(!bloc)return;
+    bloc.hidden=!!id; sel.disabled=!!id; info.hidden=!id;
+    if(id&&d){var p=document.getElementById('v-statut-pill');p.className='pill '+d.statut_classe;p.textContent=d.statut_label;
+        var l=document.getElementById('v-statut-lien');if(l){l.dataset.id=id;l.hidden={{ $estDG ? 'true' : 'false' }};}}
+}
+function changerStatutVehicule(id){
+    var d=vehiculesData[id], dlg=document.getElementById('dlg-statut-vehicule'); if(!d||!dlg)return;
+    var f=document.getElementById('form-statut-vehicule');
+    f.reset(); f.action='{{ url("parc/vehicules") }}/'+id+'/statut';
+    document.getElementById('vst-immat').textContent=d.immatriculation;
+    var a=document.getElementById('vst-actuel'); a.className='pill '+d.statut_classe; a.textContent=d.statut_label;
+    f.querySelectorAll('.vs-opt').forEach(function(o){var c=o.dataset.code===d.statut;o.classList.toggle('courant',c);o.querySelector('input').disabled=c;});
+    document.getElementById('vst-date').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    document.getElementById('vst-chauffs').textContent=(d.chauffeurs&&d.chauffeurs.length)?' ('+d.chauffeurs.map(function(c){return c.nom}).join(', ')+')':'';
+    vsMaj(); dlg.showModal();
+}
+function vsMaj(){
+    var f=document.getElementById('form-statut-vehicule'), c=f.querySelector('input[name=statut]:checked'), v=c?c.value:'';
+    document.getElementById('vst-retour-bloc').hidden=v!=='immobilise';
+    if(v!=='immobilise')document.getElementById('vst-retour').value='';
+    document.getElementById('vst-retour').min=document.getElementById('vst-date').value||'';
+    var m=document.getElementById('vst-motif'); m.required=!!v&&v!=='en_service';
+    document.getElementById('vst-motif-req').hidden=v==='en_service';
+    m.placeholder=v==='en_service'?'Facultatif : réparation terminée, papiers régularisés…':(v==='reforme'?'Ex. : épave, vente, restitution au propriétaire…':'Ex. : panne moteur au garage, accident, saisie, papiers expirés…');
+    document.getElementById('vst-alerte').hidden=v!=='reforme';
+    document.getElementById('vst-valider').textContent=v==='reforme'?'Sortir définitivement du parc':'Enregistrer le statut';
+    document.getElementById('vst-valider').classList.toggle('danger',v==='reforme');
+}
+document.addEventListener('DOMContentLoaded',function(){var d=document.getElementById('vst-date');if(d)d.addEventListener('change',vsMaj);});
 function editVehicule(id){
     var d=vehiculesData[id]; if(!d)return;
     document.getElementById('dlg-vehicule-titre').innerHTML='{!! $icCar !!} Modifier le véhicule';
@@ -3032,6 +3220,7 @@ function editVehicule(id){
     document.getElementById('v-km').value=d.kilometrage||'';
     document.getElementById('v-dms').value=d.date_mise_en_service||'';
     document.getElementById('v-statut').value=d.statut;
+    vStatutMode(id, d);
     document.getElementById('v-obj').value=d.objectif_recette||'';
     document.getElementById('v-obs').value=d.observations||'';
     // Charger chauffeurs existants
@@ -3106,6 +3295,58 @@ function statuerPanne(id){
     document.getElementById('dlg-statuer').showModal();
 }
 
+/* Modifier la facture d'une panne (même clôturée) ou d'une maintenance réalisée : la facture est renvoyée en entier */
+var _faN=0;
+function modifierFacture(type, id){
+    var d=type==='panne'?pannesData[id]:maintData[id], dlg=document.getElementById('dlg-facture'); if(!d||!dlg)return;
+    var f=document.getElementById('form-facture'); f.reset();
+    f.action=(type==='panne'?'{{ url("parc/pannes") }}/':'{{ url("parc/maintenances") }}/')+id+'/facture';
+    var vLabel=''; if(type==='panne')document.querySelectorAll('#p-vehic option').forEach(function(o){if(o.value==d.vehicule_id)vLabel=o.textContent});
+    document.getElementById('fa-objet').textContent=type==='panne'?('Panne · '+(vLabel||'')):(d.type_label+' · '+(d.vehicule_label||''));
+    document.getElementById('fa-sous').textContent=type==='panne'?('· déclarée le '+dateCourte(d.date_declaration)+' · '+(d.description||'')):('· réalisée le '+dateCourte(d.date_realisation));
+    var m=type==='maintenance'; document.getElementById('fa-maint').style.display=m?'':'none';
+    ['fa-prest','fa-date'].forEach(function(x){var e=document.getElementById(x);e.required=m;e.disabled=!m;});
+    if(m){document.getElementById('fa-prest').value=d.prestataire||'';document.getElementById('fa-date').value=d.date_realisation||'';}
+    document.getElementById('fa-emprunt').hidden=!(type==='panne'?d.emprunt_id:d.emprunt);
+    document.getElementById('fa-avant').textContent=formatN((type==='panne'?d.cout_reel:d.cout)||0);
+    dlg.dataset.type=type;
+    document.getElementById('fa-body').innerHTML=''; _faN=0;
+    (d.lignes||[]).forEach(function(l){faLigne(l.designation,l.quantite,l.prix_unitaire);});
+    var c0=(type==='panne'?d.cout_reel:d.cout)||0;
+    if(!(d.lignes||[]).length&&c0>0)faLigne('Montant global de la facture (saisie antérieure au détail)',1,c0); /* ne pas faire tomber le coût à 0 */
+    faTotal(); dlg.showModal();
+}
+function faLigne(desig,qte,pu){
+    var i=_faN++, tr=document.createElement('tr');
+    tr.innerHTML='<td><input name="lignes['+i+'][designation]" required maxlength="200"></td>'
+        +'<td class="c"><input type="number" class="q" name="lignes['+i+'][quantite]" min="1" required oninput="faTotal()"></td>'
+        +'<td class="d"><input type="number" class="pu" name="lignes['+i+'][prix_unitaire]" min="0" required oninput="faTotal()"></td>'
+        +'<td class="d mt"></td>'
+        +'<td class="c"><button type="button" class="act-btn del" title="Retirer la ligne" aria-label="Retirer la ligne" onclick="this.closest(\'tr\').remove();faTotal()">{!! $icDel !!}</button></td>';
+    var in_=tr.querySelectorAll('input'); in_[0].value=desig; in_[1].value=qte; in_[2].value=pu;
+    document.getElementById('fa-body').appendChild(tr);
+}
+function faAjouter(){
+    var d=document.getElementById('fa-n-desig'), q=document.getElementById('fa-n-qte'), p=document.getElementById('fa-n-pu');
+    if(!d.value.trim()){d.focus();return;} if(p.value===''){p.focus();return;}
+    faLigne(d.value.trim(), parseInt(q.value)||1, parseInt(p.value)||0);
+    d.value=''; q.value='1'; p.value=''; d.focus(); faTotal();
+}
+function faTotal(){
+    var t=0, rows=document.querySelectorAll('#fa-body tr:not(.vide)');
+    rows.forEach(function(tr){var i=tr.querySelectorAll('input');var m=(parseInt(i[1].value)||0)*(parseInt(i[2].value)||0);tr.querySelector('.mt').textContent=formatN(m).replace(/\u202f/g,' ');t+=m;});
+    var b=document.getElementById('fa-body'), v=b.querySelector('.vide');
+    if(!rows.length&&!v)b.insertAdjacentHTML('beforeend','<tr class="vide"><td colspan="5">Aucune ligne : ajoutez-en au-dessus.</td></tr>');
+    if(rows.length&&v)v.remove();
+    document.getElementById('fa-total').textContent=formatN(t).replace(/\u202f/g,' ');
+}
+function faValider(){
+    if(document.getElementById('fa-n-desig').value.trim()&&document.getElementById('fa-n-pu').value!=='')faAjouter();
+    var n=document.querySelectorAll('#fa-body tr:not(.vide)').length;
+    if(!n&&document.getElementById('dlg-facture').dataset.type==='maintenance'){alert('La facture doit compter au moins une ligne.');return false;}
+    return true;
+}
+
 var _currentPanneId = null;
 
 function renderLigneRow(l){
@@ -3125,7 +3366,7 @@ function renderLigneRow(l){
 }
 
 function dateCourte(v){ return v ? String(v).slice(0,10).split('-').reverse().join('/') : ''; }
-function escH(s){ var d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function escH(s){ var d=document.createElement('div'); d.textContent=s; return d.innerHTML.replace(/"/g,'&quot;'); }
 function formatN(n){ return Number(n).toLocaleString('fr-FR'); }
 
 function recalcTotalLignes(){
@@ -3848,6 +4089,49 @@ function statuerPenal(id){
     document.getElementById('dlg-statuer-penal').showModal();
 }
 
+/* Statut chauffeur : saisi à l'entrée, puis changé uniquement par l'action dédiée (historisée) */
+function chStatutMode(id, d){
+    var bloc=document.getElementById('ch-statut-bloc'), info=document.getElementById('ch-statut-info'), sel=document.getElementById('ch-statut');
+    if(!bloc)return;
+    bloc.style.display=id?'none':''; sel.disabled=!!id; info.style.display=id?'':'none';
+    if(id&&d){var p=document.getElementById('ch-statut-pill');p.className='pill '+(d.statut==='actif'?'p-ok':'p-gris');p.textContent=d.statut==='actif'?'Actif':'Inactif';
+        var l=document.getElementById('ch-statut-lien');if(l){l.dataset.id=id;l.hidden={{ $estDG ? 'true' : 'false' }};}}
+}
+function changerStatutChauffeur(id){
+    var d=chauffeurData[id], dlg=document.getElementById('dlg-statut-chauffeur'); if(!d||!dlg)return;
+    var f=document.getElementById('form-statut-chauffeur'); f.reset();
+    f.action='{{ url("parc/chauffeurs") }}/'+id+'/statut';
+    var fin=d.statut==='actif';
+    dlg.dataset.fin=fin?'1':'';
+    document.getElementById('cs-statut').value=fin?'inactif':'actif';
+    document.getElementById('cs-titre').textContent=fin?'Fin d’activité du chauffeur':'Remettre le chauffeur en activité';
+    document.getElementById('cs-nom').textContent=((d.prenom||'')+' '+(d.nom||'')).trim();
+    var a=document.getElementById('cs-actuel'); a.className='pill '+(fin?'p-ok':'p-gris'); a.textContent=fin?'Actif':'Inactif';
+    document.getElementById('cs-fin').style.display=fin?'':'none';
+    document.getElementById('cs-retour').style.display=fin?'none':'';
+    var auj=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    var d1=document.getElementById('cs-date'), d2=document.getElementById('cs-date2');
+    d1.value=auj; d2.value=auj; d1.disabled=!fin; d2.disabled=fin; d2.name=fin?'':'date_effet'; d2.required=!fin;
+    var mt=document.getElementById('cs-motif-type'); mt.disabled=!fin; mt.required=fin; mt.value='contrat_resilie'; mt.dispatchEvent(new Event('change'));
+    var vs=document.getElementById('cs-vehic'); vs.disabled=!fin; vs.innerHTML='';
+    var aff=d.affectations||[];
+    vs.add(new Option(aff.length?'— Aucun en particulier —':'— Aucun véhicule affecté —',''));
+    aff.forEach(function(x){vs.add(new Option(x.immat+' ('+x.role+')',x.id));});
+    var autres=Object.keys(vehiculesData).filter(function(k){return !aff.some(function(x){return x.id==k});});
+    if(autres.length){var g=document.createElement('optgroup');g.label='Autres véhicules';autres.forEach(function(k){g.appendChild(new Option(vehiculesData[k].immatriculation,k));});vs.appendChild(g);}
+    var princ=aff.filter(function(x){return x.role==='principal'})[0]||aff[0]; if(princ)vs.value=princ.id;
+    var al=document.getElementById('cs-alerte');
+    al.hidden=!(fin&&aff.length); al.textContent=fin&&aff.length?'Ses affectations seront clôturées : '+aff.map(function(x){return x.immat+' ('+x.role+')'}).join(', ')+'. Il ne sera plus proposé à la saisie des recettes.':'';
+    document.getElementById('cs-valider').textContent=fin?'Passer en inactif':'Remettre en activité';
+    document.getElementById('cs-valider').classList.toggle('danger',fin);
+    csMaj(); dlg.showModal();
+}
+function csMaj(){
+    var fin=document.getElementById('dlg-statut-chauffeur').dataset.fin==='1', t=document.getElementById('cs-motif-type').value, m=document.getElementById('cs-motif');
+    var req=fin&&t==='autre'; m.required=req;
+    document.getElementById('cs-motif-lib').innerHTML=fin?(req?'Précisez le motif <span class="req">*</span>':'Précisions'):'Observations';
+    m.placeholder=fin?'Ex. : résiliation notifiée le…, véhicule restitué au propriétaire…':'Ex. : nouveau contrat signé le…';
+}
 function editChauffeur(id){
     var d=chauffeurData[id]; if(!d)return;
     document.getElementById('dlg-chauffeur-titre').innerHTML='{!! $icUser !!} Modifier le chauffeur';
@@ -3858,6 +4142,7 @@ function editChauffeur(id){
     document.getElementById('ch-permis').value=d.numero_permis||'';
     document.getElementById('ch-tel').value=d.telephone||'';
     document.getElementById('ch-statut').value=d.statut||'actif';
+    chStatutMode(id, d);
     document.getElementById('ch-obs').value=d.observations||'';
     document.getElementById('dlg-chauffeur').showModal();
 }
@@ -4125,7 +4410,8 @@ document.querySelectorAll('dialog').forEach(function(dlg){
         if(window.Lieu && dlg.querySelector('.lieu')) Lieu.remplir(dlg.id, null);
         var titles={'dlg-vehicule':'{!! $icCar !!} Nouveau véhicule','dlg-panne':'{!! $icWrench !!} Déclarer une panne','dlg-recette':'{!! $icWallet !!} Nouvelle recette','dlg-maint':'{!! $icCalCheck !!} Nouvelle échéance','dlg-penal':'{!! $icAlert !!} Déclarer une pénalité','dlg-chauffeur':'{!! $icUser !!} Nouveau chauffeur','dlg-depense':'{!! $icDepense !!} Nouvelle dépense'};
         var t=titles[dlg.id];if(t){var h=dlg.querySelector('h3[id]');if(h)h.innerHTML=t;}
-        if(dlg.id==='dlg-vehicule'){if(form)form.action='{{ route("parc.vehicules.store") }}';document.getElementById('v-chauffeurs-list').innerHTML='';chauffRowIdx=0;}
+        if(dlg.id==='dlg-chauffeur')chStatutMode(null);
+        if(dlg.id==='dlg-vehicule'){vStatutMode(null);if(form)form.action='{{ route("parc.vehicules.store") }}';document.getElementById('v-chauffeurs-list').innerHTML='';chauffRowIdx=0;}
         if(dlg.id==='dlg-panne'&&form)form.action='{{ route("parc.pannes.store") }}';
         if(dlg.id==='dlg-recette'&&form){form.action='{{ route("parc.recettes.store") }}';onVehiculeChange();}
         if(dlg.id==='dlg-maint'&&form){form.action='{{ route("parc.maintenances.store") }}';var pe=document.getElementById('m-pe');if(pe)pe._manuallySet=false;}

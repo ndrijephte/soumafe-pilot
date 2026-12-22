@@ -45,7 +45,7 @@ class ConventionStatuts
         'en_cours' => ['En diagnostic', 'En intervention'],
         'en_revue' => ['Déclarée', 'Sorti tôt'],
         'alerte'   => ['Immobilisé', 'Absent', 'Retard', 'Non pointé', 'Suspendu'],
-        'reporte'  => ['Réformé', 'Inactif'],
+        'reporte'  => ['Réformé', 'Hors service définitif', 'Inactif'],
     ];
 
     /** Liste déroulante du modèle de Sprint Planning (valeurs conseillées). */

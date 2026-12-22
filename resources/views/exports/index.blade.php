@@ -72,7 +72,7 @@
                     <select name="categorie"><option value="tous">Toutes</option><option value="taxi">Taxi</option><option value="vtc">VTC</option></select>
                 </div>
                 <div class="filtre-item"><label>Statut</label>
-                    <select name="statut"><option value="">Tous</option><option value="en_service">En service</option><option value="immobilise">Immobilis&eacute;</option><option value="reforme">R&eacute;form&eacute;</option></select>
+                    <select name="statut"><option value="">Tous</option><option value="en_service">En service</option><option value="immobilise">Immobilis&eacute;</option><option value="reforme">Hors service d&eacute;finitif</option></select>
                 </div>
             </div>
             <button type="submit" class="btn-export"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exporter</button>

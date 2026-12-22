@@ -229,6 +229,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/parc/vehicules', [ParcController::class, 'storeVehicule'])->name('parc.vehicules.store');
     Route::put('/parc/vehicules/{vehicule}', [ParcController::class, 'updateVehicule'])->name('parc.vehicules.update');
     Route::delete('/parc/vehicules/{vehicule}', [ParcController::class, 'destroyVehicule'])->name('parc.vehicules.destroy');
+    Route::patch('/parc/vehicules/{vehicule}/statut', [ParcController::class, 'changerStatutVehicule'])->name('parc.vehicules.statut');
     Route::post('/parc/pannes', [ParcController::class, 'storePanne'])->name('parc.pannes.store');
     Route::put('/parc/pannes/{panne}', [ParcController::class, 'updatePanne'])->name('parc.pannes.update');
     Route::delete('/parc/pannes/{panne}', [ParcController::class, 'destroyPanne'])->name('parc.pannes.destroy');
@@ -241,6 +242,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/parc/recettes/valider-journee', [ParcController::class, 'validerJournee'])->name('parc.recettes.validerJournee');
     Route::post('/parc/maintenances', [ParcController::class, 'storeMaintenance'])->name('parc.maintenances.store');
     Route::put('/parc/maintenances/{maintenance}', [ParcController::class, 'updateMaintenance'])->name('parc.maintenances.update');
+    Route::put('/parc/maintenances/{maintenance}/facture', [ParcController::class, 'factureMaintenance'])->name('parc.maintenances.facture');
+    Route::put('/parc/pannes/{panne}/facture', [ParcController::class, 'facturePanne'])->name('parc.pannes.facture');
     Route::put('/parc/maintenances/{maintenance}/realiser', [ParcController::class, 'realiserMaintenance'])->name('parc.maintenances.realiser');
     Route::delete('/parc/maintenances/{maintenance}', [ParcController::class, 'destroyMaintenance'])->name('parc.maintenances.destroy');
     Route::post('/parc/penalites', [ParcController::class, 'storePenalite'])->name('parc.penalites.store');
@@ -274,6 +277,7 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/parc/recouvrements/{recouvrement}', [ParcController::class, 'destroyRecouvrement'])->name('parc.recouvrements.destroy');
     Route::post('/parc/chauffeurs', [ParcController::class, 'storeChauffeur'])->name('parc.chauffeurs.store');
     Route::put('/parc/chauffeurs/{chauffeur}', [ParcController::class, 'updateChauffeur'])->name('parc.chauffeurs.update');
+    Route::patch('/parc/chauffeurs/{chauffeur}/statut', [ParcController::class, 'changerStatutChauffeur'])->name('parc.chauffeurs.statut');
     Route::delete('/parc/chauffeurs/{chauffeur}', [ParcController::class, 'destroyChauffeur'])->name('parc.chauffeurs.destroy');
     Route::post('/parc/chauffeurs/affecter', [ParcController::class, 'affecterChauffeur'])->name('parc.chauffeurs.affecter');
     Route::delete('/parc/vehicules/{vehicule}/chauffeurs/{chauffeur}', [ParcController::class, 'detacherChauffeur'])->name('parc.chauffeurs.detacher');

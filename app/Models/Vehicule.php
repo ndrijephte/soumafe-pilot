@@ -35,13 +35,26 @@ class Vehicule extends Model
         };
     }
 
+    /** Statuts : code => [libellé court (pastilles, listes), libellé complet (choix), explication]. */
+    public const STATUTS = [
+        'en_service' => ['En service', 'En service', 'Le véhicule roule : objectifs de recette et affectations en vigueur.'],
+        'immobilise' => ['Immobilisé', 'Immobilisé / hors service temporaire', 'Arrêt provisoire (panne, accident, saisie, papiers…) : le véhicule reprendra du service.'],
+        'reforme'    => ['Hors service définitif', 'Hors service définitif', 'Sortie définitive du parc (épave, vente, restitution…) : les chauffeurs affectés sont libérés.'],
+    ];
+
     public function statutLabel(): string
     {
-        return match ($this->statut) {
-            'en_service'  => 'En service',
-            'immobilise'  => 'Immobilisé',
-            'reforme'     => 'Réformé',
-            default       => ucfirst(str_replace('_', ' ', $this->statut)),
-        };
+        return self::STATUTS[$this->statut][0] ?? ucfirst(str_replace('_', ' ', (string) $this->statut));
+    }
+
+    /** Classe de pastille du statut. */
+    public function statutClasse(): string
+    {
+        return ['en_service' => 'p-ok', 'immobilise' => 'p-warn'][$this->statut] ?? 'p-ko';
+    }
+
+    public function historiqueStatuts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(VehiculeStatut::class)->orderByDesc('date_effet')->orderByDesc('id');
     }
 }

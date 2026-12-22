@@ -18,12 +18,16 @@
         aside{width:230px;background:linear-gradient(180deg,#16385C 0%,#1F4E79 55%,#2E74B5 100%);color:#fff;padding:18px 0;position:fixed;top:0;bottom:0;overflow-y:auto;transition:width .25s ease, transform .25s ease;display:flex;flex-direction:column;z-index:20}
         aside h1{font-size:15px}
         .marque{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding:0 16px 12px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:6px}
-        .cercle-logo{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;flex:none}
-        .cercle-logo img{height:29px;width:auto}
+        .cercle-logo{width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;flex:none}
+        .cercle-logo img{height:38px;width:auto}
         .sub2{font-size:9.5px;opacity:.7}
-        aside a,aside .lien-off{display:flex;align-items:center;gap:11px;margin:1px 10px;padding:8px 12px;border-radius:8px;color:#dbe7f5;text-decoration:none;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
-        aside a:hover{background:rgba(255,255,255,.08);color:#fff}
-        aside a.actif{background:rgba(255,255,255,.17);color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+        aside a,aside .lien-off{display:flex;align-items:center;gap:11px;margin:0;padding:9px 20px;border-radius:0;color:#dbe7f5;text-decoration:none;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
+        /* Survol et page active : toute la largeur de la barre, filet blanc à l'extrême gauche */
+        /* Filet dessiné par un élément (pas une ombre : le mode nuit supprime toutes les ombres) */
+        aside a{position:relative}
+        aside a:hover::before,aside a.actif::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:#fff}
+        aside a:hover{background:rgba(255,255,255,.1);color:#fff}
+        aside a.actif{background:rgba(255,255,255,.17);color:#fff;font-weight:600}
         aside a .ic{opacity:.85}
         aside a.actif .ic{opacity:1}
         .nav{display:flex;flex-direction:column;padding-bottom:8px}
@@ -31,7 +35,7 @@
         /* Groupes du menu : un intitulé discret, un filet en barre réduite */
         /* Groupes repliables : intitulé discret + chevron, ouverture en douceur (hauteur animée par la grille) */
         .nav-groupe{margin-top:6px}
-        .nav-titre{display:flex;align-items:center;gap:8px;width:calc(100% - 20px);margin:0 10px 1px;padding:7px 12px;border:0;border-radius:7px;background:none;font:inherit;font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(219,231,245,.55);cursor:pointer;text-align:left;transition:color .15s,background .15s}
+        .nav-titre{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 1px;padding:7px 20px;border:0;border-radius:0;background:none;font:inherit;font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(219,231,245,.55);cursor:pointer;text-align:left;transition:color .15s,background .15s}
         .nav-titre:hover{color:#fff;background:rgba(255,255,255,.06)}
         .nav-titre:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:-2px}
         .nav-nom{flex:1}
@@ -70,15 +74,15 @@
         body.reduit aside{width:64px}
         body.reduit main{margin-left:64px}
         body.reduit .txt,body.reduit .titres{display:none}
-        body.reduit aside a,body.reduit aside .lien-off{justify-content:center;margin:1px 8px;padding:10px 0}
+        body.reduit aside a,body.reduit aside .lien-off{justify-content:center;margin:0;padding:11px 0}
         /* Barre réduite : les intitulés deviennent des filets, tous les groupes restent dépliés */
         body.reduit .nav-groupe{margin-top:0}
         body.reduit .nav-titre{width:auto;font-size:0;padding:0;height:1px;margin:9px 16px;border-radius:0;background:rgba(255,255,255,.14);pointer-events:none}
         body.reduit .nav-groupe .nav-titre>*{display:none}
         body.reduit .nav-groupe .nav-liste{grid-template-rows:1fr;opacity:1}
         body.reduit .marque{padding:2px 0 14px}
-        body.reduit .cercle-logo{width:44px;height:44px}
-        body.reduit .cercle-logo img{height:26px}
+        body.reduit .cercle-logo{width:48px;height:48px}
+        body.reduit .cercle-logo img{height:30px}
         body.reduit .chev{transform:rotate(180deg)}
         body.reduit aside a{position:relative}
         body.reduit aside a:hover::after{content:attr(data-tip);position:absolute;left:60px;top:50%;transform:translateY(-50%);background:#16385C;color:#fff;padding:5px 11px;border-radius:6px;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:30}
@@ -108,9 +112,9 @@
             body.reduit aside{transform:translateX(-100%);width:230px}
             body.reduit aside.ouvert{transform:translateX(0)}
             body.reduit .txt,body.reduit .titres{display:inline}
-            body.reduit aside a,body.reduit aside .lien-off{justify-content:flex-start;margin:1px 10px;padding:8px 12px}
+            body.reduit aside a,body.reduit aside .lien-off{justify-content:flex-start;margin:0;padding:9px 20px}
             body.reduit .nav-groupe{margin-top:6px}
-            body.reduit .nav-titre{width:calc(100% - 20px);font-size:10px;padding:7px 12px;height:auto;margin:0 10px 1px;border-radius:7px;background:none;pointer-events:auto}
+            body.reduit .nav-titre{width:100%;font-size:10px;padding:7px 20px;height:auto;margin:0 0 1px;border-radius:0;background:none;pointer-events:auto}
             body.reduit .nav-titre>.nav-nom,body.reduit .nav-titre>.nav-chev{display:inline}
             body.reduit .nav-groupe.replie .nav-nb{display:inline-block}
             body.reduit .nav-groupe.replie .nav-liste{grid-template-rows:0fr;opacity:0}

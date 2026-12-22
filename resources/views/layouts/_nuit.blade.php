@@ -41,7 +41,9 @@ html.nuit .bt-nuit .lune{display:none}
     html.nuit aside{background:var(--fond);color:#1e293b;border-right:1px solid var(--bord)}
     html.nuit aside a,html.nuit aside .lien-off{color:#475569}
     html.nuit aside a:hover{background:#e8eef5}
-    html.nuit aside a.actif{background:#dce8f5;color:var(--accent);border-left-color:#1e293b}
+    html.nuit aside a.actif{background:#dce8f5;color:var(--accent)}
+    /* Filet gauche écrit sombre : l'inversion le rend clair sur la barre sombre */
+    html.nuit aside a:hover::before,html.nuit aside a.actif::before{background:#1e293b}
     html.nuit .marque,html.nuit .bas-barre{border-color:var(--bord)}
     html.nuit .cercle-logo{background:#e2e8f0;border-color:#94a3b8}
     html.nuit body.reduit aside a:hover::after{background:#334155}

@@ -104,6 +104,8 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/sprints/{sprint}/retrospective', [SprintScrumController::class, 'updateRetro'])->name('scrum.retro.update');
     Route::post('/sprints/{sprint}/compte-rendu/{type}/rouvrir', [SprintScrumController::class, 'rouvrir'])->name('scrum.rouvrir');
     Route::get('/sprints/{sprint}/archive-scrum', [SprintScrumController::class, 'archive'])->name('scrum.archive');
+    Route::get('/sprints/{sprint}/points', [SprintScrumController::class, 'points'])->name('scrum.points');
+    Route::get('/sprints/{sprint}/point-collaborateur', [SprintScrumController::class, 'pointCollaborateur'])->name('scrum.point');
     // Équipe du sprint (ajouts / retraits propres au sprint)
     Route::post('/sprints/{sprint}/equipe', [SprintScrumController::class, 'ajouterMembre'])->name('scrum.equipe.ajouter');
     Route::delete('/sprints/{sprint}/equipe/{user}', [SprintScrumController::class, 'retirerMembre'])->name('scrum.equipe.retirer');

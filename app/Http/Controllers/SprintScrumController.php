@@ -718,6 +718,53 @@ class SprintScrumController extends Controller
 
     /* ═══════ ARCHIVE EXCEL ═══════ */
 
+    /**
+     * Point de sprint d'un collaborateur (PDF ou Excel) : niveau de traitement des besoins utilisateurs, tâches, Daily, blocages.
+     * Le pilote et le responsable du projet éditent le point de chacun ; un collaborateur, le sien.
+     */
+    public function pointCollaborateur(Request $r, Sprint $sprint)
+    {
+        $this->voir($r, $sprint);
+        $v = $r->validate(['user' => 'required|exists:users,id', 'format' => 'required|in:pdf,xlsx', 'apercu' => 'nullable|boolean']);
+        $moi = $r->user();
+        $u = User::findOrFail($v['user']);
+        abort_unless(self::peutVoirPoints($moi, $sprint) || (int) $u->id === (int) $moi->id, 403, 'Vous ne pouvez éditer que votre propre point de sprint.');
+        $d = \App\Services\PointSprintCollaborateur::donnees($sprint, $u);
+        $nom = \App\Services\PointSprintCollaborateur::nomFichier($sprint, $u, $v['format']);
+        $apercu = $v['format'] === 'pdf' && $r->boolean('apercu');
+        if (!$apercu) AuditLog::log('export_point_sprint', 'sprint', $sprint->projet->code . ' S' . $sprint->numero, $u->nomComplet() . ' — ' . strtoupper($v['format']));
+        if ($v['format'] === 'xlsx') return \App\Services\PointSprintCollaborateur::classeur($d, $moi)->telecharger($nom);
+        return response(\App\Services\PointSprintCollaborateur::pdf($d, $moi), 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => ($apercu ? 'inline' : 'attachment') . '; filename="' . $nom . '"',
+        ]);
+    }
+
+    /**
+     * Points individuels du sprint : liste des collaborateurs (avancement de leurs tâches) et aperçu du PDF,
+     * téléchargeable en PDF ou en Excel. Un collaborateur qui n'est ni pilote ni responsable ne voit que le sien.
+     */
+    public function points(Request $r, Sprint $sprint)
+    {
+        $this->voir($r, $sprint);
+        $moi = $r->user();
+        $tous = self::peutVoirPoints($moi, $sprint);
+        $taches = $sprint->taches()->where('statut', '!=', 'reporte')->get(['user_id', 'statut'])->groupBy('user_id');
+        $membres = ($tous ? ScrumService::membres($sprint) : collect([$moi]))
+            ->map(fn(User $m) => [
+                'u' => $m, 'taches' => ($t = $taches->get($m->id, collect()))->count(), 'faites' => $t->where('statut', 'termine')->count(),
+                'bloquees' => $t->where('statut', 'bloque')->count(),
+            ])
+            ->sortBy([fn($a, $b) => ($b['taches'] > 0) <=> ($a['taches'] > 0), fn($a, $b) => strcmp($a['u']->nomComplet(), $b['u']->nomComplet())])->values();
+        $choisi = $membres->firstWhere('u.id', (int) $r->get('user')) ?? $membres->firstWhere('u.id', $moi->id) ?? $membres->first();
+        return view('scrum.points', ['sprint' => $sprint->load('projet'), 'membres' => $membres, 'choisi' => $choisi, 'tous' => $tous]);
+    }
+
+    /** Pilote ou responsable du projet : point de sprint de n'importe quel membre. */
+    public static function peutVoirPoints(User $u, Sprint $sprint): bool
+    {
+        return $u->estPilote() || (int) $sprint->projet->responsable_projet_id === (int) $u->id;
+    }
+
     public function archive(Request $r, Sprint $sprint)
     {
         $this->voir($r, $sprint);

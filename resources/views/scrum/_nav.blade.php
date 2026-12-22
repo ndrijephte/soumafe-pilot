@@ -45,6 +45,9 @@
 #dlg-rectif textarea{width:100%;box-sizing:border-box;min-height:80px;padding:8px 10px;border:1px solid var(--bord);border-radius:8px;font:inherit;font-size:13px;resize:vertical}
 #dlg-rectif .pied{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 @media(max-width:700px){.scrum-nav .export{margin-left:0}}
+.scrum-nav .export.point{margin-left:6px;cursor:pointer;font-family:inherit;color:#1f4e79;border-color:#bfdbfe}
+.scrum-nav .export.point:hover{background:#eff6ff}
+.scrum-nav .export.point.actif{background:#eff6ff;border-color:#93c5fd}
 </style>
 @endpush
 @endonce
@@ -72,6 +75,10 @@
     <a class="export" href="{{ route('scrum.archive', $sprint) }}" title="Product Backlog, Sprint Backlog, Sprint Planning, Dailies, Review et Rétrospective dans un classeur Excel">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Exporter archive Scrum
+    </a>
+    <a class="export point {{ $actif === 'points' ? 'actif' : '' }}" href="{{ route('scrum.points', $sprint) }}" title="Point individuel de chaque collaborateur : niveau de traitement des besoins utilisateurs, tâches, Daily et blocages — aperçu, PDF ou Excel">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Points individuels
     </a>
     @else
     <a class="onglet" href="{{ route('scrum.rapports') }}">Tous les rapports Daily</a>
@@ -133,3 +140,4 @@
     <form method="dialog"><button class="btn sm sec">Fermer</button></form>
 </dialog>
 @endif
+

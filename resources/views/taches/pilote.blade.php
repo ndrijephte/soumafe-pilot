@@ -10,7 +10,7 @@
 .tp-champ select,.tp-champ input[type=date],.tp-champ input[type=search]{height:34px;padding:0 10px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;background:#fff;color:#334155;box-sizing:border-box}
 .tp-champ select{min-width:140px}
 .tp-champ input[type=search]{min-width:240px}
-.tp-periode{display:flex;align-items:center;gap:6px}
+.tp-periode{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tp-periode span{font-size:12px;color:var(--gris)}
 .tp-rac{display:flex;gap:5px;flex-wrap:wrap;align-self:center}
 .tp-rac button{border:1px solid var(--bord);background:#fff;color:#475569;border-radius:16px;padding:4px 10px;font-size:11.5px;cursor:pointer}

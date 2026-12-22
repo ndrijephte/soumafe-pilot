@@ -15,15 +15,18 @@ class EcheanceController extends Controller
         $ouvertes = $base()->ouvertes()->when($mien, fn($q) => $q->where('responsable_id', $u->id))
             ->withCount(['suivis as nb_commentaires' => fn($q) => $q->where('type', 'commentaire')])->get()
             ->sortBy(fn($e) => [$e->cible()->toDateString(), ['critique' => 0, 'important' => 1, 'normal' => 2][$e->niveau] ?? 3]);
-        $periode = in_array($r->get('periode'), ['mois', 'trimestre', 'annee', 'tout'], true) ? $r->get('periode') : 'trimestre';
-        $depuis = ['mois' => now()->startOfMonth(), 'trimestre' => now()->subMonths(3)->startOfDay(), 'annee' => now()->startOfYear(), 'tout' => null][$periode];
+        // Période du bilan : toujours une date de début et une date de fin (par défaut, les 3 derniers mois)
+        $jour = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? \Carbon\Carbon::parse($v) : null;
+        $du = ($jour($r->get('du')) ?? now()->subMonths(3))->startOfDay();
+        $au = ($jour($r->get('au')) ?? now())->endOfDay();
+        if ($au->lt($du)) $au = $du->copy()->endOfDay();
         $closes = $base()->where('statut', '!=', 'ouverte')->when($mien, fn($q) => $q->where('responsable_id', $u->id))
-            ->when($depuis, fn($q) => $q->where('cloture_le', '>=', $depuis))->withCount(['suivis as nb_commentaires' => fn($q) => $q->where('type', 'commentaire')])
+            ->whereBetween('cloture_le', [$du, $au])->withCount(['suivis as nb_commentaires' => fn($q) => $q->where('type', 'commentaire')])
             ->orderByDesc('cloture_le')->get();
         $bilan = $this->bilan($closes, $base()->ouvertes()->when($mien, fn($q) => $q->where('responsable_id', $u->id))->whereDate('date_limite', '<', today())->get());
         $types = collect(Echeance::TYPES)->merge(Echeance::distinct()->pluck('type')->diff(array_keys(Echeance::TYPES))->mapWithKeys(fn($t) => [$t => $t]));
         return view('echeances.index', [
-            'ouvertes' => $ouvertes, 'closes' => $closes, 'mien' => $mien, 'types' => $types, 'sources' => Echeance::sources(), 'periode' => $periode, 'bilan' => $bilan,
+            'ouvertes' => $ouvertes, 'closes' => $closes, 'mien' => $mien, 'types' => $types, 'sources' => Echeance::sources(), 'du' => $du->toDateString(), 'au' => $au->toDateString(), 'bilan' => $bilan,
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get(),
             'projets' => Projet::where('statut', '!=', 'termine')->orderBy('libelle')->get(['id', 'libelle']),
         ]);

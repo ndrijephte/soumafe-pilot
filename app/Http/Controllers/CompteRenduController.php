@@ -1514,6 +1514,7 @@ class CompteRenduController extends Controller
             : [[$tx['avancement_base'] . '  ·  ', null, false], ["{$tx['score']} %", $tx['score_couleur'], true]];
         $xml .= $this->docxFiche([
             ['Projet', $tv['f_projet'], 'Sprint', $tv['f_sprint']],
+            ['Date de début', $tv['f_debut'] ?? '—', 'Date de fin', $tv['f_fin'] ?? '—'],
             ['Date de la review', $cr->date_reunion->format('d/m/Y'), 'Horaires', $horaires ?: '—'],
             ['Lieu', $cr->lieu ?: '—', 'Rédigé par', $tv['f_redacteur']],
             ['Avancement', $avancement],
@@ -2005,7 +2006,8 @@ class CompteRenduController extends Controller
         $xml .= $this->docxInfoTable([
             ['Projet', $projetNom],
             ['Sprint', $sprintLabel],
-            ['Période', ($sprint?->date_debut?->format('d/m/Y') ?? '') . ' au ' . ($sprint?->date_fin?->format('d/m/Y') ?? '')],
+            ['Date de début', $sprint?->date_debut?->format('d/m/Y') ?? '—'],
+            ['Date de fin', $sprint?->date_fin?->format('d/m/Y') ?? '—'],
             ['Date review', $cr->date_reunion->format('d/m/Y')],
             ['Lieu', $cr->lieu ?? "—"],
             ['Horaire', $cr->heure_debut ? substr($cr->heure_debut, 0, 5) . ($cr->heure_fin ? ' - ' . substr($cr->heure_fin, 0, 5) : '') : '-'],
@@ -3056,7 +3058,7 @@ class CompteRenduController extends Controller
             $a += [
                 'b_titre' => 'Rapport de Review Sprint', 'b_l1' => $projet,
                 'b_l2' => $num . ($deb && $fin ? " — du {$deb} au {$fin}" : ''),
-                'f_projet' => $projet ?: '—', 'f_sprint' => ($num ?: '—') . ($deb && $fin ? " — {$deb} – {$fin}" : ''),
+                'f_projet' => $projet ?: '—', 'f_sprint' => $num ?: '—', 'f_debut' => $deb ?: '—', 'f_fin' => $fin ?: '—',
                 'f_avancement' => "{$base}  ·  {$score} %",
                 'f_goal' => trim((string) ($d['objectif'] ?? $sp?->objectif ?? '')),
             ];

@@ -417,7 +417,7 @@ dialog.dlg-sr form{display:flex;flex-direction:column;max-height:calc(100dvh - m
 .header-actions{display:flex;gap:8px;align-items:center}
 .empty-msg{text-align:center;color:var(--gris);padding:24px;font-size:12.5px}
 .dg-mode .act-row,.dg-mode .gc-detail,.dg-mode .gc-chevron,.dg-mode #form-grille-ind{display:none!important}
-@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.form-row,.form-row3{grid-template-columns:1fr}table{display:block;overflow-x:auto}thead{display:table-header-group}tbody{display:table-row-group}.panel-head{flex-wrap:wrap;gap:8px}.header-actions{flex-wrap:wrap}.filtre-bar{flex-direction:column;align-items:stretch}}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.form-row,.form-row3{grid-template-columns:1fr}table{display:block;overflow-x:auto}thead{display:table-header-group}tbody{display:table-row-group}.panel-head{flex-wrap:wrap;gap:8px}.header-actions{flex-wrap:wrap}.filtre-bar{flex-direction:column;align-items:stretch;flex-wrap:nowrap}}
 @media(max-width:600px){.kpis{grid-template-columns:1fr}.kpi .val{font-size:22px}.tab-btn{padding:8px 12px;font-size:12px}.tab-btn svg{width:14px;height:14px}.panneau{padding:10px 8px}.panel-head h3{font-size:13px}.btn.sm{padding:4px 8px;font-size:10.5px}dialog{padding:16px;width:95vw}.act-row{gap:2px}.type-item{flex-wrap:wrap;gap:6px}.type-item .code{display:none}}
 @media(max-width:400px){.tab-btn span.pill{display:none}.tab-btn{padding:6px 8px;gap:4px}.kpi{padding:10px}.gc-row{padding:10px 12px;gap:8px}.gc-montant{font-size:13px;min-width:60px}}
 .scroll-wrap{position:relative}
@@ -1339,7 +1339,7 @@ sort($marquesSugg);
             <div class="act-row">
                 @include('parc._doc_btn', ['t' => 'penalite', 'id' => $pen->id])
                 @if($pen->statut !== 'payee' && !$estDG)
-                <button class="act-btn" title="Enregistrer un paiement" onclick="ouvrirPaiementPenal({{ $pen->id }}, '{{ addslashes($pen->chauffeur ?? $pen->vehicule?->immatriculation ?? '-') }}', {{ $soldePen }})" style="color:var(--ok)">{!! $ic('<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>',14) !!}</button>
+                <button class="act-btn" title="Enregistrer un paiement" onclick="ouvrirPaiementPenal({{ $pen->id }}, '{{ addslashes($pen->chauffeur ?? $pen->vehicule?->immatriculation ?? '-') }}', {{ $soldePen }}, '{{ $pen->date_infraction?->format('Y-m-d') }}')" style="color:var(--ok)">{!! $ic('<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/>',14) !!}</button>
                 @endif
                 @if($pen->description || $pen->observations)
                 <button class="act-btn info" title="Détails" onclick="toggleDetail('penal-{{ $pen->id }}')">{!! $icEye !!}</button>
@@ -1426,7 +1426,7 @@ sort($marquesSugg);
             <div class="act-row">
                 @include('parc._doc_btn', ['t' => 'recouvrement', 'id' => $rc->id])
                 @if(!$estDG)
-                <button type="button" class="act-btn rc-encaisser" title="Encaisser un versement du chauffeur" aria-label="Encaisser" onclick="ouvrirVersement({{ $rc->id }}, @js($rc->chauffeur_nom), {{ $rc->solde }})">
+                <button type="button" class="act-btn rc-encaisser" title="Encaisser un versement du chauffeur" aria-label="Encaisser" onclick="ouvrirVersement({{ $rc->id }}, @js($rc->chauffeur_nom), {{ $rc->solde }}, '{{ $rc->date_recette ? \Carbon\Carbon::parse($rc->date_recette)->format('Y-m-d') : '' }}')">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>
                 </button>
                 <button type="button" class="act-btn rc-lever" title="Lever le recouvrement sans encaisser le reste (motif obligatoire)" aria-label="Lever" onclick="leverRecouvrement({{ $rc->id }}, @js($rc->chauffeur_nom), {{ (int) $rc->solde }})">
@@ -2532,7 +2532,7 @@ sort($marquesSugg);
         <div class="act-row">
             @include('parc._doc_btn', ['t' => 'emprunt', 'id' => $emp->id])
             @if($emp->statut !== 'rembourse')
-            <button class="act-btn" title="Rembourser" onclick="ouvrirRemboursement({{ $emp->id }}, '{{ addslashes($emp->preteur) }}', {{ $soldeEmp }})" style="color:var(--ok)">{!! $ic('<path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>',14) !!}</button>
+            <button class="act-btn" title="Rembourser" onclick="ouvrirRemboursement({{ $emp->id }}, '{{ addslashes($emp->preteur) }}', {{ $soldeEmp }}, '{{ $emp->date_emprunt ? \Carbon\Carbon::parse($emp->date_emprunt)->format('Y-m-d') : '' }}')" style="color:var(--ok)">{!! $ic('<path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>',14) !!}</button>
             @endif
             @if($emp->motif)
             <button class="act-btn info" title="Détails" onclick="toggleDetail('emp-{{ $emp->id }}')">{!! $icEye !!}</button>
@@ -2620,7 +2620,7 @@ sort($marquesSugg);
         <div style="display:flex;gap:4px">
             @include('parc._doc_btn', ['t' => 'pret', 'id' => $prt->id])
             @if($prt->soldeRestant() > 0)
-            <button class="btn sm" onclick="ouvrirRembPret({{ $prt->id }}, '{{ $prt->beneficiaire }}', {{ $prt->soldeRestant() }})">Rembourser</button>
+            <button class="btn sm" onclick="ouvrirRembPret({{ $prt->id }}, '{{ $prt->beneficiaire }}', {{ $prt->soldeRestant() }}, '{{ $prt->date_pret ? \Carbon\Carbon::parse($prt->date_pret)->format('Y-m-d') : '' }}')">Rembourser</button>
             @endif
             @if($estChargeOps)
             <form method="POST" action="{{ route('parc.prets.destroy', $prt) }}" onsubmit="return demanderMotifSuppression(this, 'ce prêt')">
@@ -3691,7 +3691,8 @@ function toggleFinancementPenal(val){
     if(w) w.style.display=val==='entreprise'?'block':'none';
     if(e && val!=='entreprise') e.style.display='none';
 }
-function ouvrirPaiementPenal(penId, chauffeur, solde){
+function ouvrirPaiementPenal(penId, chauffeur, solde, debut){
+    document.getElementById('pp-date').dataset.min=debut||''; /* pas de paiement avant l'infraction */
     document.getElementById('dlg-pp-titre').textContent='Paiement - '+chauffeur;
     document.getElementById('form-paie-penal').action='{{ url("parc/penalites") }}/'+penId+'/paiement';
     document.getElementById('pp-montant').max=solde;
@@ -3703,7 +3704,8 @@ function ouvrirPaiementPenal(penId, chauffeur, solde){
     document.getElementById('dlg-paie-penal').showModal();
 }
 
-function ouvrirRemboursement(empId, preteur, solde){
+function ouvrirRemboursement(empId, preteur, solde, debut){
+    document.getElementById('re-date').dataset.min=debut||''; /* pas de remboursement avant l'emprunt */
     document.getElementById('dlg-re-titre').textContent='Remboursement - '+preteur;
     document.getElementById('form-remb-emprunt').action='{{ url("parc/emprunts") }}/'+empId+'/remboursement';
     document.getElementById('re-montant').max=solde;
@@ -3762,7 +3764,8 @@ function planifierMaint(vehiculeId, type, derniere){
     document.getElementById('dlg-maint').showModal();
 }
 
-function ouvrirVersement(recId, chauffeur, solde){
+function ouvrirVersement(recId, chauffeur, solde, debut){
+    document.getElementById('vs-date').dataset.min=debut||''; /* pas de versement avant la recette */
     document.getElementById('dlg-vers-titre').textContent='Versement - '+chauffeur;
     document.getElementById('form-versement').action='{{ url("parc/recouvrements") }}/'+recId+'/versement';
     document.getElementById('vs-montant').max=solde;
@@ -4456,7 +4459,8 @@ function editerDepense(id){
 
 // === Planning ===
 // === Prêts ===
-function ouvrirRembPret(pretId, beneficiaire, solde){
+function ouvrirRembPret(pretId, beneficiaire, solde, debut){
+    var rpd=document.querySelector('#form-remb-pret input[name=date_remboursement]'); if(rpd) rpd.dataset.min=debut||''; /* pas de remboursement avant le prêt */
     document.getElementById('dlg-rp-titre').textContent = 'Remboursement - ' + beneficiaire;
     document.getElementById('form-remb-pret').action = '/parc/prets/' + pretId + '/remboursement';
     document.getElementById('rp-montant').max = solde;

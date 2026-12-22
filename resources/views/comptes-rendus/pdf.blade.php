@@ -294,6 +294,8 @@ body{--tm-bg:#{{ $stM['fond'] }};--tm-txt:#{{ $stM['texte'] }};--tm-acc:#{{ $stM
     <table class="fiche">
         <tr><td class="lib">Projet</td><td class="val">{{ $tv['f_projet'] }}</td>
             <td class="lib">Sprint</td><td class="val">{{ $tv['f_sprint'] }}</td></tr>
+        <tr><td class="lib">Date de début</td><td class="val">{{ $tv['f_debut'] ?? '—' }}</td>
+            <td class="lib">Date de fin</td><td class="val">{{ $tv['f_fin'] ?? '—' }}</td></tr>
         <tr><td class="lib">Date de la review</td><td class="val">{{ $cr->date_reunion->format('d/m/Y') }}</td>
             <td class="lib">Horaires</td><td class="val">{{ $hI ?: '—' }}</td></tr>
         <tr><td class="lib">Lieu</td><td class="val">{{ $cr->lieu ?: '—' }}</td>

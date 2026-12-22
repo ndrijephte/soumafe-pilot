@@ -124,6 +124,8 @@
         @media(max-width:600px){
             #notif-panel{width:calc(100vw - 24px) !important;right:-60px !important;max-height:70vh !important}
             .user-info{display:none}
+            main{padding:14px 12px}
+            .carte{padding:12px}
         }
         .btn{justify-content:center}
         #notif-panel ul,#notif-panel ol,.notif-txt ul,.notif-txt ol{margin:4px 0;padding-left:18px}
@@ -444,5 +446,7 @@ function demanderMotifSuppression(form,label){
 @include('layouts._boutons')
 @includeWhen(\Illuminate\Support\Facades\Schema::hasTable('echeances'), 'echeances._urgence')
 @include('layouts._formulaires')
+@include('layouts._ordre_dates')
+@include('layouts._tableaux')
 </body>
 </html>

@@ -2,7 +2,7 @@
 @php $evFaite = \App\Services\EvaluationReview::appliquee($cr); $crPublie = $cr->estConfirme(); @endphp
 @once
 <style>
-.nv{display:inline-flex;align-items:center;gap:0;font-size:12.5px;background:#fff;border:1px solid var(--bord,#e2e8f0);border-radius:10px;padding:4px}
+.nv{display:inline-flex;align-items:center;gap:0;font-size:12.5px;background:#fff;border:1px solid var(--bord,#e2e8f0);border-radius:10px;padding:4px;flex-wrap:wrap;max-width:100%}
 .nv a{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:7px;color:#64748b;text-decoration:none;font-weight:600;white-space:nowrap}
 .nv a:hover{background:#f5f9fe;color:#1f4e79}
 .nv a b{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;border:1.5px solid #cbd5e1;font-size:11px;font-weight:600}

@@ -327,7 +327,7 @@
 /* Tableau synoptique */
 .syno{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(15,23,42,.06),0 6px 20px rgba(15,23,42,.04);padding:20px 24px 16px;margin-bottom:22px}
 .syno-lib{font-size:.7rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#2e74b5}
-.syno-titre{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
+.syno-titre{display:flex;align-items:center;gap:10px;margin:2px 0 14px;flex-wrap:wrap}
 .syno-doc{flex:1;border:none;background:transparent;font-size:var(--t-doc,1.35rem);font-weight:700;color:var(--bleu,#1F4E79);padding:2px 0;font-family:inherit}
 .syno-doc:focus{outline:none;box-shadow:inset 0 -2px 0 #93c5fd}
 .syno-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:.86rem;border:1px solid #d5e2f0;border-radius:10px;overflow:hidden}
@@ -1115,6 +1115,8 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                         </select><div class="syno-alerte">Ce rapport n'est rattaché à aucun sprint : choisissez-le puis enregistrez.</div>
                         @else{!! $pe('f_sprint') !!}@endif
                     </td></tr>
+                    <tr><td class="lib">Date de début</td><td class="val">{!! $pe('f_debut') !!}</td>
+                        <td class="lib">Date de fin</td><td class="val">{!! $pe('f_fin') !!}</td></tr>
                     <tr><td class="lib">Date de la review</td><td class="val">@if($pilote)<input type="date" name="date_reunion" value="{{ old('date_reunion', $cr->date_reunion->format('Y-m-d')) }}" required title="Date de la review">@else{{ $cr->date_reunion->format('d/m/Y') }}@endif</td>
                         <td class="lib">Horaires</td><td class="val f-heures"><input type="time" name="heure_debut" value="{{ $cr->heure_debut ? substr($cr->heure_debut, 0, 5) : '' }}" title="Début"> – <input type="time" name="heure_fin" value="{{ $cr->heure_fin ? substr($cr->heure_fin, 0, 5) : '' }}" title="Fin"></td></tr>
                     <tr><td class="lib">Lieu</td><td class="val"><input name="lieu" value="{{ $cr->lieu }}" placeholder="Lieu de la review" class="f-lieu"></td>

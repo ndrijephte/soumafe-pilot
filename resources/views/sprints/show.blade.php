@@ -267,7 +267,7 @@ dialog input:focus,dialog select:focus{outline:none;border-color:var(--accent);b
             <span><strong>Sprint &agrave; cheval</strong> sur {{ $sprint->periodesCouvertes()->count() }} p&eacute;riodes d'exercice : arbitrage requis.</span>
         @endif
         @if($sprint->estACheval() && auth()->user()->estAdmin())
-        <form method="POST" action="{{ route('sprints.periode', $sprint) }}" style="display:flex;gap:6px;align-items:center;margin:0 0 0 auto">@csrf @method('PATCH')
+        <form method="POST" action="{{ route('sprints.periode', $sprint) }}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 0 auto">@csrf @method('PATCH')
             <select name="periode_exercice" style="padding:4px 8px;border:1px solid var(--bord);border-radius:6px;font-size:12px">
                 @foreach($sprint->periodesCouvertes() as $p)<option value="{{ $p->toDateString() }}" @selected(($periodeEx ?? $sprint->periodeProposee())->isSameDay($p))>{{ \App\Services\PeriodeExercice::nom($p) }} ({{ \App\Services\PeriodeExercice::libelle($p) }}){{ $sprint->periodeProposee()->isSameDay($p) ? ' - proposée' : '' }}</option>@endforeach
             </select>

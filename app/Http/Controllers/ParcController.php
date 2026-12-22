@@ -505,6 +505,9 @@ class ParcController extends Controller
             'cout_reel' => 'nullable|integer|min:0',
             'statut' => 'required|in:declaree,en_diagnostic,en_intervention,cloturee',
         ]);
+        // Ordre des dates : déclaration ≤ début d'intervention ≤ clôture
+        \App\Support\OrdreDates::apres($r->date_debut_intervention, 'date_debut_intervention', ['la date de déclaration' => $r->date_declaration]);
+        \App\Support\OrdreDates::apres($r->date_cloture, 'date_cloture', ['la date de déclaration' => $r->date_declaration, "le début de l'intervention" => $r->date_debut_intervention]);
 
         if (!empty($data['date_declaration']) && !empty($data['date_cloture'])) {
             $data['delai_resolution'] = \Carbon\Carbon::parse($data['date_declaration'])->diffInDays(\Carbon\Carbon::parse($data['date_cloture']));
@@ -556,6 +559,9 @@ class ParcController extends Controller
             'cout_reel' => 'nullable|integer|min:0',
             'statut' => 'required|in:declaree,en_diagnostic,en_intervention,cloturee',
         ]);
+        // Ordre des dates : déclaration ≤ début d'intervention ≤ clôture
+        \App\Support\OrdreDates::apres($r->date_debut_intervention, 'date_debut_intervention', ['la date de déclaration' => $r->date_declaration]);
+        \App\Support\OrdreDates::apres($r->date_cloture, 'date_cloture', ['la date de déclaration' => $r->date_declaration, "le début de l'intervention" => $r->date_debut_intervention]);
         if ($r->source_financement === 'emprunt' && !$panne->emprunt_id) {
             $r->validate([
                 'preteur' => 'required|string|max:150',
@@ -565,6 +571,7 @@ class ParcController extends Controller
                 'preteur.required' => 'Financement par emprunt : le prêteur est obligatoire.',
                 'date_echeance_emprunt.required' => 'Financement par emprunt : la date de remboursement prévue est obligatoire.',
             ]);
+            \App\Support\OrdreDates::apres($r->date_echeance_emprunt, 'date_echeance_emprunt', ['la clôture de la panne' => $r->date_cloture, 'la date de déclaration' => $r->date_declaration]);
         }
 
         if (!empty($data['date_declaration']) && !empty($data['date_cloture'])) {
@@ -1312,6 +1319,7 @@ class ParcController extends Controller
             'prochaine_echeance' => 'nullable|date',
             'observations' => 'nullable|string|max:500',
         ]);
+        \App\Support\OrdreDates::apres($r->prochaine_echeance, 'prochaine_echeance', ['la dernière réalisation' => $r->derniere_realisation]);
 
         $data = $r->only(['vehicule_id', 'type_echeance', 'derniere_realisation', 'prochaine_echeance', 'observations']);
 
@@ -1345,6 +1353,7 @@ class ParcController extends Controller
             'prochaine_echeance' => 'nullable|date',
             'observations' => 'nullable|string|max:500',
         ]);
+        \App\Support\OrdreDates::apres($r->prochaine_echeance, 'prochaine_echeance', ['la dernière réalisation' => $r->derniere_realisation]);
 
         $maintenance->update($r->only([
             'vehicule_id', 'type_echeance', 'derniere_realisation', 'prochaine_echeance', 'observations',
@@ -1501,6 +1510,7 @@ class ParcController extends Controller
             'date_paiement' => 'nullable|date',
             'observations' => 'nullable|string|max:500',
         ], ['chauffeur.in' => "Chauffeur inconnu : choisissez un chauffeur enregistré dans l'onglet Chauffeurs."]);
+        \App\Support\OrdreDates::apres($r->date_paiement, 'date_paiement', ["la date de l'infraction" => $r->date_infraction]);
 
         $data = $r->only([
             'vehicule_id', 'date_infraction', 'type', 'chauffeur', 'lieu',
@@ -1562,6 +1572,7 @@ class ParcController extends Controller
             'date_paiement' => 'nullable|date',
             'observations' => 'nullable|string|max:500',
         ], ['chauffeur.in' => "Chauffeur inconnu : choisissez un chauffeur enregistré dans l'onglet Chauffeurs."]);
+        \App\Support\OrdreDates::apres($r->date_paiement, 'date_paiement', ["la date de l'infraction" => $r->date_infraction]);
 
         $penalite->update($r->only([
             'vehicule_id', 'date_infraction', 'type', 'chauffeur', 'lieu',
@@ -1595,6 +1606,7 @@ class ParcController extends Controller
             'source_paiement' => 'required|in:pointage,chauffeur,entreprise',
             'observations' => 'nullable|string|max:500',
         ]);
+        \App\Support\OrdreDates::apres($r->date_paiement, 'date_paiement', ["la date de l'infraction" => $penalite->date_infraction?->toDateString()]);
 
         $sourcePaiement = $r->source_paiement;
 
@@ -2279,6 +2291,7 @@ class ParcController extends Controller
             'source_paiement' => 'required|in:chauffeur,entreprise',
             'observations' => 'nullable|string|max:500',
         ]);
+        \App\Support\OrdreDates::apres($r->date_versement, 'date_versement', ['la date de la recette' => $recouvrement->date_recette]);
 
         try {
             if ($data['montant'] > $recouvrement->solde) {
@@ -2561,6 +2574,7 @@ class ParcController extends Controller
             'mode_paiement'       => 'nullable|in:especes,mobile_money,cheque,virement,autre',
             'observations'        => 'nullable|string|max:500',
         ]);
+        \App\Support\OrdreDates::apres($r->date_remboursement, 'date_remboursement', ["la date de l'emprunt" => $emprunt->date_emprunt]);
 
         $rb = RemboursementEmprunt::create([
             'emprunt_id'         => $emprunt->id,
@@ -2619,6 +2633,7 @@ class ParcController extends Controller
             'date_echeance'  => 'nullable|date',
             'modalites'      => 'nullable|string|max:500',
         ]);
+        \App\Support\OrdreDates::apres($r->date_echeance, 'date_echeance', ['la date du prêt' => $r->date_pret]);
         $data['caisse_source'] = $data['caisse_source'] ?? 'generale';
         $data['cree_par'] = auth()->user()->name;
         $data['reference'] = 'PRT-' . date('Ymd') . '-' . str_pad(PretAccorde::whereDate('date_pret', today())->count() + 1, 3, '0', STR_PAD_LEFT);
@@ -2652,6 +2667,7 @@ class ParcController extends Controller
             'caisse_destination' => 'nullable|string|max:30',
             'observations'       => 'nullable|string|max:500',
         ]);
+        \App\Support\OrdreDates::apres($r->date_remboursement, 'date_remboursement', ['la date du prêt' => $pret->date_pret]);
 
         $rb = RemboursementPret::create([
             'pret_accorde_id'    => $pret->id,

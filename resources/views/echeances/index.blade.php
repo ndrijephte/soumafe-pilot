@@ -84,6 +84,9 @@
 .ech-table .com svg{width:12px;height:12px}
 .ech-filtres{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ech-filtres select,.ech-tete select{padding:6px 10px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;background:#fff;height:34px;color:#1e293b}
+.ech-tete form{display:flex;align-items:center;gap:10px}
+.ech-periode{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--gris)}
+.ech-periode input{padding:5px 8px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;height:34px;color:#1e293b;background:#fff}
 .ech-puces{display:flex;gap:4px}
 .ech-puces button{background:#fff;border:1px solid var(--bord);border-radius:8px;padding:5px 11px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .ech-puces button i{width:7px;height:7px;border-radius:50%;background:#94a3b8}
@@ -154,7 +157,7 @@
         'projet_id' => $e->projet_id, 'commanditaire' => $e->commanditaire, 'source' => $e->source, 'demandeur_id' => $e->demandeur_id, 'cree_par' => $e->cree_par, 'date_limite' => $e->date_limite->toDateString(),
         'heure_limite' => $e->heure_limite ? substr($e->heure_limite, 0, 5) : '', 'date_interne' => $e->date_interne?->toDateString(), 'date_texte' => $e->dateTexte(),
     ]]);
-    $lien = fn(array $p) => route('echeances.index', array_filter($p + ['tab' => $onglet === 'closes' ? 'bilan' : null, 'vue' => $mien ? 'miennes' : null, 'periode' => $onglet === 'closes' ? $periode : null]));
+    $lien = fn(array $p) => route('echeances.index', array_filter($p + ['tab' => $onglet === 'closes' ? 'bilan' : null, 'vue' => $mien ? 'miennes' : null, 'du' => $onglet === 'closes' ? $du : null, 'au' => $onglet === 'closes' ? $au : null]));
 @endphp
 
 <h2>Échéances &amp; urgences</h2>
@@ -180,9 +183,8 @@
         @if($onglet === 'closes')
         <form method="GET" action="{{ route('echeances.index') }}">
                 <input type="hidden" name="tab" value="bilan">@if($mien)<input type="hidden" name="vue" value="miennes">@endif
-                <select name="periode" onchange="this.form.submit()" aria-label="Période">
-                    @foreach(['mois' => 'Ce mois-ci', 'trimestre' => '3 derniers mois', 'annee' => 'Cette année', 'tout' => 'Depuis le début'] as $k => $lib)<option value="{{ $k }}" @selected($periode === $k)>{{ $lib }}</option>@endforeach
-                </select>
+                <label class="ech-periode">Du <input type="date" name="du" value="{{ $du }}" max="{{ today()->toDateString() }}" onchange="this.form.requestSubmit()" aria-label="Début de la période"></label>
+                <label class="ech-periode">au <input type="date" name="au" value="{{ $au }}" max="{{ today()->toDateString() }}" onchange="this.form.requestSubmit()" aria-label="Fin de la période"></label>
             </form>
         @else<span></span>@endif
         <div class="outils">

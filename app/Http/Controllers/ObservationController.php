@@ -120,6 +120,7 @@ class ObservationController extends Controller
             'origine'                 => 'nullable|string|max:100',
             'commentaires'            => 'nullable|string|max:2000',
         ]);
+        \App\Support\OrdreDates::apres($r->date_livraison, 'date_livraison', ['la date de réception' => $observation->date_reception?->toDateString()]);
 
         $ancienResp = $observation->responsable_id;
         $ancienStatut = $observation->statut;

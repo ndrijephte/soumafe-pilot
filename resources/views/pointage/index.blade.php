@@ -51,9 +51,9 @@ dialog textarea{resize:vertical}
 .act-row{display:flex;gap:4px}
 .act-btn{background:none;border:1px solid var(--bord);border-radius:6px;padding:4px 6px;cursor:pointer;display:flex;align-items:center}
 .act-btn:hover{background:var(--fond)}
-@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.filtre-bar{flex-direction:column;align-items:stretch}.pointage-banner{flex-direction:column;text-align:center}.mini-table{display:block;overflow-x:auto}}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.filtre-bar{flex-direction:column;align-items:stretch;flex-wrap:nowrap}.pointage-banner{flex-direction:column;text-align:center}.mini-table{display:block;overflow-x:auto}}
 @media(max-width:600px){.kpis{grid-template-columns:1fr}.kpi .val{font-size:20px}.kpi{padding:10px}dialog{padding:16px}}
-.ptg-export{display:flex;align-items:center;gap:6px;margin:0}
+.ptg-export{display:flex;align-items:center;gap:6px;margin:0;flex-wrap:wrap}
 .ptg-export label{font-size:12px;color:var(--gris)}
 .ptg-export input{padding:5px 8px;border:1px solid var(--bord);border-radius:8px;font-size:12px;font-family:inherit}
 .ptg-export .btn{display:inline-flex;align-items:center;gap:5px}

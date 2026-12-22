@@ -13,8 +13,9 @@ class ObjectifController extends Controller
     {
         $user = $r->user();
         $moisMenu = Objectif::moisDisponibles();
-        $periode = $r->get('periode', Objectif::periodeCourante());
-        if (!preg_match('/^\d{4}-\d{2}$/', $periode)) $periode = Objectif::periodeCourante();
+        // Période affichée : toujours une date de début et une date de fin (par défaut, l'exercice en cours)
+        [$du, $au] = $this->periodeDemandee($r);
+        $periode = ExerciceParc::cle($du); // exercice du début : valeurs proposées à la création
         $projets = Projet::where('statut', 'actif')->orderBy('libelle')->get();
         $hasType = Schema::hasColumn('objectifs', 'type');
 
@@ -24,7 +25,7 @@ class ObjectifController extends Controller
         $hasParent = Schema::hasColumn('objectifs', 'parent_id');
 
         // Avancement à jour : tâches terminées, sous-objectifs ou indicateurs modifiés depuis la dernière visite
-        foreach (Objectif::couvrant($periode)->orderByDesc('parent_id')->get() as $o) \App\Services\AvancementObjectifs::actualiser($o);
+        foreach (Objectif::entre($du, $au)->orderByDesc('parent_id')->get() as $o) \App\Services\AvancementObjectifs::actualiser($o);
 
         // Eager-load relations v2
         $eagerLoad = ['user', 'projet'];
@@ -43,7 +44,7 @@ class ObjectifController extends Controller
         // Objectifs parents possibles pour cascade
         $objectifsParents = collect();
         if ($hasParent) {
-            $objectifsParents = Objectif::couvrant($periode)
+            $objectifsParents = Objectif::entre($du, $au)
                 ->whereNull('parent_id')
                 ->orderBy('libelle')->get(['id','libelle','type']);
         }
@@ -57,7 +58,7 @@ class ObjectifController extends Controller
                 ->orderBy('name')->get();
 
             // Tous les objectifs (individuel + projet) - vue unifiée par collaborateur
-            $q = Objectif::with($eagerLoad)->couvrant($periode);
+            $q = Objectif::with($eagerLoad)->entre($du, $au);
             if ($filtreUser) $q->where('user_id', $filtreUser);
             if ($filtreProjet) $q->where('projet_id', $filtreProjet);
             $tousObjectifs = $q->orderBy('user_id')->orderByDesc('ponderation')->get();
@@ -79,7 +80,7 @@ class ObjectifController extends Controller
 
             return view('objectifs.index', compact(
                 'tousObjectifs', 'parCollab',
-                'collaborateurs', 'projets', 'moisMenu', 'periode',
+                'collaborateurs', 'projets', 'moisMenu', 'periode', 'du', 'au',
                 'filtreUser', 'filtreProjet', 'scoreEquipe',
                 'monScore', 'mesObjPilote',
                 'tachesActives', 'objectifsParents', 'alertesObj',
@@ -90,11 +91,11 @@ class ObjectifController extends Controller
         // Collaborateur - vue unifiée (individuel + projet)
         $mesObjectifs = Objectif::with($eagerLoad)
             ->where('user_id', $user->id)
-            ->couvrant($periode)
+            ->entre($du, $au)
             ->orderByDesc('ponderation')->get();
 
         return view('objectifs.index', compact(
-            'mesObjectifs', 'projets', 'moisMenu', 'periode',
+            'mesObjectifs', 'projets', 'moisMenu', 'periode', 'du', 'au',
             'hasKR', 'hasHist', 'hasPivot', 'hasParent'
         ));
     }
@@ -262,16 +263,28 @@ class ObjectifController extends Controller
         return null;
     }
 
+    /** Du / Au demandés ; à défaut (ou ancien lien « ?periode=AAAA-MM »), les bornes de l'exercice */
+    private function periodeDemandee(Request $r): array
+    {
+        $jour = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? Carbon::parse($v)->startOfDay() : null;
+        $p = $r->get('periode');
+        [$dDef, $fDef] = ExerciceParc::bornes(is_string($p) && preg_match('/^\d{4}-\d{2}$/', $p) ? $p : Objectif::periodeCourante());
+        $du = $jour($r->get('du')) ?? $dDef->copy()->startOfDay();
+        $au = $jour($r->get('au')) ?? $fDef->copy()->startOfDay();
+        if ($au->lt($du)) $au = $du->copy();
+        return [$du, $au];
+    }
+
     public function evaluer(Request $r)
     {
         abort_unless($r->user()->estPilote(), 403);
         if (!Schema::hasColumn('objectifs', 'evaluation')) {
             return back()->with('erreur', 'Colonne evaluation absente - exécutez php artisan migrate.');
         }
-        $r->validate(['periode' => 'required|string|max:20']);
+        $r->validate(['du' => 'required|date', 'au' => 'required|date|after_or_equal:du'], ['au.after_or_equal' => 'La fin de la période doit suivre son début.']);
 
         $nb = 0;
-        foreach (Objectif::couvrant($r->periode)->get() as $obj) {
+        foreach (Objectif::entre($r->du, $r->au)->get() as $obj) {
             $eval = $obj->evaluerAuto();
             if ($obj->evaluation !== $eval) { $obj->update(['evaluation' => $eval]); $nb++; }
         }

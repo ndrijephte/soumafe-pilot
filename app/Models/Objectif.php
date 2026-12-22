@@ -64,6 +64,24 @@ class Objectif extends Model
             ->whereDate('date_debut', '<=', $f->toDateString())->whereDate('date_echeance', '>=', $d->toDateString())));
     }
 
+    /**
+     * Objectifs qui chevauchent la période du → au (dates de début et d'échéance) ;
+     * un objectif sans dates est retenu si son exercice de rattachement tombe dans la période.
+     */
+    public function scopeEntre($q, $du, $au)
+    {
+        $du = \Carbon\Carbon::parse($du)->toDateString(); $au = \Carbon\Carbon::parse($au)->toDateString();
+        $cles = [];
+        for ($k = ExerciceParc::cle(\Carbon\Carbon::parse($du)); count($cles) < 120; $k = ExerciceParc::decaler($k, 1)) {
+            [$d] = ExerciceParc::bornes($k);
+            if ($d->toDateString() > $au) break;
+            $cles[] = $k;
+        }
+        return $q->where(fn($w) => $w
+            ->where(fn($x) => $x->whereNotNull('date_debut')->whereNotNull('date_echeance')->whereDate('date_debut', '<=', $au)->whereDate('date_echeance', '>=', $du))
+            ->orWhere(fn($x) => $x->where(fn($y) => $y->whereNull('date_debut')->orWhereNull('date_echeance'))->whereIn('periode', $cles)));
+    }
+
     /** Exercices couverts par l'objectif, du début à l'échéance (clés AAAA-MM). */
     public function exercicesCouverts(): array
     {

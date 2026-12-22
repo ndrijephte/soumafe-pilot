@@ -49,7 +49,7 @@ dialog textarea{resize:vertical}
 .perf-box .perf-item{text-align:center}
 .perf-box .perf-val{font-size:18px;font-weight:700;color:var(--bleu)}
 .perf-box .perf-lbl{font-size:10px;color:var(--gris);text-transform:uppercase}
-@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.filtre-bar{flex-direction:column;align-items:stretch}.mini-table{display:block;overflow-x:auto}.perf-box{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.filtre-bar{flex-direction:column;align-items:stretch;flex-wrap:nowrap}.mini-table{display:block;overflow-x:auto}.perf-box{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.kpis{grid-template-columns:1fr}.kpi .val{font-size:20px}dialog{padding:16px;width:95vw}.perf-box{grid-template-columns:1fr}}
 </style>
 @endpush
@@ -506,6 +506,7 @@ function ouvrirResolution(id){
     const resResp = document.getElementById('res-responsable');
     if(resResp) resResp.value = o.responsable_id || '';
     document.getElementById('res-date-livraison').value = o.date_livraison || '';
+    document.getElementById('res-date-livraison').dataset.min = o.date_reception ? o.date_reception.split('/').reverse().join('-') : ''; // pas de livraison avant la réception
     document.getElementById('res-commentaires').value = o.commentaires || '';
     document.getElementById('res-commentaire').value = o.commentaire_resolution || '';
     if(o.responsable_id && typeof chargerPerf === 'function') chargerPerf(o.responsable_id);

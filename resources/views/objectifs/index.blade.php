@@ -6,6 +6,8 @@
 <style>
 .ob-filtres{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ob-filtres select{padding:7px 10px;border:1px solid var(--bord);border-radius:9px;font-size:12.5px;background:#fff;font-family:inherit}
+.ob-periode{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--gris)}
+.ob-periode input{padding:6px 9px;border:1px solid var(--bord);border-radius:9px;font-size:12.5px;background:#fff;font-family:inherit;color:#1e293b}
 /* Bandeau de synthèse : chiffres sur une ligne, séparés par un filet */
 .ob-synthese{display:flex;flex-wrap:wrap;background:var(--carte);border:1px solid var(--bord);border-radius:12px;margin-bottom:16px}
 .ob-synthese>div{padding:12px 18px;border-right:1px solid #eef2f7}
@@ -95,9 +97,8 @@ $nbAuto = $liste->filter(fn($o) => !$o->avancementManuel())->count();
 {{-- Barre d'outils : filtres (appliqués au changement) et actions, en haut --}}
 <div class="ad-barre">
     <form class="ob-filtres" method="GET" action="{{ route('objectifs.index') }}">
-        <select name="periode" onchange="this.form.submit()" aria-label="Exercice">
-            @foreach($moisMenu as $val => $label)<option value="{{ $val }}" @selected($periode === $val)>{{ $label }}</option>@endforeach
-        </select>
+        <label class="ob-periode">Du <input type="date" name="du" value="{{ $du->toDateString() }}" onchange="this.form.requestSubmit()" aria-label="Début de la période"></label>
+        <label class="ob-periode">au <input type="date" name="au" value="{{ $au->toDateString() }}" onchange="this.form.requestSubmit()" aria-label="Fin de la période"></label>
         @if($estPilote && isset($collaborateurs))
         <select name="user_id" onchange="this.form.submit()" aria-label="Collaborateur">
             <option value="">Tous les collaborateurs</option>
@@ -112,8 +113,8 @@ $nbAuto = $liste->filter(fn($o) => !$o->avancementManuel())->count();
     <span class="espace"></span>
     @if($estPilote)
     <form method="POST" action="{{ route('objectifs.evaluer') }}" style="margin:0">@csrf
-        <input type="hidden" name="periode" value="{{ $periode }}">
-        <button class="btn-s" data-sans-icone title="Évaluer automatiquement les objectifs de l'exercice">Évaluer l'exercice</button>
+        <input type="hidden" name="du" value="{{ $du->toDateString() }}"><input type="hidden" name="au" value="{{ $au->toDateString() }}">
+        <button class="btn-s" data-sans-icone title="Évaluer automatiquement les objectifs de la période du {{ $du->format('d/m/Y') }} au {{ $au->format('d/m/Y') }}">Évaluer la période</button>
     </form>
     <button type="button" class="btn-p" data-sans-icone onclick="obNouveau()">{!! $icPlus !!} Assigner un objectif</button>
     @endif
@@ -304,7 +305,7 @@ $nbAuto = $liste->filter(fn($o) => !$o->avancementManuel())->count();
     </div>
 </div>
 @empty
-<div class="ad-panneau"><div class="ad-vide">Aucun objectif pour cet exercice.</div></div>
+<div class="ad-panneau"><div class="ad-vide">Aucun objectif sur cette période.</div></div>
 @endforelse
 
 {{-- ==================== FENÊTRES ==================== --}}
@@ -444,11 +445,11 @@ function obDetail(b, id) {
         [$bd, $bf] = \App\Services\ExerciceParc::bornes($k);
         $exos[] = [$bd->toDateString(), $bf->toDateString(), \App\Services\ExerciceParc::nom($k)];
     }
-    [$exoDeb, $exoFin] = \App\Services\ExerciceParc::bornes($periode);
+    [$exoDeb, $exoFin] = [$du, $au]; // valeurs proposées à la création : la période affichée
 @endphp
 var EXERCICES = @json($exos);
 var PROJETS = @json($projets->pluck('libelle', 'id'));
-// Valeurs proposées à la création : de l'exercice affiché (aujourd'hui s'il en fait partie) à sa fin ; librement modifiables
+// Valeurs proposées à la création : de la période affichée (aujourd'hui s'il en fait partie) à sa fin ; librement modifiables
 function obDatesParDefaut() {
     var auj = '{{ today()->toDateString() }}', b = ['{{ $exoDeb->toDateString() }}', '{{ $exoFin->toDateString() }}'];
     document.getElementById('fDebut').value = auj >= b[0] && auj <= b[1] ? auj : b[0];

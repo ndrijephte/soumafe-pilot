@@ -51,42 +51,42 @@ class ArchiveScrum
 
         $a = new self();
         $a->consolide = true;
-        $som = $a->c->feuille('Sommaire')->largeurs([14, 26, 13, 46, 15, 15, 15, 17, 15, 14, 14, 16])->couleurOnglet('12355B');
+        $som = $a->c->feuille('Sommaire')->largeurs([14, 13, 13, 13, 46, 15, 15, 15, 17, 15, 14, 14, 16])->couleurOnglet('12355B');
         $pb = $a->productBacklog($projet)->couleurOnglet('12355B')->lien('A1', $som->nom, 'Retour au sommaire');
 
-        $som->ligne([mb_strtoupper($projet->libelle)], X::TITRE)->fusionner(0, 11);
-        $som->ligne(['CLASSEUR SCRUM CONSOLIDÉ'], X::SOUS_TITRE)->fusionner(0, 11)->vide();
+        $som->ligne([mb_strtoupper($projet->libelle)], X::TITRE)->fusionner(0, 12);
+        $som->ligne(['CLASSEUR SCRUM CONSOLIDÉ'], X::SOUS_TITRE)->fusionner(0, 12)->vide();
         $som->ligne(['Responsable : ' . ($projet->responsable?->nomComplet() ?? '—') . '   ·   ' . $sprints->count() . ' sprint(s)   ·   Édité le ' . now()->format('d/m/Y H:i')
-            . '   ·   Cliquez sur une cérémonie pour ouvrir son onglet ; le titre de chaque onglet ramène ici.'])->fusionner(0, 11);
+            . '   ·   Cliquez sur une cérémonie pour ouvrir son onglet ; le titre de chaque onglet ramène ici.'])->fusionner(0, 12);
         $som->ligne(['Product Backlog', ''], X::LIEN)->fusionner(0, 1)->hauteur(20)->lien('A' . ($som->numero() - 1), $pb->nom)->vide();
-        $som->ligne(['Sprint', 'Période', 'Statut', 'Objectif', 'User stories livrées', 'Tâches réalisées', 'Story points livrés',
+        $som->ligne(['Sprint', 'Date de début', 'Date de fin', 'Statut', 'Objectif', 'User stories livrées', 'Tâches réalisées', 'Story points livrés',
             'Sprint Backlog', 'Planning', 'Dailys', 'Review', 'Rétrospective'], X::ENTETE)->figer($som->numero() - 1);
 
         foreach ($sprints->values() as $i => $s) {
             $s->setRelation('projet', $projet);
             $clos = $s->statut === 'termine';
             // Onglets du sprint, dans l'ordre des cérémonies : [colonne du sommaire => [feuille, libellé]]
-            $o = [7 => [$a->sprintBacklog($s), 'Ouvrir'], 8 => [$a->planning($s, false), 'Ouvrir']];
+            $o = [8 => [$a->sprintBacklog($s), 'Ouvrir'], 9 => [$a->planning($s, false), 'Ouvrir']];
             $dailys = $s->dailyScrums->filter(fn($d) => !$u || $d->visiblePour($u))->map(fn($d) => $a->daily($s, $d))->values();
-            if ($dailys->isNotEmpty()) $o[9] = [$dailys[0], $dailys->count() . ' daily' . ($dailys->count() > 1 ? 's' : '')];
-            if (isset($entames[$s->id . 'review_sprint'])) $o[10] = [$a->planning($s, true), 'Ouvrir'];
-            if (isset($entames[$s->id . 'retrospective'])) $o[11] = [$a->retrospective($s), 'Ouvrir'];
+            if ($dailys->isNotEmpty()) $o[10] = [$dailys[0], $dailys->count() . ' daily' . ($dailys->count() > 1 ? 's' : '')];
+            if (isset($entames[$s->id . 'review_sprint'])) $o[11] = [$a->planning($s, true), 'Ouvrir'];
+            if (isset($entames[$s->id . 'retrospective'])) $o[12] = [$a->retrospective($s), 'Ouvrir'];
 
             // Deux teintes d'onglets en alternance : le passage d'un sprint au suivant se voit dans la barre
             $teinte = $i % 2 ? 'B8C2CF' : '2E74B5';
             foreach ($dailys as $f) $f->couleurOnglet($teinte)->lien('C1', $som->nom, 'Retour au sommaire');
-            foreach ($o as $col => [$f]) if ($col !== 9) $f->couleurOnglet($teinte)->lien('A1', $som->nom, 'Retour au sommaire');
+            foreach ($o as $col => [$f]) if ($col !== 10) $f->couleurOnglet($teinte)->lien('A1', $som->nom, 'Retour au sommaire');
 
             $ind = ScrumService::indicateurs($s);
             $c = fn($v) => ['v' => $v, 's' => X::CENTRE];
-            $ligne = [['v' => 'Sprint ' . $s->numero, 's' => X::STORY], $c($s->date_debut->format('d/m/Y') . ' → ' . $s->date_fin->format('d/m/Y')), $c(self::statutSprint($s)), $s->objectif,
+            $ligne = [['v' => 'Sprint ' . $s->numero, 's' => X::STORY], $c($s->date_debut->format('d/m/Y')), $c($s->date_fin->format('d/m/Y')), $c(self::statutSprint($s)), $s->objectif,
                 $c($s->userStories->filter(fn($us) => $s->storyLivree($us))->count() . " / {$ind['stories']}"), $c("{$ind['realisees']} / {$ind['taches']} ({$ind['taux']} %)"), $c("{$ind['points_faits']} / {$ind['points']}")];
-            foreach (range(7, 11) as $col) $ligne[$col] = isset($o[$col]) ? ['v' => $o[$col][1], 's' => X::LIEN] : $c($clos ? ($col === 9 ? 'Aucun' : 'Non rédigée') : '—');
+            foreach (range(8, 12) as $col) $ligne[$col] = isset($o[$col]) ? ['v' => $o[$col][1], 's' => X::LIEN] : $c($clos ? ($col === 10 ? 'Aucun' : 'Non rédigée') : '—');
             $n = $som->numero();
             $som->ligne($ligne, X::CELLULE);
             foreach ($o as $col => [$f]) $som->lien(FeuilleXlsx::col($col) . $n, $f->nom);
         }
-        if ($sprints->isEmpty()) $som->ligne(['Aucun sprint pour ce projet.'])->fusionner(0, 11);
+        if ($sprints->isEmpty()) $som->ligne(['Aucun sprint pour ce projet.'])->fusionner(0, 12);
         return $a->c;
     }
 
@@ -280,7 +280,9 @@ class ArchiveScrum
         $f->ligne(["SPRINT {$sprint->numero} BACKLOG"], X::SOUS_TITRE)->fusionner(0, 9)->vide();
         $this->fiche($f, $l, [
             ['Objectif du sprint', $sprint->objectif, 0, 3],
-            ['Dates et durée', 'Du ' . $sprint->date_debut->format('d/m/Y') . ' au ' . $sprint->date_fin->format('d/m/Y') . ' - ' . $sprint->dureeJours() . ' jours ouvrés', 4, 8],
+            ['Date de début', $sprint->date_debut->format('d/m/Y'), 4, 5],
+            ['Date de fin', $sprint->date_fin->format('d/m/Y'), 6, 7],
+            ['Durée', $sprint->dureeJours() . ' jours ouvrés', 8, 8],
             ['Story points engagés', $sprint->pointsEngages() . ' pts - ' . $sprint->userStories->count() . ' user story(s)', 9, 9],
         ]);
         $f->ligne(['N°', 'Module', 'Profil / Acteur', 'User Story', 'Priorité MoSCoW', 'Story points', 'DoR', 'Statut', 'Exigences fonctionnelles', 'Tâches techniques'], X::ENTETE);

@@ -58,16 +58,19 @@
 <div class="no-print">
     <h3>Options d'impression</h3>
     <form method="GET" action="{{ route('reporting.imprimer') }}" id="optForm">
-        <input type="hidden" name="periode" value="{{ $periode }}">
-        <input type="hidden" name="date_debut" value="{{ $debut->format('Y-m-d') }}">
-        <input type="hidden" name="date_fin" value="{{ $fin->format('Y-m-d') }}">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:#475569">
+            <strong>Période :</strong>
+            <label>Du <input type="date" name="du" value="{{ $debut->format('Y-m-d') }}" required></label>
+            <label>au <input type="date" name="au" value="{{ $fin->format('Y-m-d') }}" required></label>
+        </div>
 
         <div style="margin-bottom:8px;font-size:12px;font-weight:600;color:#475569">Sections à inclure :</div>
         <div class="opt-grid">
-            <label><input type="checkbox" name="sections[]" value="kpi" {{ in_array('kpi', $sections) ? 'checked' : '' }}> KPI globaux</label>
+            <label><input type="checkbox" name="sections[]" value="kpi" {{ in_array('kpi', $sections) ? 'checked' : '' }}> Production</label>
             <label><input type="checkbox" name="sections[]" value="collaborateurs" {{ in_array('collaborateurs', $sections) ? 'checked' : '' }}> Collaborateurs</label>
             <label><input type="checkbox" name="sections[]" value="projets" {{ in_array('projets', $sections) ? 'checked' : '' }}> Projets</label>
             <label><input type="checkbox" name="sections[]" value="sprints" {{ in_array('sprints', $sections) ? 'checked' : '' }}> Sprints</label>
+            <label><input type="checkbox" name="sections[]" value="observations" {{ in_array('observations', $sections) ? 'checked' : '' }}> Observations</label>
             <label><input type="checkbox" name="sections[]" value="absences" {{ in_array('absences', $sections) ? 'checked' : '' }}> Absences</label>
             <label><input type="checkbox" name="sections[]" value="evenements" {{ in_array('evenements', $sections) ? 'checked' : '' }}> &Eacute;v&eacute;nements</label>
         </div>
@@ -82,7 +85,9 @@
             <label><input type="checkbox" name="cols_collab[]" value="bloquees" {{ in_array('bloquees', $colsCollab) ? 'checked' : '' }}> Bloqu&eacute;es</label>
             <label><input type="checkbox" name="cols_collab[]" value="taux" {{ in_array('taux', $colsCollab) ? 'checked' : '' }}> Taux</label>
             <label><input type="checkbox" name="cols_collab[]" value="objectifs" {{ in_array('objectifs', $colsCollab) ? 'checked' : '' }}> Objectifs</label>
-            <label><input type="checkbox" name="cols_collab[]" value="assiduite" {{ in_array('assiduite', $colsCollab) ? 'checked' : '' }}> Assiduit&eacute;</label>
+            <label><input type="checkbox" name="cols_collab[]" value="assiduite" {{ in_array('assiduite', $colsCollab) ? 'checked' : '' }}> Saisie</label>
+            <label><input type="checkbox" name="cols_collab[]" value="presence" {{ in_array('presence', $colsCollab) ? 'checked' : '' }}> Pr&eacute;sence</label>
+            <label><input type="checkbox" name="cols_collab[]" value="observations" {{ in_array('observations', $colsCollab) ? 'checked' : '' }}> Observations</label>
         </div>
 
         <div style="display:flex;gap:8px;margin-top:12px">
@@ -96,7 +101,7 @@
 <div class="entete">
     <div>
         <h1>SOUMAFE - Reporting d'activit&eacute;</h1>
-        <div class="sous">P&eacute;riode : {{ $debut->translatedFormat('d F Y') }} - {{ $fin->translatedFormat('d F Y') }}</div>
+        <div class="sous">Du {{ $debut->translatedFormat('d F Y') }} au {{ $fin->translatedFormat('d F Y') }}</div>
     </div>
     <div class="meta">
         <div>G&eacute;n&eacute;r&eacute; le {{ now()->translatedFormat('d/m/Y à H:i') }}</div>
@@ -107,7 +112,7 @@
 {{-- KPI --}}
 @if(in_array('kpi', $sections))
 <div class="section">
-    <div class="section-titre">Indicateurs cl&eacute;s</div>
+    <div class="section-titre">Production <span style="font-weight:400;font-size:11px;color:#64748b">— les trois derniers chiffres sont la situation à la date d'édition</span></div>
     <div class="kpi-row">
         <div class="kpi-box"><div class="val">{{ $creees }}</div><div class="lab">T&acirc;ches cr&eacute;&eacute;es</div></div>
         <div class="kpi-box ok"><div class="val">{{ $terminees }}</div><div class="lab">T&acirc;ches termin&eacute;es</div></div>
@@ -135,7 +140,9 @@
             @if(in_array('bloquees', $colsCollab))<th>Bloq.</th>@endif
             @if(in_array('taux', $colsCollab))<th>Taux</th>@endif
             @if(in_array('objectifs', $colsCollab))<th>Objectifs</th>@endif
-            @if(in_array('assiduite', $colsCollab))<th>Assiduit&eacute;</th>@endif
+            @if(in_array('assiduite', $colsCollab))<th>Saisie</th>@endif
+            @if(in_array('presence', $colsCollab))<th>Pr&eacute;sence</th><th>Ponctualit&eacute;</th>@endif
+            @if(in_array('observations', $colsCollab))<th>Obs. re&ccedil;ues</th><th>Obs. r&eacute;solues</th>@endif
         </tr></thead>
         <tbody>
         @foreach($collaborateurs as $c)
@@ -161,6 +168,10 @@
             @if(in_array('assiduite', $colsCollab))
             <td><span class="badge {{ $s['assiduite'] >= 80 ? 'b-ok' : ($s['assiduite'] >= 50 ? 'b-warn' : 'b-ko') }}">{{ $s['assiduite'] }}%</span></td>
             @endif
+            @if(in_array('presence', $colsCollab))
+            <td>{{ $s['pointe'] ? $s['taux_presence'] . '%' : '—' }}</td><td>{{ $s['pointe'] ? $s['taux_ponctualite'] . '%' : '—' }}</td>
+            @endif
+            @if(in_array('observations', $colsCollab))<td>{{ $s['obs_recues'] }}</td><td>{{ $s['obs_resolues'] }}</td>@endif
         </tr>
         @endforeach
         </tbody>
@@ -173,12 +184,13 @@
 <div class="section">
     <div class="section-titre">R&eacute;partition par projet</div>
     <table>
-        <thead><tr><th>Projet</th><th>T&acirc;ches</th><th>Termin.</th><th>Retard</th><th>Bloq.</th><th>Progression</th></tr></thead>
+        <thead><tr><th>Projet</th><th>Termin&eacute;es (p&eacute;riode)</th><th>T&acirc;ches</th><th>Termin&eacute;es (cumul)</th><th>Retard</th><th>Bloq.</th><th>Progression</th></tr></thead>
         <tbody>
         @foreach($projets as $p)
         @php $pct = $p->taches_count > 0 ? round(($p->terminees_count / $p->taches_count) * 100) : 0; @endphp
         <tr>
             <td><strong>{{ $p->libelle }}</strong></td>
+            <td><strong>{{ $p->terminees_periode_count }}</strong></td>
             <td>{{ $p->taches_count }}</td>
             <td>{{ $p->terminees_count }}</td>
             <td>@if($p->en_retard_count > 0)<span class="badge b-ko">{{ $p->en_retard_count }}</span>@else - @endif</td>
@@ -215,6 +227,33 @@
         @endforeach
         </tbody>
     </table>
+</div>
+@endif
+
+{{-- Observations --}}
+@if(in_array('observations', $sections))
+<div class="section">
+    <div class="section-titre">Observations re&ccedil;ues sur la p&eacute;riode ({{ $obsStats['recues'] }})
+        <span style="font-weight:400;font-size:11px;color:#64748b">— {{ $obsStats['resolues'] }} résolue(s) sur la période · {{ $obsStats['ouvertes'] }} ouverte(s) et {{ $obsStats['hors_delai'] }} hors délai à ce jour</span></div>
+    @if($observations->isNotEmpty())
+    <table>
+        <thead><tr><th>Code</th><th>Re&ccedil;ue le</th><th>Projet</th><th>Observation</th><th>Priorit&eacute;</th><th>Statut</th><th>Responsable</th><th>Livraison pr&eacute;vue</th></tr></thead>
+        <tbody>
+        @foreach($observations as $o)
+        <tr>
+            <td><strong>{{ $o->code }}</strong></td>
+            <td>{{ $o->date_reception->format('d/m/Y') }}</td>
+            <td>{{ $o->projet?->libelle ?? '—' }}</td>
+            <td>{{ \Illuminate\Support\Str::limit($o->description, 140) }}</td>
+            <td>{{ $o->prioriteLibelle() }}</td>
+            <td>{{ $o->statutLibelle() }}</td>
+            <td>{{ $o->responsable?->nomComplet() ?? '—' }}</td>
+            <td>{{ $o->date_livraison?->format('d/m/Y') ?? '—' }}</td>
+        </tr>
+        @endforeach
+        </tbody>
+    </table>
+    @endif
 </div>
 @endif
 

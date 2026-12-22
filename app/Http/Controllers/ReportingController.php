@@ -1,217 +1,92 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Absence, ConfirmationTache, Evenement, JourFerie, JourSaisie, Objectif, Pointage, Projet, Sprint, Tache, User};
+use App\Models\{Absence, ConfirmationTache, Evenement, JourFerie, JourSaisie, Objectif, Observation, Pointage, Projet, Sprint, Tache, User};
+use App\Services\{CalendrierTravail, PeriodeExercice};
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 
+/**
+ * Reporting & indicateurs : une période Du / Au (par défaut l'exercice en cours), comme le tableau de bord,
+ * les échéances et les objectifs. Les flux (créé, terminé, reçu, résolu…) suivent la période ;
+ * la « situation à date » (retard ouvert, blocages, cumul) est annoncée comme telle.
+ */
 class ReportingController extends Controller
 {
     public function index(Request $r)
     {
         abort_unless($r->user()->estPilote(), 403);
-
-        $periode = $r->get('periode', 'exercice');
-        [$debut, $fin] = $this->bornesPeriode($periode, $r->get('date_debut'), $r->get('date_fin'));
-        $exercice = $periode === 'exercice';
-
-        // ─── KPI globaux sur la période ───
-        $terminees = 0; $creees = 0; $enRetardClotures = 0; $anticipees = 0; $aTemps = 0;
-        $tauxGlobal = 0; $bloquees = 0; $enRetardOuvert = 0;
-
-        if (Schema::hasTable('taches')) {
-            $tachesPeriode = $this->tachesTermineesPeriode($debut, $fin, $exercice);
-            $terminees = (clone $tachesPeriode)->count();
-            $creees = Tache::whereBetween('created_at', [$debut, $fin])->count();
-
-            if (Schema::hasColumn('taches', 'qualification')) {
-                $enRetardClotures = (clone $tachesPeriode)->where('qualification', 'en_retard')->count();
-                $anticipees = (clone $tachesPeriode)->where('qualification', 'anticipee')->count();
-                $aTemps = (clone $tachesPeriode)->where('qualification', 'a_temps')->count();
-            }
-
-            $totalActives = Tache::whereIn('statut', ['a_faire', 'en_cours', 'bloque', 'termine'])->count();
-            $totalTerminees = Tache::where('statut', 'termine')->count();
-            $tauxGlobal = $totalActives > 0 ? round(($totalTerminees / $totalActives) * 100) : 0;
-
-            $bloquees = Tache::where('statut', 'bloque')->count();
-            $enRetardOuvert = Tache::enRetard()->count();
-        }
-
-        // ─── Par collaborateur ───
-        $collaborateurs = User::where('actif', true)
-            ->whereNotIn('role', ['direction', 'invite'])
-            ->with('pole')
-            ->orderBy('name')->get()
-            ->map(function ($u) use ($debut, $fin, $exercice) {
-                $total = Tache::where('user_id', $u->id)->count();
-                $term = Tache::where('user_id', $u->id)->where('statut', 'termine')->count();
-                $termPeriode = $this->tachesTermineesPeriode($debut, $fin, $exercice)->where('user_id', $u->id)->count();
-                $retard = Tache::where('user_id', $u->id)->enRetard()->count();
-                $bloq = Tache::where('user_id', $u->id)->where('statut', 'bloque')->count();
-
-                // Score OKR unifié (individuel + projet) du mois en cours
-                $scoreObj = null;
-                $nbObjAtteints = 0;
-                $nbObjTotal = 0;
-                if (Schema::hasTable('objectifs') && Schema::hasColumn('objectifs', 'type')) {
-                    $moisCourant = Objectif::periodeCourante();
-                    $tousObj = Objectif::with('resultats')
-                        ->where('user_id', $u->id)
-                        ->couvrant($moisCourant)->get();
-                    if ($tousObj->isNotEmpty()) {
-                        $scoreObj = Objectif::scoreGroupe($tousObj);
-                        $nbObjTotal = $tousObj->count();
-                        $nbObjAtteints = $tousObj->where('evaluation', 'atteint')->count();
-                    }
-                }
-
-                $assiduite = $this->assiduitePeriode($u->id, $debut, $fin);
-
-                // Productivité = tâches terminées sur la période / jours ouvrés
-                $joursOuvresPeriode = 0;
-                $cp = $debut->copy();
-                $ep = $fin->copy()->min(today());
-                while ($cp->lte($ep)) {
-                    if (\App\Services\CalendrierTravail::estJourTravaille($cp)) $joursOuvresPeriode++;
-                    $cp->addDay();
-                }
-                $productivite = $joursOuvresPeriode > 0 ? round($termPeriode / $joursOuvresPeriode, 1) : 0;
-
-                $u->setAttribute('stats', [
-                    'total' => $total,
-                    'terminees' => $term,
-                    'terminees_periode' => $termPeriode,
-                    'en_retard' => $retard,
-                    'bloquees' => $bloq,
-                    'taux' => $total > 0 ? round(($term / $total) * 100) : 0,
-                    'score_objectifs' => $scoreObj,
-                    'nb_obj_atteints' => $nbObjAtteints,
-                    'nb_obj_total' => $nbObjTotal,
-                    'productivite' => $productivite,
-                    'assiduite' => $assiduite,
-                ]);
-                return $u;
-            });
-
-        // ─── Par projet ───
-        $projets = Projet::where('statut', 'actif')
-            ->whereHas('taches')
-            ->withCount([
-                'taches',
-                'taches as terminees_count' => fn ($q) => $q->where('statut', 'termine'),
-                'taches as en_retard_count' => fn ($q) => $q->enRetard(),
-                'taches as bloquees_count' => fn ($q) => $q->where('statut', 'bloque'),
-            ])->orderBy('libelle')->get();
-
-        // ─── Sprints en cours ───
-        $sprints = Sprint::where('statut', 'en_cours')->with('projet')->get()->map(function ($s) {
-            $total = Tache::where('sprint_id', $s->id)->count();
-            $term = Tache::where('sprint_id', $s->id)->where('statut', 'termine')->count();
-            $s->stats_total = $total;
-            $s->stats_terminees = $term;
-            $s->progression = $total > 0 ? round(($term / $total) * 100) : 0;
-            $s->jours_restants = $s->date_fin ? (int) max(0, now()->diffInDays($s->date_fin, false)) : null;
-            return $s;
-        });
-
-        // ─── Absences sur la période ───
-        $absences = collect();
-        if (Schema::hasTable('absences')) {
-            $absences = Absence::with(['user', 'declarant'])
-                ->where(function ($q) use ($debut, $fin) {
-                    $q->whereBetween('date_debut', [$debut, $fin])
-                      ->orWhereBetween('date_fin', [$debut, $fin])
-                      ->orWhere(function ($q2) use ($debut, $fin) {
-                          $q2->whereDate('date_debut', '<=', $debut)
-                              ->whereDate('date_fin', '>=', $fin);
-                      });
-                })
-                ->orderByDesc('date_debut')->get();
-        }
-
-        // ─── Événements de la période ───
-        $evenements = collect();
-        if (Schema::hasTable('evenements')) {
-            $evenements = Evenement::with('user')
-                ->whereBetween('date', [$debut, $fin])
-                ->orderByDesc('date')->get();
-        }
-
-        // ─── Assiduité pointage ───
-        $pointageStats = collect();
-        if (Schema::hasTable('pointages')) {
-            $collabIds = $collaborateurs->pluck('id');
-            $pointages = Pointage::whereBetween('date', [$debut, $fin])
-                ->whereIn('user_id', $collabIds)->get();
-
-            $joursSpeciaux = Schema::hasTable('jours_ouvrables_speciaux')
-                ? \App\Models\JourOuvrableSpecial::dansLaPeriode($debut, $fin) : collect();
-
-            $pointageStats = $collaborateurs->map(function ($u) use ($pointages, $debut, $fin, $joursSpeciaux) {
-                $up = $pointages->where('user_id', $u->id);
-                $presents = $up->where('statut', 'present')->count();
-                $retards = $up->where('statut', 'retard')->count();
-                $sortisTot = $up->where('statut', 'sorti_tot')->count();
-                $absents = $up->where('statut', 'absent')->count();
-                $totalPointes = $up->count();
-
-                // Jours ouvrés dans la période (+ jours spéciaux)
-                $ouvres = 0;
-                $c = $debut->copy();
-                $endDate = $fin->copy()->min(today());
-                while ($c->lte($endDate)) {
-                    if (\App\Services\CalendrierTravail::estJourTravaille($c) || $joursSpeciaux->contains($c->toDateString())) $ouvres++;
-                    $c->addDay();
-                }
-                $tauxPresence = $ouvres > 0 ? round((($presents + $retards + $sortisTot) / $ouvres) * 100) : 0;
-                $tauxPonctualite = ($presents + $retards + $sortisTot) > 0
-                    ? round(($presents / ($presents + $retards + $sortisTot)) * 100) : 0;
-
-                return [
-                    'user' => $u,
-                    'presents' => $presents,
-                    'retards' => $retards,
-                    'sortis_tot' => $sortisTot,
-                    'absents' => $absents,
-                    'ouvres' => $ouvres,
-                    'taux_presence' => $tauxPresence,
-                    'taux_ponctualite' => $tauxPonctualite,
-                ];
-            });
-        }
-
-        return view('reporting.index', compact(
-            'periode', 'debut', 'fin',
-            'terminees', 'creees', 'enRetardClotures', 'anticipees', 'aTemps',
-            'tauxGlobal', 'bloquees', 'enRetardOuvert',
-            'collaborateurs', 'projets', 'sprints', 'absences', 'evenements',
-            'pointageStats'
-        ));
+        [$debut, $fin] = $this->periodeDemandee($r);
+        return view('reporting.index', $this->donnees($debut, $fin) + [
+            'periodeSel' => $this->selecteur($debut, $fin, route('reporting.index')),
+        ]);
     }
 
-    /** Vue imprimable (PDF via navigateur) avec colonnes filtrables. */
+    /** Vue imprimable (PDF via navigateur) avec sections et colonnes au choix. */
     public function imprimer(Request $r)
     {
         abort_unless($r->user()->estPilote(), 403);
+        [$debut, $fin] = $this->periodeDemandee($r);
 
-        $periode = $r->get('periode', 'exercice');
-        [$debut, $fin] = $this->bornesPeriode($periode, $r->get('date_debut'), $r->get('date_fin'));
-        $exercice = $periode === 'exercice';
-
-        // Sections sélectionnées (par défaut toutes)
-        $sections = $r->get('sections', ['kpi', 'collaborateurs', 'projets', 'sprints', 'absences', 'evenements']);
+        $sections = $r->get('sections', ['kpi', 'collaborateurs', 'projets', 'observations', 'absences', 'evenements']);
         if (is_string($sections)) $sections = explode(',', $sections);
-
-        // Colonnes collaborateurs sélectionnées
-        $colsCollab = $r->get('cols_collab', ['nom', 'pole', 'total', 'periode', 'retard', 'bloquees', 'taux', 'objectifs', 'assiduite']);
+        $colsCollab = $r->get('cols_collab', ['nom', 'pole', 'periode', 'retard', 'bloquees', 'taux', 'objectifs', 'assiduite', 'presence', 'observations']);
         if (is_string($colsCollab)) $colsCollab = explode(',', $colsCollab);
 
-        // Mêmes données que index()
-        $terminees = 0; $creees = 0; $enRetardClotures = 0; $anticipees = 0; $aTemps = 0;
-        $tauxGlobal = 0; $bloquees = 0; $enRetardOuvert = 0;
+        return view('reporting.imprimer', $this->donnees($debut, $fin) + compact('sections', 'colsCollab'));
+    }
 
+    /**
+     * Période demandée : du / au (AAAA-MM-JJ), sinon les anciens paramètres (periode, date_debut, date_fin),
+     * sinon l'exercice en cours. Une fin antérieure au début est ramenée au début.
+     */
+    private function periodeDemandee(Request $r): array
+    {
+        $date = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? Carbon::createFromFormat('Y-m-d', $v) : null;
+        $du = $date($r->du) ?? $date($r->date_debut);
+        $au = $date($r->au) ?? $date($r->date_fin);
+        if (!$du || !$au) {
+            [$du, $au] = match ($r->get('periode')) {
+                'mois' => [today()->startOfMonth(), today()->endOfMonth()],
+                'trimestre' => [today()->firstOfQuarter(), today()->lastOfQuarter()],
+                'semaine' => [today()->startOfWeek(), today()->endOfWeek()],
+                default => PeriodeExercice::bornes(today()),
+            };
+        }
+        $du = $du->copy()->startOfDay();
+        $au = $au->copy()->endOfDay();
+        if ($au->lt($du)) $au = $du->copy()->endOfDay();
+        return [$du, $au];
+    }
+
+    /** Données du sélecteur de période (même composant que le tableau de bord). */
+    private function selecteur(Carbon $du, Carbon $au, string $action): array
+    {
+        $estExercice = $this->estExercice($du, $au);
+        return [
+            'du' => $du->toDateString(), 'au' => $au->toDateString(),
+            'libelle' => $estExercice ? PeriodeExercice::nom($du) . ' (' . PeriodeExercice::libelle($du) . ')' : 'Du ' . $du->format('d/m/Y') . ' au ' . $au->format('d/m/Y'),
+            'courante' => $estExercice && $du->isSameDay(PeriodeExercice::bornes(today())[0]),
+            'exercices' => collect(range(0, 11))->map(fn($i) => PeriodeExercice::bornes(today()->copy()->subMonthsNoOverflow($i)))
+                ->map(fn($b) => ['du' => $b[0]->toDateString(), 'au' => $b[1]->toDateString(), 'nom' => PeriodeExercice::nom($b[0])])->unique('du')->values(),
+            'action' => $action,
+        ];
+    }
+
+    private function estExercice(Carbon $du, Carbon $au): bool
+    {
+        [$d, $f] = PeriodeExercice::bornes($du);
+        return $d->isSameDay($du) && $f->isSameDay($au);
+    }
+
+    /** Toutes les données du reporting sur [début, fin], communes à l'écran et à l'impression. */
+    private function donnees(Carbon $debut, Carbon $fin): array
+    {
+        $exercice = $this->estExercice($debut, $fin);
+
+        // ─── Tâches : flux de la période et situation à date ───
+        $terminees = $creees = $enRetardClotures = $anticipees = $aTemps = $tauxGlobal = $bloquees = $enRetardOuvert = 0;
         if (Schema::hasTable('taches')) {
             $tachesPeriode = $this->tachesTermineesPeriode($debut, $fin, $exercice);
             $terminees = (clone $tachesPeriode)->count();
@@ -222,82 +97,116 @@ class ReportingController extends Controller
                 $aTemps = (clone $tachesPeriode)->where('qualification', 'a_temps')->count();
             }
             $totalActives = Tache::whereIn('statut', ['a_faire', 'en_cours', 'bloque', 'termine'])->count();
-            $totalTerminees = Tache::where('statut', 'termine')->count();
-            $tauxGlobal = $totalActives > 0 ? round(($totalTerminees / $totalActives) * 100) : 0;
+            $tauxGlobal = $totalActives > 0 ? round(Tache::where('statut', 'termine')->count() / $totalActives * 100) : 0;
             $bloquees = Tache::where('statut', 'bloque')->count();
             $enRetardOuvert = Tache::enRetard()->count();
         }
 
-        $collaborateurs = User::where('actif', true)
-            ->whereNotIn('role', ['direction', 'invite'])
+        // ─── Équipe : tâches, objectifs, saisie, présence et observations, une ligne par collaborateur ───
+        $joursOuvres = 0;
+        for ($c = $debut->copy(), $e = $fin->copy()->min(today()); $c->lte($e); $c->addDay()) {
+            if (CalendrierTravail::estJourTravaille($c)) $joursOuvres++;
+        }
+        $joursSpeciaux = Schema::hasTable('jours_ouvrables_speciaux') ? \App\Models\JourOuvrableSpecial::dansLaPeriode($debut, $fin) : collect();
+        $ouvresPointage = 0;
+        for ($c = $debut->copy(), $e = $fin->copy()->min(today()); $c->lte($e); $c->addDay()) {
+            if (CalendrierTravail::estJourTravaille($c) || $joursSpeciaux->contains($c->toDateString())) $ouvresPointage++;
+        }
+        $avecObs = Schema::hasTable('observations');
+        $pointages = Schema::hasTable('pointages') ? Pointage::whereBetween('date', [$debut, $fin])->get()->groupBy('user_id') : collect();
+
+        $collaborateurs = User::where('actif', true)->whereNotIn('role', ['direction', 'invite'])
             ->with('pole')->orderBy('name')->get()
-            ->map(function ($u) use ($debut, $fin, $exercice) {
+            ->map(function ($u) use ($debut, $fin, $exercice, $joursOuvres, $ouvresPointage, $pointages, $avecObs) {
                 $total = Tache::where('user_id', $u->id)->count();
                 $term = Tache::where('user_id', $u->id)->where('statut', 'termine')->count();
                 $termPeriode = $this->tachesTermineesPeriode($debut, $fin, $exercice)->where('user_id', $u->id)->count();
-                $retard = Tache::where('user_id', $u->id)->enRetard()->count();
-                $bloq = Tache::where('user_id', $u->id)->where('statut', 'bloque')->count();
-                $scoreObj = null;
+
+                // Objectifs (individuels et projet) qui chevauchent la période
+                $scoreObj = null; $nbObjAtteints = 0; $nbObjTotal = 0;
                 if (Schema::hasTable('objectifs')) {
-                    $moisCourant = Objectif::periodeCourante();
-                    $objs = Objectif::where('user_id', $u->id)->couvrant($moisCourant)->where('type', 'individuel')->get();
-                    $sommePond = $objs->sum('ponderation');
-                    $scoreObj = $sommePond > 0 ? round($objs->sum(fn($o) => $o->avancement * $o->ponderation / 100)) : null;
+                    $objs = Objectif::with('resultats')->where('user_id', $u->id)->entre($debut, $fin)->get();
+                    if ($objs->isNotEmpty()) {
+                        $scoreObj = Objectif::scoreGroupe($objs);
+                        $nbObjTotal = $objs->count();
+                        $nbObjAtteints = $objs->where('evaluation', 'atteint')->count();
+                    }
                 }
-                $assiduite = $this->assiduitePeriode($u->id, $debut, $fin);
+
+                // Présence (pointage) sur la période
+                $up = $pointages->get($u->id, collect());
+                $presents = $up->where('statut', 'present')->count();
+                $retards = $up->where('statut', 'retard')->count();
+                $sortisTot = $up->where('statut', 'sorti_tot')->count();
+                $venus = $presents + $retards + $sortisTot;
+
                 $u->setAttribute('stats', [
                     'total' => $total, 'terminees' => $term, 'terminees_periode' => $termPeriode,
-                    'en_retard' => $retard, 'bloquees' => $bloq,
-                    'taux' => $total > 0 ? round(($term / $total) * 100) : 0,
-                    'score_objectifs' => $scoreObj, 'assiduite' => $assiduite,
+                    'en_retard' => Tache::where('user_id', $u->id)->enRetard()->count(),
+                    'bloquees' => Tache::where('user_id', $u->id)->where('statut', 'bloque')->count(),
+                    'taux' => $total > 0 ? round($term / $total * 100) : 0,
+                    'score_objectifs' => $scoreObj, 'nb_obj_atteints' => $nbObjAtteints, 'nb_obj_total' => $nbObjTotal,
+                    'productivite' => $joursOuvres > 0 ? round($termPeriode / $joursOuvres, 1) : 0,
+                    'assiduite' => $this->assiduitePeriode($u->id, $debut, $fin),
+                    'pointe' => $up->isNotEmpty(),
+                    'presents' => $presents, 'retards' => $retards, 'sortis_tot' => $sortisTot,
+                    'absents' => $up->where('statut', 'absent')->count(),
+                    'taux_presence' => $ouvresPointage > 0 ? round($venus / $ouvresPointage * 100) : 0,
+                    'taux_ponctualite' => $venus > 0 ? round($presents / $venus * 100) : 0,
+                    'obs_recues' => $avecObs ? Observation::where('responsable_id', $u->id)->whereBetween('date_reception', [$debut->toDateString(), $fin->toDateString()])->count() : 0,
+                    'obs_resolues' => $avecObs ? Observation::where('resolu_par', $u->id)->whereBetween('resolu_le', [$debut, $fin])->count() : 0,
                 ]);
                 return $u;
             });
 
-        $projets = Projet::where('statut', 'actif')->whereHas('taches')
-            ->withCount([
-                'taches',
-                'taches as terminees_count' => fn ($q) => $q->where('statut', 'termine'),
-                'taches as en_retard_count' => fn ($q) => $q->enRetard(),
-                'taches as bloquees_count' => fn ($q) => $q->where('statut', 'bloque'),
-            ])->orderBy('libelle')->get();
-
+        // ─── Projets, avec leur sprint en cours ───
         $sprints = Sprint::where('statut', 'en_cours')->with('projet')->get()->map(function ($s) {
             $total = Tache::where('sprint_id', $s->id)->count();
             $term = Tache::where('sprint_id', $s->id)->where('statut', 'termine')->count();
             $s->stats_total = $total;
             $s->stats_terminees = $term;
-            $s->progression = $total > 0 ? round(($term / $total) * 100) : 0;
+            $s->progression = $total > 0 ? round($term / $total * 100) : 0;
+            $s->jours_restants = $s->date_fin ? (int) max(0, now()->diffInDays($s->date_fin, false)) : null;
             return $s;
         });
+        $projets = Projet::where('statut', 'actif')
+            ->where(fn($q) => $q->whereHas('taches')->orWhereIn('id', $sprints->pluck('projet_id')))
+            ->withCount([
+                'taches',
+                'taches as terminees_count' => fn($q) => $q->where('statut', 'termine'),
+                'taches as terminees_periode_count' => fn($q) => $q->where('statut', 'termine')->whereBetween('date_fin_reelle', [$debut, $fin]),
+                'taches as en_retard_count' => fn($q) => $q->enRetard(),
+                'taches as bloquees_count' => fn($q) => $q->where('statut', 'bloque'),
+            ])->orderBy('libelle')->get()
+            ->each(fn($p) => $p->setRelation('sprintsEnCours', $sprints->where('projet_id', $p->id)->values()));
 
-
-
-        $absences = collect();
-        if (Schema::hasTable('absences')) {
-            $absences = Absence::with(['user', 'declarant'])
-                ->where(function ($q) use ($debut, $fin) {
-                    $q->whereBetween('date_debut', [$debut, $fin])
-                      ->orWhereBetween('date_fin', [$debut, $fin])
-                      ->orWhere(function ($q2) use ($debut, $fin) {
-                          $q2->whereDate('date_debut', '<=', $debut)
-                              ->whereDate('date_fin', '>=', $fin);
-                      });
-                })
-                ->orderByDesc('date_debut')->get();
+        // ─── Observations : reçues sur la période, résolues sur la période, encore ouvertes ───
+        $observations = collect(); $obsStats = ['recues' => 0, 'resolues' => 0, 'ouvertes' => 0, 'hors_delai' => 0, 'critiques' => 0];
+        if ($avecObs) {
+            $observations = Observation::with(['projet', 'responsable'])
+                ->whereBetween('date_reception', [$debut->toDateString(), $fin->toDateString()])
+                ->orderByDesc('date_reception')->orderByDesc('id')->get();
+            $ouvertes = fn() => Observation::whereNotIn('statut', ['resolu', 'rejete']);
+            $obsStats = [
+                'recues' => $observations->count(),
+                'resolues' => Observation::whereBetween('resolu_le', [$debut, $fin])->count(),
+                'ouvertes' => $ouvertes()->count(),
+                'hors_delai' => $ouvertes()->whereNotNull('date_livraison')->whereDate('date_livraison', '<', today())->count(),
+                'critiques' => $observations->whereIn('priorite', ['critique', 'haute', 'Critique', 'Haute'])->count(),
+            ];
         }
 
-        $evenements = collect();
-        if (Schema::hasTable('evenements')) {
-            $evenements = Evenement::with('user')->whereBetween('date', [$debut, $fin])->orderByDesc('date')->get();
-        }
+        // ─── Absences et événements de la période ───
+        $absences = Schema::hasTable('absences')
+            ? Absence::with(['user', 'declarant'])->whereDate('date_debut', '<=', $fin)->whereDate('date_fin', '>=', $debut)->orderByDesc('date_debut')->get()
+            : collect();
+        $evenements = Schema::hasTable('evenements')
+            ? Evenement::with('user')->whereBetween('date', [$debut, $fin])->orderByDesc('date')->get()
+            : collect();
 
-        return view('reporting.imprimer', compact(
-            'periode', 'debut', 'fin', 'sections', 'colsCollab',
-            'terminees', 'creees', 'enRetardClotures', 'anticipees', 'aTemps',
-            'tauxGlobal', 'bloquees', 'enRetardOuvert',
-            'collaborateurs', 'projets', 'sprints', 'absences', 'evenements'
-        ));
+        return compact('debut', 'fin', 'exercice',
+            'terminees', 'creees', 'enRetardClotures', 'anticipees', 'aTemps', 'tauxGlobal', 'bloquees', 'enRetardOuvert',
+            'collaborateurs', 'projets', 'sprints', 'observations', 'obsStats', 'absences', 'evenements');
     }
 
     /**
@@ -314,20 +223,6 @@ class ReportingController extends Controller
             ->orWhereIn('sprint_id', $sprints));
     }
 
-    private function bornesPeriode(string $p, ?string $d, ?string $f): array
-    {
-        return match ($p) {
-            'exercice' => \App\Services\PeriodeExercice::bornes(today()),
-            'mois' => [today()->startOfMonth(), today()->endOfMonth()],
-            'trimestre' => [today()->firstOfQuarter(), today()->lastOfQuarter()],
-            'personnalise' => [
-                Carbon::parse($d ?? today()->subDays(30)->format('Y-m-d')),
-                Carbon::parse($f ?? today()->format('Y-m-d')),
-            ],
-            default => [today()->startOfWeek(), today()->endOfWeek()],
-        };
-    }
-
     private function assiduitePeriode(int $userId, Carbon $debut, Carbon $fin): int
     {
         if (!Schema::hasTable('jours_saisie')) return 0;
@@ -339,7 +234,7 @@ class ReportingController extends Controller
         $c = $debut->copy();
         $endDate = $fin->copy()->min(today());
         while ($c->lte($endDate)) {
-            if ((\App\Services\CalendrierTravail::estJourTravaille($c) || $samOuv->contains($c->toDateString())) && !JourFerie::whereDate('date', $c)->exists()) {
+            if ((CalendrierTravail::estJourTravaille($c) || $samOuv->contains($c->toDateString())) && !JourFerie::whereDate('date', $c)->exists()) {
                 $ouvres++;
                 $ok = JourSaisie::where('user_id', $userId)->whereDate('date', $c)
                     ->whereIn('statut', ['saisi', 'justifie'])->exists();
@@ -349,7 +244,7 @@ class ReportingController extends Controller
                 }
 
                 if (!$ok && Schema::hasTable('absences')) {
-                    $ok = \App\Models\Absence::pourDate($userId, $c)->exists();
+                    $ok = Absence::pourDate($userId, $c)->exists();
                 }
 
                 if ($ok) $saisis++;

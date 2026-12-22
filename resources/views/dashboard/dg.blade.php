@@ -51,7 +51,7 @@
     @else
     <div class="kpi {{ $sansSaisieHier ? 'signal-warn' : '' }}"><x-voyant :niveau="$sansSaisieHier ? 'proche' : 'ok'" :titre="$sansSaisieHier ? $sansSaisieHier . ' collaborateur(s) sans saisie hier' : 'Toutes les saisies sont faites'" :lien="route('saisie.index')" lien-texte="Voir le détail" /><x-detail :href="route('saisie.index')" titre="saisies des collaborateurs" /><div class="lbl">Sans saisie hier</div><div class="val">{{ $sansSaisieHier }}</div></div>
     @endif
-    <div class="kpi signal-ok"><x-detail :href="route('reporting.index')" titre="reporting" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Complétion</div><div class="val">{{ $tauxGlobal }} %</div><div class="barre-k"><i style="width:{{ $tauxGlobal }}%"></i></div></div>
+    <div class="kpi signal-ok"><x-detail :href="route('reporting.index', ['du' => $periodeTdb['du'], 'au' => $periodeTdb['au']])" titre="reporting" /><div class="lbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Complétion</div><div class="val">{{ $tauxGlobal }} %</div><div class="barre-k"><i style="width:{{ $tauxGlobal }}%"></i></div></div>
 </div>
 
 {{-- Tendance + Performance équipe --}}
@@ -60,7 +60,7 @@
         <h3>
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             Tendance (4 semaines)
-            <x-detail :href="route('reporting.index')" titre="reporting" />
+            <x-detail :href="route('reporting.index', ['du' => $periodeTdb['du'], 'au' => $periodeTdb['au']])" titre="reporting" />
         </h3>
         @include('dashboard._tendance', ['series' => $tendanceHebdo, 'max' => $tendanceMax, 'legende' => 'Tâches terminées par semaine (toute l\'organisation)'])
     </div>
@@ -238,7 +238,7 @@
     <h3>
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         Faits marquants de la p&eacute;riode
-        <x-detail :href="route('reporting.index')" titre="reporting" />
+        <x-detail :href="route('reporting.index', ['du' => $periodeTdb['du'], 'au' => $periodeTdb['au']])" titre="reporting" />
     </h3>
     <div data-collapse="5">
     @foreach($evenements as $e)
@@ -255,6 +255,6 @@
 @endif
 
 <div style="margin-top:16px">
-    <a href="{{ route('reporting.index') }}" style="display:inline-flex;align-items:center;gap:6px;padding:9px 20px;border-radius:8px;font-size:13px;font-weight:600;color:#fff;background:var(--accent);text-decoration:none">Voir le Reporting complet</a>
+    <a href="{{ route('reporting.index', ['du' => $periodeTdb['du'], 'au' => $periodeTdb['au']]) }}" style="display:inline-flex;align-items:center;gap:6px;padding:9px 20px;border-radius:8px;font-size:13px;font-weight:600;color:#fff;background:var(--accent);text-decoration:none">Voir le Reporting complet</a>
 </div>
 @endsection

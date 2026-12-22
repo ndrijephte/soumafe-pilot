@@ -3,22 +3,27 @@
 @section('titre', 'Toutes les tâches - Pilote')
 @push('styles')
 <style>
-.tp-filtres{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:14px 16px;margin-bottom:12px}
-.tp-ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
-.tp-ligne + .tp-ligne{margin-top:10px;padding-top:10px;border-top:1px dashed var(--bord)}
-.tp-champ label{display:block;font-size:10.5px;font-weight:600;color:var(--gris);text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px}
-.tp-champ select,.tp-champ input[type=date],.tp-champ input[type=search]{height:34px;padding:0 10px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;background:#fff;color:#334155;box-sizing:border-box}
-.tp-champ select{min-width:140px}
-.tp-champ input[type=search]{min-width:240px}
-.tp-periode{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.tp-periode span{font-size:12px;color:var(--gris)}
-.tp-rac{display:flex;gap:5px;flex-wrap:wrap;align-self:center}
-.tp-rac button{border:1px solid var(--bord);background:#fff;color:#475569;border-radius:16px;padding:4px 10px;font-size:11.5px;cursor:pointer}
-.tp-rac button:hover{border-color:var(--accent);color:var(--accent)}
-.tp-coche{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#334155;height:34px;cursor:pointer}
-.tp-coche input{accent-color:var(--accent)}
-.tp-btn{height:34px;padding:0 16px;border-radius:8px;font-size:12.5px;cursor:pointer;border:none;background:var(--accent);color:#fff;font-weight:600}
-.tp-reset{height:34px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;background:#f8fafc;color:#64748b;text-decoration:none}
+.tp-filtres{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.tp-ligne{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tp-filtres select,.tp-filtres input[type=date],.tp-filtres input[type=search]{height:34px;padding:0 10px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;background:#fff;color:#334155;box-sizing:border-box;font-family:inherit;max-width:100%}
+.tp-q{flex:1 1 160px;position:relative;min-width:0}
+.tp-q svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:#94a3b8;pointer-events:none}
+.tp-q input{width:100%;padding-left:32px!important}
+.tp-ligne>select{flex:0 1 175px;min-width:0}
+.tp-du{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--gris)}
+.tp-plus{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--bord);border-radius:8px;background:#fff;color:#334155;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.tp-plus:hover,.tp-plus[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+.tp-plus b{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:10.5px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.tp-plus svg,.tp-reset svg{width:15px;height:15px}
+.tp-reset{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid var(--bord);border-radius:8px;background:#fff;color:#64748b;text-decoration:none}
+.tp-reset:hover{color:var(--ko);border-color:#fecaca}
+.tp-avance{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--bord)}
+.tp-avance[hidden]{display:none}
+.tp-avance label{display:block;font-size:10.5px;font-weight:600;color:var(--gris);text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px}
+.tp-avance select{width:100%}
+.tp-coche{display:flex!important;align-items:center;gap:7px;height:34px;margin:0!important;padding:0 10px;border:1px solid var(--bord);border-radius:8px;background:#fff;color:#334155!important;font-size:12.5px!important;font-weight:400!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer;box-sizing:border-box;white-space:nowrap}
+.tp-coche input{accent-color:var(--accent);flex:none}
+@media(max-width:700px){.tp-ligne>select{flex:1 1 140px}.tp-du{flex:1 1 140px}.tp-du input{flex:1;min-width:0}}
 .tp-statuts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .tp-statut{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:9px;border:1px solid var(--bord);background:#fff;color:#334155;font-size:12.5px;font-weight:600;text-decoration:none}
 .tp-statut b{font-weight:700;font-size:13px}
@@ -90,27 +95,59 @@
     @if($tri !== 'statut')<input type="hidden" name="tri" value="{{ $tri }}">@endif
     @if($parPage !== 50)<input type="hidden" name="par_page" value="{{ $parPage }}">@endif
     @if(request('statut'))<input type="hidden" name="statut" value="{{ request('statut') }}">@endif
+    @php
+        // Filtres secondaires actifs : le panneau s'ouvre de lui-même s'il y en a
+        $nbAvances = collect(['sprint', 'priorite', 'type', 'ajouts'])->filter(fn($k) => request()->filled($k))->count() + ($critere !== 'active' ? 1 : 0);
+    @endphp
     <div class="tp-ligne">
-        <div class="tp-champ"><label>Recherche</label><input type="search" name="q" value="{{ request('q') }}" placeholder="Intitulé de la tâche…"></div>
-        <div class="tp-champ"><label>Collaborateur</label>
-            <select name="collaborateur" onchange="this.form.submit()">
-                <option value="">Tous</option>
-                @foreach($collaborateurs as $c)
-                <option value="{{ $c->id }}" @selected(request('collaborateur') == $c->id)>{{ $c->nomComplet() }}{{ $c->actif ? '' : ' (ancien)' }}</option>
+        <div class="tp-q">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Rechercher une tâche…" aria-label="Rechercher une tâche">
+        </div>
+        <select name="collaborateur" onchange="this.form.submit()" aria-label="Collaborateur">
+            <option value="">Tous les collaborateurs</option>
+            @foreach($collaborateurs as $c)
+            <option value="{{ $c->id }}" @selected(request('collaborateur') == $c->id)>{{ $c->nomComplet() }}{{ $c->actif ? '' : ' (ancien)' }}</option>
+            @endforeach
+        </select>
+        <select name="projet" onchange="this.form.sprint && (this.form.sprint.value='');this.form.submit()" aria-label="Projet">
+            <option value="">Tous les projets</option>
+            @foreach($projets as $p)
+            <option value="{{ $p->id }}" @selected(request('projet') == $p->id)>{{ $p->libelle }}</option>
+            @endforeach
+        </select>
+        <label class="tp-du">Du <input type="date" name="du" value="{{ $du }}" onchange="this.form.submit()" aria-label="Date de début"></label>
+        <label class="tp-du">Au <input type="date" name="au" value="{{ $au }}" onchange="this.form.submit()" aria-label="Date de fin"></label>
+        <button type="button" class="tp-plus" aria-expanded="{{ $nbAvances ? 'true' : 'false' }}" aria-controls="tp-avance" title="Sprint, priorité, type, date prise en compte, raccourcis de période"
+            onclick="const p=document.getElementById('tp-avance');p.hidden=!p.hidden;this.setAttribute('aria-expanded',!p.hidden)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
+            Filtres @if($nbAvances)<b>{{ $nbAvances }}</b>@endif
+        </button>
+        @if($filtres || $tri !== 'statut' || $critere !== 'active')
+        <a href="{{ route('taches.pilote') }}" class="tp-reset" title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 3 3 9 9 9"/></svg></a>
+        @endif
+        <button type="submit" hidden>Filtrer</button>
+    </div>
+    <div class="tp-avance" id="tp-avance" @if(!$nbAvances) hidden @endif>
+        <div><label for="tp-raccourci">Période rapide</label>
+            <select id="tp-raccourci" onchange="if(this.value){const [d,f]=this.value.split('|');tpPeriode(d,f);}">
+                <option value="">Choisir…</option>
+                @foreach($presets as $lib => [$d, $f])
+                <option value="{{ $d->toDateString() }}|{{ $f->toDateString() }}" @selected($du === $d->toDateString() && $au === $f->toDateString())>{{ $lib }}</option>
                 @endforeach
             </select>
         </div>
-        <div class="tp-champ"><label>Projet</label>
-            <select name="projet" onchange="this.form.sprint && (this.form.sprint.value='');this.form.submit()">
-                <option value="">Tous</option>
-                @foreach($projets as $p)
-                <option value="{{ $p->id }}" @selected(request('projet') == $p->id)>{{ $p->libelle }}</option>
-                @endforeach
+        <div><label for="tp-critere">Date prise en compte</label>
+            <select name="critere" id="tp-critere" onchange="this.form.submit()">
+                <option value="active" @selected($critere === 'active')>Tâches actives</option>
+                <option value="echeance" @selected($critere === 'echeance')>Échéance</option>
+                <option value="debut" @selected($critere === 'debut')>Date de début</option>
+                <option value="achevee" @selected($critere === 'achevee')>Achevées</option>
             </select>
         </div>
         @if($sprints->isNotEmpty())
-        <div class="tp-champ"><label>Sprint</label>
-            <select name="sprint" onchange="this.form.submit()" style="min-width:110px">
+        <div><label for="tp-sprint">Sprint</label>
+            <select name="sprint" id="tp-sprint" onchange="this.form.submit()">
                 <option value="">Tous</option>
                 @foreach($sprints as $sp)
                 <option value="{{ $sp->id }}" @selected(request('sprint') == $sp->id)>Sprint {{ $sp->numero }}{{ $sp->statut === 'en_cours' ? ' (en cours)' : '' }}</option>
@@ -118,45 +155,24 @@
             </select>
         </div>
         @endif
-        <div class="tp-champ"><label>Priorité</label>
-            <select name="priorite" onchange="this.form.submit()" style="min-width:110px">
+        <div><label for="tp-priorite">Priorité</label>
+            <select name="priorite" id="tp-priorite" onchange="this.form.submit()">
                 <option value="">Toutes</option>
                 @foreach(['haute' => 'Haute', 'moyenne' => 'Moyenne', 'basse' => 'Basse'] as $k => $v)
                 <option value="{{ $k }}" @selected(request('priorite') == $k)>{{ $v }}</option>
                 @endforeach
             </select>
         </div>
-        <div class="tp-champ"><label>Type</label>
-            <select name="type" onchange="this.form.submit()" style="min-width:120px">
+        <div><label for="tp-type">Type</label>
+            <select name="type" id="tp-type" onchange="this.form.submit()">
                 <option value="">Tous</option>
                 @foreach(['T1' => 'T1 (Sprint)', 'T2' => 'T2 (Récurrente)', 'T3' => 'T3 (Urgente)'] as $k => $v)
                 <option value="{{ $k }}" @selected(request('type') == $k)>{{ $v }}</option>
                 @endforeach
             </select>
         </div>
-    </div>
-    <div class="tp-ligne">
-        <div class="tp-champ"><label>Période</label>
-            <div class="tp-periode">
-                <select name="critere" title="Date prise en compte pour la période">
-                    <option value="active" @selected($critere === 'active')>Tâches actives</option>
-                    <option value="echeance" @selected($critere === 'echeance')>Échéance</option>
-                    <option value="debut" @selected($critere === 'debut')>Date de début</option>
-                    <option value="achevee" @selected($critere === 'achevee')>Achevées</option>
-                </select>
-                <span>du</span><input type="date" name="du" value="{{ $du }}">
-                <span>au</span><input type="date" name="au" value="{{ $au }}">
-            </div>
-        </div>
-        <div class="tp-rac">
-            @foreach($presets as $lib => [$d, $f])
-            <button type="button" onclick="tpPeriode('{{ $d->toDateString() }}','{{ $f->toDateString() }}')">{{ $lib }}</button>
-            @endforeach
-        </div>
-        <label class="tp-coche" title="Tâches ajoutées alors que le sprint était déjà en cours"><input type="checkbox" name="ajouts" value="1" @checked(request()->boolean('ajouts')) onchange="this.form.submit()"> Ajoutées en cours de sprint</label>
-        <div style="margin-left:auto;display:flex;gap:6px">
-            @if($filtres || $tri !== 'statut')<a href="{{ route('taches.pilote') }}" class="tp-reset">Réinitialiser</a>@endif
-            <button class="tp-btn">Filtrer</button>
+        <div><label>Sprint en cours</label>
+            <label class="tp-coche" title="Tâches ajoutées alors que le sprint était déjà en cours"><input type="checkbox" name="ajouts" value="1" @checked(request()->boolean('ajouts')) onchange="this.form.submit()"> Ajoutées en cours</label>
         </div>
     </div>
 </form>

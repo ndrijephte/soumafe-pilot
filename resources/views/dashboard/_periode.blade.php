@@ -2,6 +2,7 @@
     Période consultée par le tableau de bord : par défaut l'exercice en cours (du 05 du mois au 04 du mois suivant),
     ou toute période choisie. KPI, livraison des sprints, tâches bloquées, retard et performance suivent la période.
     @include('dashboard._periode', ['periode' => $periodeTdb])
+    Réutilisé ailleurs (reporting) : $periode['action'] = URL du formulaire, à défaut le tableau de bord.
 --}}
 @once
 @push('styles')
@@ -22,13 +23,14 @@
 </style>
 @endpush
 @endonce
+@php $actionPeriode = $periode['action'] ?? route('dashboard'); @endphp
 <div class="tdb-periode">
     <div class="titre">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         <span>Période : <strong>{{ $periode['libelle'] }}</strong></span>
-        @unless($periode['courante'])<a class="reinit" href="{{ route('dashboard') }}">Revenir à l'exercice en cours</a>@endunless
+        @unless($periode['courante'])<a class="reinit" href="{{ $actionPeriode }}">Revenir à l'exercice en cours</a>@endunless
     </div>
-    <form method="GET" action="{{ route('dashboard') }}" id="tdb-periode-form">
+    <form method="GET" action="{{ $actionPeriode }}" id="tdb-periode-form">
         <select aria-label="Exercice" onchange="if(this.value){const o=this.selectedOptions[0];this.form.du.value=o.dataset.du;this.form.au.value=o.dataset.au;this.form.submit();}">
             <option value="">Exercice…</option>
             @foreach($periode['exercices'] as $ex)

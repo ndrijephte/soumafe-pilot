@@ -298,223 +298,56 @@ class ObservationController extends Controller
         ]);
     }
 
-    /** Fiche historique collaborateur */
+    /**
+     * Fiche collaborateur : tableau de bord de la période (graphes, indicateurs, points d'attention), onglets de détail,
+     * aperçu du document sur la même page et export PDF ou Excel des sections choisies.
+     */
     public function ficheCollaborateur(Request $r)
     {
-        $u = $r->user();
-        abort_unless($u->estPilote() || $u->peutGererParc(), 403);
-
+        abort_unless($r->user()->estPilote() || $r->user()->peutGererParc(), 403);
         // Tout collaborateur, y compris les anciens (leur historique reste consultable)
         $collaborateurs = User::where('role', '!=', 'invite')->orderByDesc('actif')->orderBy('name')->get();
+        [$du, $au] = $this->periodeFiche($r);
+        $collab = $r->filled('collaborateur_id') ? User::findOrFail($r->collaborateur_id) : null;
+        $data = $collab ? \App\Services\FicheCollaborateur::donnees($collab, $du->toDateString(), $au->toDateString()) : null;
+        $exercices = collect(range(0, 11))->map(fn($i) => \App\Services\PeriodeExercice::bornes(today()->copy()->subMonthsNoOverflow($i)))
+            ->map(fn($b) => ['du' => $b[0]->toDateString(), 'au' => $b[1]->toDateString(), 'nom' => \App\Services\PeriodeExercice::nom($b[0])])->unique('du')->values();
+        return view('observations.fiche-collaborateur', [
+            'collaborateurs' => $collaborateurs, 'collab' => $collab, 'data' => $data,
+            'debut' => $du->toDateString(), 'fin' => $au->toDateString(), 'exercices' => $exercices,
+        ]);
+    }
 
-        $collab  = null;
-        $data    = null;
-        $debut   = $r->input('debut', now()->startOfMonth()->toDateString());
-        $fin     = $r->input('fin', now()->toDateString());
-        $periode = Objectif::periodeCourante();
+    /** Fiche collaborateur en PDF (aperçu en ligne ou téléchargement) ou en Excel, sections au choix. */
+    public function exporterFiche(Request $r)
+    {
+        abort_unless($r->user()->estPilote() || $r->user()->peutGererParc(), 403);
+        $v = $r->validate([
+            'collaborateur_id' => 'required|exists:users,id', 'format' => 'required|in:pdf,xlsx',
+            'sections' => 'nullable|array', 'sections.*' => 'string', 'apercu' => 'nullable|boolean',
+        ]);
+        [$du, $au] = $this->periodeFiche($r);
+        $collab = User::findOrFail($v['collaborateur_id']);
+        $d = \App\Services\FicheCollaborateur::donnees($collab, $du->toDateString(), $au->toDateString());
+        $sections = \App\Services\FicheCollaborateur::sections($d, $v['sections'] ?? null);
+        $nom = \App\Services\FicheCollaborateur::nomFichier($collab, $du, $au, $v['format']);
+        $apercu = $v['format'] === 'pdf' && $r->boolean('apercu');
+        if (!$apercu) \App\Models\AuditLog::log('export_fiche_collaborateur', 'utilisateur', $collab->nomComplet(), strtoupper($v['format']) . ' · ' . $du->format('d/m/Y') . ' → ' . $au->format('d/m/Y'));
+        if ($v['format'] === 'xlsx') return \App\Services\FicheCollaborateur::classeur($d, $sections, $r->user())->telecharger($nom);
+        return response(\App\Services\FicheCollaborateur::pdf($d, $sections, $r->user()), 200, [
+            'Content-Type' => 'application/pdf', 'Content-Disposition' => ($apercu ? 'inline' : 'attachment') . '; filename="' . $nom . '"',
+        ]);
+    }
 
-        if ($r->filled('collaborateur_id')) {
-            $collab = User::findOrFail($r->collaborateur_id);
-
-            // Tâches sur la période
-            $taches = Tache::where('user_id', $collab->id)
-                ->where(function ($q) use ($debut, $fin) {
-                    $q->whereBetween('date_debut', [$debut, $fin])
-                      ->orWhereBetween('echeance', [$debut, $fin])
-                      ->orWhereBetween('date_fin_reelle', [$debut, $fin]);
-                })
-                ->with(['projet', 'sprint:id,numero,statut'])
-                ->orderByDesc('date_debut')
-                ->get();
-
-            // Objectifs (avec KR pour score pondéré + verdict)
-            $objectifs = Objectif::where('user_id', $collab->id)
-                ->where(function ($q) use ($debut, $fin, $periode) {
-                    $q->whereBetween('date_debut', [$debut, $fin])
-                      ->orWhereBetween('date_echeance', [$debut, $fin])
-                      ->orWhere('periode', $periode);
-                })
-                ->with(['projet', 'resultats'])
-                ->orderByDesc('created_at')
-                ->get();
-
-            // Observations assignées (responsable)
-            $observations = Observation::where('responsable_id', $collab->id)
-                ->whereBetween('date_reception', [$debut, $fin])
-                ->with('projet')
-                ->orderByDesc('date_reception')
-                ->get();
-
-            // Observations suivies (suivi_par)
-            $observationsSuivies = Observation::where('suivi_par', $collab->id)
-                ->whereBetween('date_reception', [$debut, $fin])
-                ->with('projet')
-                ->orderByDesc('date_reception')
-                ->get();
-
-            // Journal complet : toutes les actions tracées, tous domaines (parc, Scrum, tâches, objectifs…)
-            $journal = \App\Services\JournalActivite::pour($collab, $debut, $fin);
-
-            // Pointages
-            $pointages = collect();
-            if (Schema::hasTable('pointages')) {
-                $pointages = \App\Models\Pointage::where('user_id', $collab->id)
-                    ->whereBetween('date', [$debut, $fin])
-                    ->orderByDesc('date')
-                    ->get();
-            }
-
-            // Planning réunions (affectations sur la période)
-            $reunions = collect();
-            if (Schema::hasTable('affectations_reunion')) {
-                $reunions = \App\Models\AffectationReunion::with(['role', 'typeReunion'])
-                    ->where('user_id', $collab->id)
-                    ->whereBetween('date_reunion', [$debut, $fin])
-                    ->orderByDesc('date_reunion')
-                    ->get();
-            }
-
-            // Productivité (tâches terminées / jours ouvrés)
-            $termPeriode = $taches->where('statut', 'termine')
-                ->filter(fn($t) => $t->date_fin_reelle && $t->date_fin_reelle->between($debut, $fin))
-                ->count();
-            $joursSpeciaux = Schema::hasTable('jours_ouvrables_speciaux')
-                ? \App\Models\JourOuvrableSpecial::dansLaPeriode(\Carbon\Carbon::parse($debut), \Carbon\Carbon::parse($fin))
-                : collect();
-            $joursOuvres = 0;
-            $cp = \Carbon\Carbon::parse($debut)->copy();
-            $ep = \Carbon\Carbon::parse($fin)->copy()->min(today());
-            while ($cp->lte($ep)) {
-                if (\App\Services\CalendrierTravail::estJourTravaille($cp) || $joursSpeciaux->contains($cp->toDateString())) $joursOuvres++;
-                $cp->addDay();
-            }
-            $productivite = $joursOuvres > 0 ? round($termPeriode / $joursOuvres, 1) : 0;
-
-            // Score OKR pondéré + KR indicateurs
-            $scoreOKR = $objectifs->isNotEmpty() ? Objectif::scoreGroupe($objectifs) : 0;
-            $krTotal = $objectifs->sum(fn($o) => $o->resultats->count());
-            $krValides = $objectifs->sum(fn($o) => $o->resultats->whereNotNull('valide')->count());
-            $krAtteints = $objectifs->sum(fn($o) => $o->resultats->where('valide', true)->count());
-
-            // Taux de complétion
-            $tauxCompletion = $taches->count() > 0
-                ? round($taches->where('statut', 'termine')->count() / $taches->count() * 100)
-                : 0;
-
-            // Parc automobile : actions tracées au journal (saisies, versements, dépenses, maintenances…)
-            $actionsParc = $journal->where('domaine', 'parc');
-            $parcData = null;
-            if ($collab->peutGererParc() || $actionsParc->isNotEmpty()) {
-                $parcData = [
-                    'actions'    => $actionsParc->values(),
-                    'par_module' => $actionsParc->groupBy('module')
-                        ->map(fn($g, $m) => ['libelle' => \App\Services\JournalActivite::libelleModule($m), 'n' => $g->count(),
-                            'detail' => $g->countBy('action')->map(fn($n, $a) => \App\Services\JournalActivite::libelleAction($a) . ' ' . $n)->join(' · ')])
-                        ->sortByDesc('n')->values(),
-                    'jours'      => $actionsParc->map(fn($l) => $l['quand']->toDateString())->unique()->count(),
-                    'delegue'    => (bool) ($collab->delegation_parc ?? false),
-                ];
-            }
-
-            // Projets : équipes et responsabilités
-            $projets = \App\Models\Projet::where('responsable_projet_id', $collab->id)
-                ->orWhereIn('id', \App\Models\ProjetCollaborateur::where('user_id', $collab->id)->pluck('projet_id'))
-                ->orderBy('code')->get(['id', 'code', 'libelle', 'responsable_projet_id']);
-
-            // Observations combinées (responsable + suivies, sans doublons)
-            $obsTotal = $observations->count() + $observationsSuivies->reject(fn($o) => $observations->contains('id', $o->id))->count();
-            $obsResolus = $observations->where('statut', 'resolu')->count()
-                + $observationsSuivies->reject(fn($o) => $observations->contains('id', $o->id))->where('statut', 'resolu')->count();
-
-            // Score global dynamique (pondéré)
-            $scoreComposantes = [];
-            // 1. Tâches (40%)
-            $scoreTaches = $taches->count() > 0
-                ? round($taches->where('statut', 'termine')->count() / $taches->count() * 100) : 0;
-            $scoreComposantes['taches'] = ['poids' => 40, 'score' => $scoreTaches, 'label' => 'Tâches'];
-            // 2. OKR (25%)
-            $scoreComposantes['okr'] = ['poids' => 25, 'score' => round($scoreOKR), 'label' => 'Objectifs (OKR)'];
-            // 3. Observations (15%)
-            $scoreObs = $obsTotal > 0 ? round($obsResolus / $obsTotal * 100) : 0;
-            $scoreComposantes['obs'] = ['poids' => 15, 'score' => $scoreObs, 'label' => 'Observations'];
-            // 4. Assiduité (15%) : jours de présence / jours ouvrés de la période. Les jours ouvrés se comptent depuis la
-            // mise en service du pointage (premier pointage enregistré) et l'arrivée du collaborateur, jusqu'à aujourd'hui ;
-            // un jour ouvré sans pointage est une absence.
-            $premierPointage = Schema::hasTable('pointages') ? \App\Models\Pointage::min('date') : null;
-            $depuis = collect([\Carbon\Carbon::parse($debut), $premierPointage ? \Carbon\Carbon::parse($premierPointage) : null, $collab->created_at?->copy()->startOfDay()])->filter()->max();
-            $jusqua = \Carbon\Carbon::parse($fin)->min(today());
-            $joursOuvresListe = [];
-            for ($j = $depuis->copy(); $j->lte($jusqua); $j->addDay()) {
-                if (\App\Services\CalendrierTravail::estJourOuvre($j)) $joursOuvresListe[] = $j->toDateString();
-            }
-            $joursAttendus = count($joursOuvresListe);
-            $pointesOuvres = $pointages->filter(fn($p) => in_array(\Carbon\Carbon::parse($p->date)->toDateString(), $joursOuvresListe, true));
-            $joursPresents = $pointesOuvres->whereIn('statut', ['present', 'retard', 'sorti_tot'])->count();
-            $joursALHeure = $pointesOuvres->where('statut', 'present')->count();
-            $nonPointes = max(0, $joursAttendus - $pointesOuvres->count());
-            $scoreAssiduite = $joursAttendus > 0 ? (int) round($joursPresents / $joursAttendus * 100) : 0;
-            $ponctualite = $joursPresents > 0 ? (int) round($joursALHeure / $joursPresents * 100) : null;
-            $scoreComposantes['assiduite'] = ['poids' => 15, 'score' => $scoreAssiduite, 'label' => 'Assiduité'];
-            // 5. Réunions (5%)
-            $scoreReunions = $reunions->count() > 0
-                ? round($reunions->whereIn('statut', ['prevu', 'present'])->count() / $reunions->count() * 100) : 0;
-            $scoreComposantes['reunions'] = ['poids' => 5, 'score' => $scoreReunions, 'label' => 'Réunions'];
-
-            // Une composante sans objet sur la période (aucune tâche, aucun objectif…) ne pénalise pas le score :
-            // elle est écartée et les poids des autres sont rapportés à 100 %.
-            $applicable = ['taches' => $taches->isNotEmpty(), 'okr' => $objectifs->isNotEmpty(), 'obs' => $obsTotal > 0,
-                'assiduite' => $joursAttendus > 0, 'reunions' => $reunions->isNotEmpty()];
-            foreach ($scoreComposantes as $k => &$c) $c['na'] = !$applicable[$k];
-            unset($c);
-            $poidsUtiles = collect($scoreComposantes)->reject(fn($c) => $c['na'])->sum('poids');
-            $scoreGlobal = $poidsUtiles ? round(collect($scoreComposantes)->reject(fn($c) => $c['na'])->sum(fn($c) => $c['score'] * $c['poids']) / $poidsUtiles) : null;
-
-            // Stats résumé
-            $data = [
-                'taches'             => $taches,
-                'objectifs'          => $objectifs,
-                'observations'       => $observations,
-                'observationsSuivies' => $observationsSuivies,
-                'pointages'          => $pointages,
-                'reunions'           => $reunions,
-                'journal'            => $journal,
-                'projets'            => $projets,
-                'parcData'           => $parcData,
-                'scoreComposantes'   => $scoreComposantes,
-                'scoreGlobal'        => $scoreGlobal,
-                'stats'              => [
-                    'taches_total'     => $taches->count(),
-                    'taches_terminees' => $taches->where('statut', 'termine')->count(),
-                    'taches_retard'    => $taches->filter(fn($t) => $t->estEnRetard())->count(),
-                    'taux_completion'  => $tauxCompletion,
-                    'productivite'     => $productivite,
-                    'obj_total'        => $objectifs->count(),
-                    'obj_atteints'     => $objectifs->where('evaluation', 'atteint')->count(),
-                    'obj_score'        => $scoreOKR,
-                    'kr_total'         => $krTotal,
-                    'kr_valides'       => $krValides,
-                    'kr_atteints'      => $krAtteints,
-                    'obs_total'        => $obsTotal,
-                    'obs_resolus'      => $obsResolus,
-                    'obs_suivies'      => $observationsSuivies->count(),
-                    'obs_suivies_resolues' => $observationsSuivies->where('statut', 'resolu')->count(),
-                    'jours_presents'   => $joursPresents,
-                    'jours_ouvres'     => $joursAttendus,
-                    'non_pointes'      => $nonPointes,
-                    'assiduite'        => $scoreAssiduite,
-                    'ponctualite'      => $ponctualite,
-                    'jours_absents'    => $pointages->where('statut', 'absent')->count() + $nonPointes,
-                    'retards'          => $pointages->where('statut', 'retard')->count(),
-                    'reunions_total'   => $reunions->count(),
-                    'reunions_present' => $reunions->whereIn('statut', ['prevu', 'present'])->count(),
-                    'audit_actions'    => $journal->where('domaine', '!=', 'connexion')->count(),
-                    'connexions'       => $journal->where('module', 'auth')->where('action', 'connexion')->count(),
-                    'jours_actifs'     => $journal->where('domaine', '!=', 'connexion')->map(fn($l) => $l['quand']->toDateString())->unique()->count(),
-                ],
-            ];
-        }
-
-        return view('observations.fiche-collaborateur', compact('collaborateurs', 'collab', 'data', 'debut', 'fin'));
+    /** Période de la fiche : du / au (ou debut / fin des anciens liens), par défaut l'exercice en cours. */
+    private function periodeFiche(Request $r): array
+    {
+        $date = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? \Carbon\Carbon::createFromFormat('Y-m-d', $v)->startOfDay() : null;
+        $du = $date($r->du) ?? $date($r->debut);
+        $au = $date($r->au) ?? $date($r->fin);
+        if (!$du || !$au) [$du, $au] = array_map(fn($d) => $d->copy()->startOfDay(), \App\Services\PeriodeExercice::bornes(today()));
+        if ($au->lt($du)) $au = $du->copy();
+        return [$du, $au];
     }
 
     private function notifierResponsable(Observation $obs, $responsableId): void

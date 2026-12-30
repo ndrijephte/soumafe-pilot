@@ -324,6 +324,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/observations/{observation}/deleguer-suivi', [ObservationController::class, 'deleguerSuivi'])->name('observations.deleguer-suivi');
     Route::get('/observations/stats-collaborateur', [ObservationController::class, 'statsCollaborateur'])->name('observations.stats-collaborateur');
     Route::get('/observations/fiche-collaborateur', [ObservationController::class, 'ficheCollaborateur'])->name('observations.fiche-collaborateur');
+    Route::get('/observations/fiche-collaborateur/export', [ObservationController::class, 'exporterFiche'])->name('observations.fiche-collaborateur.export');
     Route::get('/observations/{observation}/resume', [ObservationController::class, 'resume'])->name('observations.resume');
 
     // Planning Réunions

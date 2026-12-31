@@ -90,6 +90,11 @@
 .odj-item .num{position:absolute;left:14px;top:20px;background:var(--accent,#2E74B5);color:#fff;font-size:.78rem;font-weight:700;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .odj-item textarea{padding:10px 14px;font-size:.92rem;border-radius:8px;border:1px solid #d1d5db;font-family:inherit}
 /* Bottom bar */
+/* Filigrane de la feuille (aperçu WYSIWYG) : élément collant de hauteur nulle, l'image reste au centre de l'écran
+   pendant la lecture et ne capte aucun clic ; la feuille du rapport le borne à ses propres limites */
+.ed-filigrane{position:sticky;top:calc(50vh - 210px);height:0;z-index:15;pointer-events:none}
+.ed-filigrane img{position:absolute;left:50%;top:0;transform:translateX(-50%);width:min(46%,320px);height:auto;user-select:none}
+.cr-edit.demo .feuille{clip-path:inset(-24px)}
 .cr-bottom{position:sticky;bottom:0;z-index:20;display:flex;gap:12px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:24px;padding:12px 16px;background:rgba(255,255,255,.96);backdrop-filter:blur(4px);border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 -6px 18px rgba(15,23,42,.06)}
 /* Sommaire des sections */
 /* Sous-points du déroulement (2.3.1., 2.3.2.…) : un bloc par sous-titre */
@@ -652,6 +657,11 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
     @if($cr->type !== 'demo_sprint')<nav class="cr-sommaire" id="cr-sommaire" aria-label="Sections du compte rendu"></nav>@endif
 
     <form method="POST" action="{{ route('comptes-rendus.update', $cr) }}" id="cr-form">
+    @if($cr->estReunion())
+    {{-- Filigrane SOUMAFÊ, comme dans le PDF et le Word : il suit la lecture, au centre de l'écran --}}
+@php $filigraneEd = \App\Services\Filigrane::dataUri(); @endphp
+@if($filigraneEd)<div class="ed-filigrane" aria-hidden="true"><img src="{{ $filigraneEd }}" alt=""></div>@endif
+    @endif
     @php
         // Textes générés (bandeau, fiche, signature) : modifiables sur place ; vidés, ils reviennent au texte automatique
         $txE = \App\Http\Controllers\CompteRenduController::textesDocument($cr, $donnees);
@@ -1095,6 +1105,9 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                 $logoF = public_path('images/logo_soumafe_blanc.png');
             @endphp
             <div class="feuille" id="feuille" style="--police:{!! e(\App\Http\Controllers\CompteRenduController::police($mef, $polDef)[1]) !!}">
+                {{-- Filigrane SOUMAFÊ, comme dans le PDF et le Word : il suit la lecture, au centre de l'écran --}}
+                @php $filigraneEd = \App\Services\Filigrane::dataUri(); @endphp
+@if($filigraneEd)<div class="ed-filigrane" aria-hidden="true"><img src="{{ $filigraneEd }}" alt=""></div>@endif
                 <div class="f-bandeau garder-couleurs">
                     @if(file_exists($logoF))<div class="b-logo" @if(!($mef['logo'] ?? true)) style="visibility:hidden" @endif><img src="{{ asset('images/logo_soumafe_blanc.png') }}" alt="SOUMAFÊ"></div>@endif
                     <div class="b-txt">

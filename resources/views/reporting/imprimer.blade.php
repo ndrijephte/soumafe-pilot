@@ -306,5 +306,6 @@
     <span>{{ now()->translatedFormat('d/m/Y H:i') }}</span>
 </div>
 
+@include('layouts._filigrane_impression')
 </body>
 </html>

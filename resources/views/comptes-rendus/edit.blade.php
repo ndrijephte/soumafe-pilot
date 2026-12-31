@@ -709,7 +709,7 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
         @endphp
         {{-- Bandeau du document : même disposition que le PDF et le Word (logo sur bleu marine, intitulés sur bleu vif) --}}
         @php $logoReu = public_path('images/logo_soumafe_blanc.png'); @endphp
-        <div class="reu-bandeau" id="reu-bandeau">
+        <div class="reu-bandeau garder-couleurs" id="reu-bandeau">
             @if(file_exists($logoReu))<div class="b-logo" @if(!($mef['logo'] ?? true)) style="visibility:hidden" @endif><img src="{{ asset('images/logo_soumafe_blanc.png') }}" alt="SOUMAFÊ"></div>@endif
             <div class="b-txt">
                 <div class="b-dept">{!! $pe('b_dept') !!}</div>
@@ -1095,7 +1095,7 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
                 $logoF = public_path('images/logo_soumafe_blanc.png');
             @endphp
             <div class="feuille" id="feuille" style="--police:{!! e(\App\Http\Controllers\CompteRenduController::police($mef, $polDef)[1]) !!}">
-                <div class="f-bandeau">
+                <div class="f-bandeau garder-couleurs">
                     @if(file_exists($logoF))<div class="b-logo" @if(!($mef['logo'] ?? true)) style="visibility:hidden" @endif><img src="{{ asset('images/logo_soumafe_blanc.png') }}" alt="SOUMAFÊ"></div>@endif
                     <div class="b-txt">
                         <div class="b-dept">{!! $pe('b_dept') !!}</div>
@@ -1130,9 +1130,10 @@ select.taille:hover{border-color:#93c5fd;color:#1F4E79}
             </div>
         @endif
 
+        <div id="cr-apercu-zone"></div>
         <div class="cr-bottom">
             <a href="{{ route('comptes-rendus.index') }}" class="bt bt-ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>Retour</a>
-            <a href="{{ route('comptes-rendus.imprimer', $cr) }}" data-apercu="Aperçu du compte rendu (dernier enregistrement)" class="bt bt-ghost" title="Version PDF du dernier enregistrement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="11.5" cy="14.5" r="2.5"/><line x1="13.3" y1="16.3" x2="15" y2="18"/></svg>Aperçu PDF</a>
+            <a href="{{ route('comptes-rendus.imprimer', $cr) }}" data-apercu-doc="Aperçu du compte rendu (dernier enregistrement)" data-apercu-cible="#cr-apercu-zone" class="bt bt-ghost" title="Version PDF du dernier enregistrement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="11.5" cy="14.5" r="2.5"/><line x1="13.3" y1="16.3" x2="15" y2="18"/></svg>Aperçu PDF</a>
             <span class="espace"></span>
             <button type="submit" class="bt bt-sec" title="Enregistrer sans changer d'étape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Enregistrer</button>
             @if($circuit)

@@ -2938,6 +2938,31 @@ class CompteRenduController extends Controller
     }
 
     /** Générer le XML du header (en-tête de page) */
+    /**
+     * Filigrane Word : image ancrée dans le premier paragraphe de l'en-tête, centrée sur la page, sans habillage.
+     * Au premier plan comme dans les PDF : l'image est déjà très claire, le texte reste lisible ; posée dans l'en-tête, elle ne gêne pas la saisie.
+     */
+    private static function avecFiligrane(string $enteteXml): string
+    {
+        $cx = 3780000; // 10,5 cm (EMU)
+        $cy = (int) round($cx * \App\Services\Filigrane::ratio());
+        $run = '<w:r><w:rPr><w:noProof/></w:rPr><w:drawing>'
+            . '<wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="251659264" behindDoc="0" locked="1" layoutInCell="1" allowOverlap="1">'
+            . '<wp:simplePos x="0" y="0"/>'
+            . '<wp:positionH relativeFrom="page"><wp:align>center</wp:align></wp:positionH>'
+            . '<wp:positionV relativeFrom="page"><wp:align>center</wp:align></wp:positionV>'
+            . "<wp:extent cx=\"{$cx}\" cy=\"{$cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapNone/>"
+            . '<wp:docPr id="9001" name="Filigrane SOUMAFÊ" descr="Marque SOUMAFÊ"/><wp:cNvGraphicFramePr/>'
+            . '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            . '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            . '<pic:nvPicPr><pic:cNvPr id="9001" name="filigrane.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+            . '<pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdFiligrane"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            . "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{$cx}\" cy=\"{$cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>"
+            . '</pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
+        $k = strpos($enteteXml, '</w:p>');
+        return $k === false ? $enteteXml : substr($enteteXml, 0, $k) . $run . substr($enteteXml, $k);
+    }
+
     private function genDocxHeaderXml(string $line): string
     {
         if ($this->enteteRef) return $this->entetePiedRef($line, '', true);
@@ -3516,8 +3541,21 @@ class CompteRenduController extends Controller
             $imgContentType = '<Default Extension="png" ContentType="image/png"/>';
         }
 
+        // Filigrane : la marque SOUMAFÊ, ancrée dans l'en-tête pour se répéter au centre de chaque page
+        $enteteXml = $this->genDocxHeaderXml($headerLine);
+        if ($filigrane = \App\Services\Filigrane::fichier()) {
+            $zip->addFile($filigrane, 'word/media/filigrane.png');
+            $imgContentType = '<Default Extension="png" ContentType="image/png"/>';
+            $zip->addFromString('word/_rels/header1.xml.rels',
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                . '<Relationship Id="rIdFiligrane" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/filigrane.png"/>'
+                . '</Relationships>');
+            $enteteXml = self::avecFiligrane($enteteXml);
+        }
+
         // Header & Footer XML parts
-        $zip->addFromString('word/header1.xml', str_replace('Times New Roman', $police, $this->genDocxHeaderXml($headerLine)));
+        $zip->addFromString('word/header1.xml', str_replace('Times New Roman', $police, $enteteXml));
         $zip->addFromString('word/footer1.xml', str_replace('Times New Roman', $police, $this->genDocxFooterXml($footerLine, $this->miseEnForme['num_page'] ?? true)));
 
         $zip->addFromString('[Content_Types].xml',

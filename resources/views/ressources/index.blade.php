@@ -30,11 +30,6 @@ mark{background:#fef3c7;color:inherit;border-radius:2px;padding:0 1px}
 .rs-depot small{color:var(--gris);font-size:11.5px}
 .rs-depot.plein{border-style:solid;background:#fff}
 .rs-depot input{display:none}
-.rs-visionneuse{width:min(1100px,96vw);height:90vh;padding:0;border:none;border-radius:12px;overflow:hidden}
-.rs-visionneuse::backdrop{background:rgba(15,23,42,.6)}
-.rs-visionneuse .tete{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bord);font-size:13px;font-weight:600;color:var(--bleu)}
-.rs-visionneuse .tete span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rs-visionneuse iframe,.rs-visionneuse img{display:block;width:100%;height:calc(90vh - 52px);border:0;object-fit:contain;background:#eef2f7}
 .pagination{margin-top:12px}
 /* Verrou d'un document */
 .rs-acces-info p{font-size:12.5px;color:#334155;margin:0}
@@ -123,7 +118,7 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
             @if($l['genre'] === 'production')
                 <a class="rs-titre" href="{{ $l['ouvrir'] }}">{!! $surligner($l['titre']) !!}</a><span class="rs-prod" title="Produit dans la solution">Compte rendu validé</span>
             @elseif($l['ouvrir'])
-                <a class="rs-titre" href="#" onclick="rsVoir(@js($l['ouvrir']), @js($l['titre']), {{ $l['format'] === 'PDF' ? 'true' : 'false' }}, @js($l['telecharger']));return false">{!! $surligner($l['titre']) !!}</a>
+                <a class="rs-titre" href="#" onclick="rsVoir(this, @js($l['ouvrir']), @js($l['titre']), {{ $l['format'] === 'PDF' ? 'true' : 'false' }}, @js($l['telecharger']));return false">{!! $surligner($l['titre']) !!}</a>
             @else
                 <a class="rs-titre" href="{{ $l['telecharger'] }}">{!! $surligner($l['titre']) !!}</a>
             @endif
@@ -138,10 +133,10 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
         <td class="act">
             @if($l['genre'] === 'production')
                 <a class="ib" href="{{ $l['ouvrir'] }}" title="Consulter" aria-label="Consulter">{!! $icOeil !!}</a>
-                <a class="ib" href="{{ $l['pdf'] }}" data-apercu="{{ $l['titre'] }}" data-telecharger="{{ $l['telecharger'] }}" title="Aperçu / PDF" aria-label="Aperçu PDF">{!! $icPdf !!}</a>
+                <a class="ib" href="{{ $l['pdf'] }}" data-apercu-doc="{{ $l['titre'] }}" data-telecharger="{{ $l['telecharger'] }}" title="Aperçu / PDF" aria-label="Aperçu PDF">{!! $icPdf !!}</a>
                 <a class="ib" href="{{ $l['telecharger'] }}" title="Télécharger (Word)" aria-label="Télécharger">{!! $icTelecharger !!}</a>
             @else
-                @if($l['ouvrir'])<button type="button" class="ib" data-sans-icone title="Aperçu" aria-label="Aperçu" onclick="rsVoir(@js($l['ouvrir']), @js($l['titre']), {{ $l['format'] === 'PDF' ? 'true' : 'false' }}, @js($l['telecharger']))">{!! $icOeil !!}</button>@endif
+                @if($l['ouvrir'])<button type="button" class="ib" data-sans-icone title="Aperçu" aria-label="Aperçu" onclick="rsVoir(this, @js($l['ouvrir']), @js($l['titre']), {{ $l['format'] === 'PDF' ? 'true' : 'false' }}, @js($l['telecharger']))">{!! $icOeil !!}</button>@endif
                 <a class="ib" href="{{ $l['telecharger'] }}" title="Télécharger" aria-label="Télécharger">{!! $icTelecharger !!}</a>
                 @if($l['modifiable'])
                 @php $d = $l['modele']; @endphp
@@ -223,13 +218,6 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
 </dialog>
 @endif
 
-<dialog class="rs-visionneuse" id="rs-visionneuse">
-    <div class="tete"><span id="rs-v-titre"></span>
-        <a class="ib" id="rs-v-dl" href="#" title="Télécharger">{!! $icTelecharger !!}</a>
-        <button type="button" class="ib" data-sans-icone title="Fermer" onclick="this.closest('dialog').close()">{!! $ic('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>') !!}</button>
-    </div>
-    <div id="rs-v-corps"></div>
-</dialog>
 @endsection
 
 @push('scripts')
@@ -251,13 +239,9 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
     if (q.value) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 })();
 
-function rsVoir(url, titre, pdf, dl) {
-    var c = document.getElementById('rs-v-corps'); c.innerHTML = '';
-    var el = document.createElement(pdf ? 'iframe' : 'img'); el.src = url; if (pdf) el.title = titre; else el.alt = titre;
-    c.appendChild(el);
-    document.getElementById('rs-v-titre').textContent = titre;
-    document.getElementById('rs-v-dl').href = dl;
-    document.getElementById('rs-visionneuse').showModal();
+// Aperçu déplié sous la ligne du document, dans la page
+function rsVoir(el, url, titre, pdf, dl) {
+    apercuDoc(el, url, {titre: titre, telecharger: dl, image: !pdf, sansImpression: pdf});
 }
 
 @if($peutDeposer)

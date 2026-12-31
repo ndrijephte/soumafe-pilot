@@ -689,5 +689,6 @@ if(new URLSearchParams(window.location.search).get('print')==='1'){
     window.addEventListener('load',function(){setTimeout(function(){window.print()},400)});
 }
 </script>
+@include('layouts._filigrane_impression')
 </body>
 </html>

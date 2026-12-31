@@ -5,6 +5,10 @@
 @push('styles')
 <style>
 .pts{display:grid;grid-template-columns:310px minmax(0,1fr);gap:14px;align-items:start}
+/* Agrandi : la liste se replie, l'aperçu prend toute la largeur et la hauteur de l'écran */
+.pts.grand{grid-template-columns:minmax(0,1fr)}
+.pts.grand .pts-liste{display:none}
+.pts.grand .pts-apercu .cadre{height:calc(100vh - 140px)}
 .pts-liste{background:#fff;border:1px solid var(--bord);border-radius:12px;overflow:hidden;position:sticky;top:12px}
 .pts-liste .tete{padding:12px 14px 10px;border-bottom:1px solid var(--bord)}
 .pts-liste .tete b{display:block;font-size:13px;font-weight:600;color:var(--bleu)}
@@ -77,7 +81,7 @@
     <section class="pts-apercu" aria-label="Aperçu du point de sprint">
         <div class="barre">
             <div class="qui"><b id="pts-nom">{{ $choisi['u']->nomComplet() }}</b><span id="pts-role">{{ $choisi['u']->roleLibelle() }}</span> <span>· Sprint {{ $sprint->numero }}</span></div>
-            <a class="ico" id="pts-onglet" href="{{ $url($choisi['u']->id, 'pdf', true) }}" data-apercu="Point de sprint" data-imprimer="non" title="Agrandir l’aperçu" aria-label="Agrandir l’aperçu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></a>
+            <a class="ico" id="pts-onglet" href="{{ $url($choisi['u']->id, 'pdf', true) }}" onclick="event.preventDefault();ptsAgrandir(this)" title="Agrandir l’aperçu" aria-label="Agrandir l’aperçu" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></a>
             <a class="btn sec" id="pts-xlsx" href="{{ $url($choisi['u']->id, 'xlsx') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="3" x2="9" y2="21"/></svg>Excel</a>
             <a class="btn" id="pts-pdf" href="{{ $url($choisi['u']->id, 'pdf') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Télécharger le PDF</a>
         </div>
@@ -107,6 +111,11 @@ function ptsChoisir(b){
     document.getElementById('pts-onglet').href = ptsLien(id, 'pdf', true);
     history.replaceState(null, '', location.pathname + '?user=' + id);
     ptsCharger(id);
+}
+function ptsAgrandir(b){
+    var g = document.querySelector('.pts').classList.toggle('grand');
+    b.title = g ? 'Réduire l’aperçu' : 'Agrandir l’aperçu'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', g);
+    document.querySelector('.pts-apercu').scrollIntoView({block: 'start', behavior: 'smooth'});
 }
 /**
  * Aperçu : le PDF est téléchargé puis affiché depuis la mémoire du navigateur. La demande précédente est annulée

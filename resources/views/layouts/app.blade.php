@@ -54,7 +54,13 @@
         .ic{flex:none}
         .bas-barre{margin-top:auto;border-top:1px solid rgba(255,255,255,.15);padding-top:8px}
         .reduire{opacity:.85}
-        main{margin-left:230px;flex:1;padding:22px 26px;min-width:0;overflow-x:clip}
+        main{margin-left:230px;flex:1;padding:22px 26px;min-width:0;overflow-x:clip;isolation:isolate}
+        /* Filigrane de l'application : la marque SOUMAFÊ au centre de la zone de travail, fixe au défilement,
+           derrière le contenu (visible dans les marges et les espaces libres) et discrète (≈ 5 %) ; blocs et tableaux translucides (_verre) la laissent deviner */
+        .app-filigrane{position:fixed;top:0;bottom:0;left:230px;right:0;display:flex;align-items:center;justify-content:center;z-index:-1;pointer-events:none;transition:left .25s ease}
+        .app-filigrane img{width:min(30vw,300px);height:auto;opacity:.55;user-select:none}
+        body.reduit .app-filigrane{left:64px}
+        @media print{.app-filigrane{display:none}}
         .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}
         .recherche{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--bord);border-radius:8px;padding:0 12px;color:var(--gris);flex:1;max-width:380px}
         .recherche input{border:none;outline:none;padding:8px 0;width:100%;font-size:13px}
@@ -108,6 +114,7 @@
             aside{transform:translateX(-100%)}
             aside.ouvert{transform:translateX(0)}
             main{margin-left:0}
+            .app-filigrane,body.reduit .app-filigrane{left:0}
             body.reduit main{margin-left:0}
             body.reduit aside{transform:translateX(-100%);width:230px}
             body.reduit aside.ouvert{transform:translateX(0)}
@@ -256,6 +263,7 @@
     </div>
 </aside>
 <main>
+    <div class="app-filigrane" aria-hidden="true"><img src="{{ asset('images/filigrane_soumafe.png') }}" alt=""></div>
     <div class="topbar">
         <button class="hamburger" onclick="ouvrirMenu()" aria-label="Menu">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
@@ -444,6 +452,7 @@ function demanderMotifSuppression(form,label){
 @stack('hors-formulaire')
 @stack('scripts')
 @include('layouts._apercu')
+@include('layouts._verre')
 @include('layouts._boutons')
 @includeWhen(\Illuminate\Support\Facades\Schema::hasTable('echeances'), 'echeances._urgence')
 @include('layouts._formulaires')

@@ -7,7 +7,7 @@
 .tp-ligne{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tp-filtres select,.tp-filtres input[type=date],.tp-filtres input[type=search]{height:34px;padding:0 10px;border:1px solid var(--bord);border-radius:8px;font-size:12.5px;background:#fff;color:#334155;box-sizing:border-box;font-family:inherit;max-width:100%}
 .tp-q{flex:1 1 160px;position:relative;min-width:0}
-.tp-q svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:#94a3b8;pointer-events:none}
+.tp-q svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:#64748b;pointer-events:none;z-index:1}
 .tp-q input{width:100%;padding-left:32px!important}
 .tp-ligne>select{flex:0 1 175px;min-width:0}
 .tp-du{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--gris)}

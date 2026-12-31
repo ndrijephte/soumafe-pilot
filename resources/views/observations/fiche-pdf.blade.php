@@ -92,7 +92,6 @@ td.st-afaire{background:#F1F5F9;color:#475569}
 </style>
 </head>
 <body>
-@if($filigrane)<div class="filigrane"><img src="{{ $filigrane }}" alt=""></div>@endif
 <div class="haut"><table><tr>
     <td style="color:#1F3864"><b>SOUMAFÊ</b> <span style="color:#2E75B6">· Fiche collaborateur</span></td>
     <td style="text-align:right;color:#6B6560">{{ $u->nomComplet() }} · du {{ $du->format('d/m/Y') }} au {{ $au->format('d/m/Y') }}</td>
@@ -398,5 +397,7 @@ td.st-afaire{background:#F1F5F9;color:#475569}
 @if($actions->count() > 400)<p class="note">Les 400 actions les plus récentes sont reprises ; le classeur Excel contient le journal complet.</p>@endif
 @endif
 @endif
+{{-- Filigrane en dernier : dessiné au-dessus du texte et des tableaux, sur chaque page --}}
+@if($filigrane)<div class="filigrane"><img src="{{ $filigrane }}" alt=""></div>@endif
 </body>
 </html>

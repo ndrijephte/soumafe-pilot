@@ -443,6 +443,7 @@ function demanderMotifSuppression(form,label){
 {{-- Formulaires rendus hors de la page : leurs champs, placés ailleurs, s'y rattachent par l'attribut form="…" (jamais de formulaire imbriqué) --}}
 @stack('hors-formulaire')
 @stack('scripts')
+@include('layouts._apercu')
 @include('layouts._boutons')
 @includeWhen(\Illuminate\Support\Facades\Schema::hasTable('echeances'), 'echeances._urgence')
 @include('layouts._formulaires')

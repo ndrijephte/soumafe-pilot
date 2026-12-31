@@ -79,9 +79,9 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
 @if($errors->any())<div class="ad-alerte ko">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
 {{-- Recherche et filtres (appliqués au changement) --}}
-<form class="rs-filtres" method="GET" action="{{ route('ressources.index') }}" id="rs-filtres">
+<form class="rs-filtres" method="GET" action="{{ route('ressources.index') }}" id="rs-filtres" autocomplete="off" role="search">
     <div class="rs-ligne">
-        <label class="ad-recherche">{!! $icLoupe !!}<input type="search" name="q" value="{{ $f['q'] }}" placeholder="Rechercher par nom, description, fichier, projet, auteur…" autocomplete="off"></label>
+        <label class="ad-recherche">{!! $icLoupe !!}<input type="search" name="q" value="{{ $f['q'] }}" placeholder="Rechercher par nom, description, fichier, projet, auteur…" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other"></label>
         <div class="ad-filtres" role="group" aria-label="Origine">
             @foreach(['' => 'Tout', 'documents' => 'Documents déposés', 'productions' => 'Productions'] as $val => $lib)
             <button type="submit" name="source" value="{{ $val }}" class="{{ $f['source'] === $val ? 'actif' : '' }}" data-sans-icone>{{ $lib }}</button>
@@ -138,7 +138,7 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
         <td class="act">
             @if($l['genre'] === 'production')
                 <a class="ib" href="{{ $l['ouvrir'] }}" title="Consulter" aria-label="Consulter">{!! $icOeil !!}</a>
-                <a class="ib" href="{{ $l['pdf'] }}" target="_blank" title="Imprimer / PDF" aria-label="PDF">{!! $icPdf !!}</a>
+                <a class="ib" href="{{ $l['pdf'] }}" data-apercu="{{ $l['titre'] }}" data-telecharger="{{ $l['telecharger'] }}" title="Aperçu / PDF" aria-label="Aperçu PDF">{!! $icPdf !!}</a>
                 <a class="ib" href="{{ $l['telecharger'] }}" title="Télécharger (Word)" aria-label="Télécharger">{!! $icTelecharger !!}</a>
             @else
                 @if($l['ouvrir'])<button type="button" class="ib" data-sans-icone title="Aperçu" aria-label="Aperçu" onclick="rsVoir(@js($l['ouvrir']), @js($l['titre']), {{ $l['format'] === 'PDF' ? 'true' : 'false' }}, @js($l['telecharger']))">{!! $icOeil !!}</button>@endif
@@ -236,12 +236,19 @@ $filtresActifs = collect($f)->except(['tri'])->filter(fn($v) => $v !== '')->coun
 <script>
 // Filtres appliqués dès qu'ils changent ; la recherche après une courte pause de frappe
 (function () {
-    var f = document.getElementById('rs-filtres'), minuterie;
-    f.querySelectorAll('select, input[type=date]').forEach(function (el) { el.addEventListener('change', function () { f.submit(); }); });
-    f.querySelector('input[name=q]').addEventListener('input', function () { clearTimeout(minuterie); minuterie = setTimeout(function () { f.submit(); }, 600); });
+    // Seule une action de l'utilisateur relance la liste. Le remplissage automatique du navigateur ou d'un gestionnaire
+    // de mots de passe (identifiant glissé dans la recherche) se fait sans focus : il vidait la liste juste après son affichage.
+    var f = document.getElementById('rs-filtres'), minuterie, q = f.querySelector('input[name=q]'), q0 = q.value;
+    var parUtilisateur = function (el) { return document.activeElement === el; };
+    f.querySelectorAll('select, input[type=date]').forEach(function (el) { el.addEventListener('change', function () { if (parUtilisateur(el)) f.submit(); }); });
+    q.addEventListener('input', function () {
+        clearTimeout(minuterie);
+        if (!parUtilisateur(q)) return;
+        minuterie = setTimeout(function () { if (q.value.trim() !== q0.trim()) f.submit(); }, 600);
+    });
     // le bouton d'origine cliqué prime sur le champ caché
     f.querySelectorAll('button[name=source]').forEach(function (b) { b.addEventListener('click', function () { document.getElementById('rs-source').disabled = true; }); });
-    var q = f.querySelector('input[name=q]'); if (q.value) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    if (q.value) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 })();
 
 function rsVoir(url, titre, pdf, dl) {

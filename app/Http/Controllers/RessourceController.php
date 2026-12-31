@@ -36,6 +36,8 @@ class RessourceController extends Controller
             'au' => (string) $r->get('au'),
             'tri' => in_array($r->get('tri'), ['date_asc', 'nom', 'date_desc'], true) ? $r->get('tri') : 'date_desc',
         ];
+        // Identifiant de connexion glissé dans la recherche par le navigateur : ce n'est pas une recherche
+        if ($f['q'] !== '' && in_array(Str::lower($f['q']), array_filter([Str::lower((string) $user->email), Str::lower((string) ($user->username ?? ''))]), true)) $f['q'] = '';
 
         $lignes = collect();
         if ($f['source'] !== 'productions') $lignes = $lignes->concat($this->documents($f));

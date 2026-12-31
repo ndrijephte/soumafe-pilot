@@ -61,7 +61,9 @@
 .ev-dem input:focus,.ev-dem select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(46,116,181,.12)}
 /* Analyse et demandes */
 .ev-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:6px 0 10px}
-@media(max-width:900px){.ev-grille{grid-template-columns:1fr}}
+.ev-grille.ev-trois{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1180px){.ev-grille.ev-trois{grid-template-columns:repeat(2,minmax(0,1fr))}.ev-grille.ev-trois>:last-child{grid-column:1/-1}}
+@media(max-width:900px){.ev-grille,.ev-grille.ev-trois{grid-template-columns:1fr}}
 .ev-grille label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:5px}
 .ev-grille label span{font-weight:400;color:var(--gris);margin-left:4px}
 /* Observations de l'équipe (journal des tâches) */
@@ -220,12 +222,15 @@ $jauges = [
 
     {{-- 2. Analyse --}}
     <div class="ad-panneau ev-panneau">
-        <div class="ev-titre"><div><h3>Analyse du sprint</h3><p>Gras, italique, souligné et listes : la mise en forme est reprise dans le rapport et le Word.</p></div></div>
-        <div class="ev-grille">
-            <div><label>Points forts</label><x-redaction name="analyse[forts]" :value="$a['forts'] ?? ''" hauteur="90" placeholder="Ce qui a bien fonctionné pendant le sprint et la démonstration" /></div>
-            <div><label>Difficultés</label><x-redaction name="analyse[difficultes]" :value="$a['difficultes'] ?? ''" hauteur="90" placeholder="Retards, blocages, dépendances…" /></div>
-            <div><label>Réserves du client <span>facultatif</span></label><x-redaction name="reserves" :value="$rapide['reserves'] ?? ''" hauteur="90" placeholder="Points que le client a soulevés" /></div>
-            <div><label>Décisions et prochaines étapes</label><x-redaction name="analyse[suite]" :value="$a['suite'] ?? ''" hauteur="90" placeholder="Décisions prises, actions et échéances" /></div>
+        <div class="ev-titre"><div><h3>Analyse du sprint</h3><p>Trois blocs, quelques lignes chacun. Gras, italique, souligné et listes sont repris dans le rapport et le Word.</p></div></div>
+        @php
+            // Les réserves du client, autrefois saisies à part, rejoignent « Difficultés & réserves »
+            $difficultes = trim(($a['difficultes'] ?? '') . (trim(strip_tags($rapide['reserves'] ?? '')) !== '' ? '<p><b>Réserves du client</b></p>' . $rapide['reserves'] : ''));
+        @endphp
+        <div class="ev-grille ev-trois">
+            <div><label>Points forts</label><x-redaction name="analyse[forts]" :value="$a['forts'] ?? ''" hauteur="130" placeholder="Ce qui a bien fonctionné : livraisons, qualité, démonstration…" /></div>
+            <div><label>Difficultés &amp; réserves</label><x-redaction name="analyse[difficultes]" :value="$difficultes" hauteur="130" placeholder="Retards, blocages, dépendances et réserves émises par le client…" /></div>
+            <div><label>Décisions &amp; prochaines étapes</label><x-redaction name="analyse[suite]" :value="$a['suite'] ?? ''" hauteur="130" placeholder="Décisions prises, actions, responsables et échéances…" /></div>
         </div>
     </div>
 

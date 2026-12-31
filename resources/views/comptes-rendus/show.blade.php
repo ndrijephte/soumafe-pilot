@@ -41,7 +41,7 @@
             @elseif($peutRediger)
             <a href="{{ route('comptes-rendus.edit', $cr) }}" class="principal">Modifier</a>
             @endif
-            <a href="{{ route('comptes-rendus.imprimer', [$cr, 'print' => 1]) }}" target="_blank">Imprimer / PDF</a>
+            <a href="{{ route('comptes-rendus.imprimer', $cr) }}" data-apercu="{{ $cr->titre ?? 'Compte rendu' }}">Imprimer / PDF</a>
             @if($cr->estConfirme() && $cr->fichier_path)<a href="{{ route('comptes-rendus.telecharger', $cr) }}">&#8681; DOCX</a>@endif
             @if($lecteurs && !$cr->estConfirme())
             <button type="button" class="principal" onclick="document.getElementById('dlg-publier').showModal()">Publier…</button>

@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  * toute correction d'évaluation se fait ici et se republie.
  *
  * Données conservées dans le rapport, clé « rapide » :
- *   stories[id] = {verdict, commentaire} · taches[id] = bool · analyse{forts, difficultes, suite} · reserves
+ *   stories[id] = {verdict, commentaire} · taches[id] = bool · analyse{forts, difficultes, suite}
+ *   (« difficultes » porte aussi les réserves du client ; l'ancien champ « reserves » n'est plus saisi)
  *   demandes[] = {intitule, module, moscow, points, numero, user_story_id} · enregistre{par, le}
  *   publie{par, le, avant, apres, res} · empreintes[bloc] = md5 (blocs du niveau 2 encore tels que l'évaluation les a écrits)
  */
@@ -278,9 +279,10 @@ class EvaluationReview
         }
 
         $analyse = trim(($r['analyse']['forts'] !== '' ? '<p><b>Points forts.</b></p>' . self::html($r['analyse']['forts']) : '')
-            . ($r['analyse']['difficultes'] !== '' ? '<p><b>Difficultés.</b></p>' . self::html($r['analyse']['difficultes']) : ''));
+            . ($r['analyse']['difficultes'] !== '' ? '<p><b>Difficultés et réserves.</b></p>' . self::html($r['analyse']['difficultes']) : ''));
         $reserves = self::html($r['reserves'] ?? '');
         $aReserves = false;
+        $aRetirer = [];
 
         foreach ($d['modules'] ?? [] as $mi => $mod) {
             foreach ($mod['sections'] ?? [] as $si => $sec) {
@@ -294,7 +296,11 @@ class EvaluationReview
                     if (($b['id'] ?? '') === 'blc_5b' && ($r['analyse']['suite'] ?? '') !== '' && $libre($b, $cle)) $ecrire($bloc, $cle, ['contenu' => self::html($r['analyse']['suite'])]);
                     if (($b['id'] ?? '') === 'blc_reserves') {
                         $aReserves = true;
-                        if ($libre($b, $cle)) $ecrire($bloc, $cle, ['contenu' => $reserves]);
+                        if ($libre($b, $cle)) {
+                            $ecrire($bloc, $cle, ['contenu' => $reserves]);
+                            // Réserves désormais dans l'analyse : la section dédiée, restée vide, disparaît
+                            if ($reserves === '' && ($sec['id'] ?? '') === 'sec_reserves') $aRetirer[] = [$mi, $si];
+                        }
                     }
                     if (($b['type'] ?? '') === 'tableau_backlog') $bloc['items'] = self::fusionnerDemandes($bloc['items'] ?? [], $r['demandes'] ?? [], $d['rapide']['demandes_publiees'] ?? []);
                     unset($bloc);
@@ -307,6 +313,9 @@ class EvaluationReview
                 $d['modules'][$mi]['sections'][] = ['id' => 'sec_reserves', 'titre' => 'Réserves du client', 'blocs' => [$b]];
                 $aReserves = true;
             }
+        }
+        foreach (array_reverse($aRetirer) as [$mi, $si]) {
+            array_splice($d['modules'][$mi]['sections'], $si, 1);
         }
         $d['rapide']['empreintes'] = $emp;
         $d['rapide']['demandes_publiees'] = collect($r['demandes'] ?? [])->pluck('intitule')->map(fn($x) => mb_strtolower($x))->values()->all();

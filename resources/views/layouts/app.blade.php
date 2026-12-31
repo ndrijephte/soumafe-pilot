@@ -263,7 +263,7 @@
     </div>
 </aside>
 <main>
-    <div class="app-filigrane" aria-hidden="true"><img src="{{ asset('images/filigrane_soumafe.png') }}" alt=""></div>
+    <div class="app-filigrane" aria-hidden="true"><img src="{{ route('marque.filigrane', ['v' => ($fFil = \App\Services\Filigrane::fichier()) ? filemtime($fFil) : 0]) }}" alt=""></div>
     <div class="topbar">
         <button class="hamburger" onclick="ouvrirMenu()" aria-label="Menu">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>

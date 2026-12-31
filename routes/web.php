@@ -6,6 +6,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
 
+// Filigrane SOUMAFÊ de l'application : servi par l'application (même image que celle des PDF), mis en cache par le navigateur
+Route::get('/marque/filigrane.png', function () {
+    $f = \App\Services\Filigrane::fichier();
+    abort_unless($f, 404);
+    return response()->file($f, ['Content-Type' => 'image/png', 'Cache-Control' => 'public, max-age=2592000, immutable']);
+})->name('marque.filigrane');
+
 Route::middleware(['auth'])->group(function () {
     // M1 - Tableau de bord (US-16/17/18 - aiguillage par rôle)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
